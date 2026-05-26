@@ -1,5 +1,5 @@
-import { requestStationForecast } from "@/lib/python-service";
-import { NextResponse } from "next/server";
+import { apiError, apiSuccess } from "@/lib/api-response";
+import { PythonServiceError, requestStationForecast } from "@/lib/python-service";
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { searchParams } = new URL(request.url);
@@ -7,10 +7,18 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const departureTime = searchParams.get("departureTime") || new Date().toISOString();
   const offsetMinutes = Number(searchParams.get("offsetMinutes") || "0");
 
-  const response = await requestStationForecast(id, departureTime, offsetMinutes);
-  if (!response.forecast) {
-    return NextResponse.json({ error: "Station not found" }, { status: 404 });
+  if (Number.isNaN(offsetMinutes)) {
+    return apiError("offsetMinutes must be a number", 400);
   }
 
-  return NextResponse.json(response);
+  try {
+    const response = await requestStationForecast(id, departureTime, offsetMinutes);
+    if (!response.forecast) {
+      return apiError("Station not found", 404);
+    }
+    return apiSuccess(response);
+  } catch (error) {
+    const status = error instanceof PythonServiceError ? error.status : 500;
+    return apiError(error instanceof Error ? error.message : "Failed to load station forecast", status);
+  }
 }

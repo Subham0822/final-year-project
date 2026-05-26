@@ -1,5 +1,5 @@
-import { requestNearbyStations } from "@/lib/python-service";
-import { NextResponse } from "next/server";
+import { apiError, apiSuccess } from "@/lib/api-response";
+import { PythonServiceError, requestNearbyStations } from "@/lib/python-service";
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -8,9 +8,14 @@ export async function GET(request: Request) {
   const radiusKm = Number(searchParams.get("radiusKm") || "300");
 
   if (Number.isNaN(lat) || Number.isNaN(lng)) {
-    return NextResponse.json({ error: "lat and lng query params are required" }, { status: 400 });
+    return apiError("lat and lng query params are required", 400);
   }
 
-  const response = await requestNearbyStations(lat, lng, radiusKm);
-  return NextResponse.json(response);
+  try {
+    const response = await requestNearbyStations(lat, lng, radiusKm);
+    return apiSuccess(response);
+  } catch (error) {
+    const status = error instanceof PythonServiceError ? error.status : 500;
+    return apiError(error instanceof Error ? error.message : "Failed to load nearby stations", status);
+  }
 }

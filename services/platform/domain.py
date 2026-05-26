@@ -11,6 +11,7 @@ from typing import Any
 
 ROAD_MULTIPLIER = 1.18
 OSRM_URL = os.getenv("OSRM_URL", "https://router.project-osrm.org")
+OSRM_TIMEOUT_SECONDS = float(os.getenv("OSRM_TIMEOUT_SECONDS", "0.25"))
 
 
 def parse_datetime(value: str) -> datetime:
@@ -49,13 +50,23 @@ def average_speed(hour: int) -> float:
     return clamp(72 / traffic_multiplier(hour), 32, 88)
 
 
+def heuristic_segment(a: dict[str, float], b: dict[str, float], fallback_hour: int) -> dict[str, Any]:
+    distance_km = road_distance_km(a, b)
+    return {
+        "distanceKm": round(distance_km, 2),
+        "durationMinutes": round((distance_km / average_speed(fallback_hour)) * 60, 2),
+        "geometry": [a, b],
+        "source": "heuristic",
+    }
+
+
 def route_segment(a: dict[str, float], b: dict[str, float], fallback_hour: int) -> dict[str, Any]:
     try:
         query = (
             f"{OSRM_URL}/route/v1/driving/{a['lng']},{a['lat']};{b['lng']},{b['lat']}"
             "?overview=full&geometries=geojson"
         )
-        with urllib.request.urlopen(query, timeout=4) as response:
+        with urllib.request.urlopen(query, timeout=OSRM_TIMEOUT_SECONDS) as response:
             payload = json.loads(response.read().decode("utf-8"))
         route = payload["routes"][0]
         geometry = [{"lat": lat, "lng": lng} for lng, lat in route.get("geometry", {}).get("coordinates", [])]
@@ -66,13 +77,7 @@ def route_segment(a: dict[str, float], b: dict[str, float], fallback_hour: int) 
             "source": "osrm",
         }
     except (urllib.error.URLError, TimeoutError, KeyError, IndexError, json.JSONDecodeError):
-        distance_km = road_distance_km(a, b)
-        return {
-            "distanceKm": round(distance_km, 2),
-            "durationMinutes": round((distance_km / average_speed(fallback_hour)) * 60, 2),
-            "geometry": [a, b],
-            "source": "heuristic",
-        }
+        return heuristic_segment(a, b, fallback_hour)
 
 
 def stable_hash_payload(payload: dict[str, Any]) -> str:

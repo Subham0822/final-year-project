@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from datetime import UTC, datetime
+
 from fastapi import FastAPI, Query
 
 from services.platform.models import ServiceHealth
@@ -22,12 +24,6 @@ def stations(connector_type: str | None = Query(default=None, alias="connectorTy
     return {"stations": list_stations(connector_type)}
 
 
-@app.get("/stations/{station_id}")
-def station_by_id(station_id: str) -> dict[str, object]:
-    station = get_station(station_id)
-    return {"station": station.to_dict() if station else None}
-
-
 @app.get("/stations/nearby")
 def stations_nearby_endpoint(
     lat: float = Query(...),
@@ -36,3 +32,26 @@ def stations_nearby_endpoint(
     connector_type: str | None = Query(default=None, alias="connectorType"),
 ) -> dict[str, object]:
     return nearby_stations(lat, lng, radius_km, connector_type)
+
+
+@app.get("/stations/network")
+def stations_network_summary(
+    lat: float = Query(...),
+    lng: float = Query(...),
+    radius_km: float = Query(250, alias="radiusKm"),
+    connector_type: str = Query("CCS2", alias="connectorType"),
+) -> dict[str, object]:
+    stations = nearby_stations(lat, lng, radius_km, connector_type)["stations"]
+    return {
+        "count": len(stations),
+        "live": False,
+        "provider": "Seed fallback",
+        "connectorType": connector_type,
+        "fetchedAt": datetime.now(UTC).isoformat(),
+    }
+
+
+@app.get("/stations/{station_id}")
+def station_by_id(station_id: str) -> dict[str, object]:
+    station = get_station(station_id)
+    return {"station": station.to_dict() if station else None}

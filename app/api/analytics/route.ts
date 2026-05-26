@@ -1,15 +1,13 @@
-import { NextResponse } from "next/server";
-import { getAnalyticsSummary } from "@/lib/server/telemetry-db";
+import { apiError, apiSuccess } from "@/lib/api-response";
+import { PythonServiceError, requestAnalyticsSummary } from "@/lib/python-service";
 
 export const runtime = "nodejs";
 
 export async function GET() {
   try {
-    return NextResponse.json(getAnalyticsSummary());
+    return apiSuccess(await requestAnalyticsSummary());
   } catch (error) {
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Failed to load analytics" },
-      { status: 500 }
-    );
+    const status = error instanceof PythonServiceError ? error.status : 500;
+    return apiError(error instanceof Error ? error.message : "Failed to load analytics", status);
   }
 }

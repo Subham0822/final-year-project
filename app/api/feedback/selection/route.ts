@@ -1,5 +1,5 @@
-import { NextResponse } from "next/server";
-import { logSelection } from "@/lib/server/telemetry-db";
+import { apiError, apiSuccess } from "@/lib/api-response";
+import { PythonServiceError, requestSelection } from "@/lib/python-service";
 
 export const runtime = "nodejs";
 
@@ -12,20 +12,21 @@ export async function POST(request: Request) {
     };
 
     if (!payload.recommendationId || !payload.routeId || !payload.selectionSource) {
-      return NextResponse.json({ error: "Missing selection payload fields" }, { status: 400 });
+      return apiError("Missing selection payload fields", 400);
     }
 
-    logSelection({
+    await requestSelection({
       recommendationId: payload.recommendationId,
       routeId: payload.routeId,
       selectionSource: payload.selectionSource
     });
 
-    return NextResponse.json({ ok: true });
+    return apiSuccess({ ok: true });
   } catch (error) {
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Failed to log route selection" },
-      { status: 500 }
-    );
+    if (error instanceof SyntaxError) {
+      return apiError("Invalid JSON payload", 400);
+    }
+    const status = error instanceof PythonServiceError ? error.status : 500;
+    return apiError(error instanceof Error ? error.message : "Failed to log route selection", status);
   }
 }

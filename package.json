@@ -4,25 +4,38 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "dev:data": "uvicorn services.data_service.main:app --port 8001",
+    "dev:forecast": "uvicorn services.forecasting_service.main:app --port 8002",
+    "dev:routing": "uvicorn services.routing_service.main:app --port 8003",
+    "dev:gateway": "uvicorn services.api_gateway.main:app --port 8000",
+    "dev:all": "concurrently \"npm run dev\" \"npm run dev:data\" \"npm run dev:forecast\" \"npm run dev:routing\" \"npm run dev:gateway\"",
+    "py:data": "uvicorn services.data_service.main:app --port 8001",
+    "py:forecast": "uvicorn services.forecasting_service.main:app --port 8002",
+    "py:routing": "uvicorn services.routing_service.main:app --port 8003",
+    "py:gateway": "uvicorn services.api_gateway.main:app --port 8000",
     "build": "next build",
     "start": "next start",
     "lint": "next lint"
   },
   "dependencies": {
-    "@types/better-sqlite3": "^7.6.13",
-    "better-sqlite3": "^12.8.0",
-    "clsx": "^2.1.1",
+    "@tailwindcss/postcss": "^4.3.0",
     "leaflet": "^1.9.4",
+    "lucide-react": "^0.546.0",
+    "motion": "^12.40.0",
     "next": "^15.2.4",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "react-leaflet": "^5.0.0"
+    "react-leaflet": "^5.0.0",
+    "react-router-dom": "^7.15.1",
+    "recharts": "^3.8.1",
+    "tailwindcss": "^4.3.0"
   },
   "devDependencies": {
     "@types/leaflet": "^1.9.15",
     "@types/node": "^22.14.1",
     "@types/react": "^19.0.12",
     "@types/react-dom": "^19.0.4",
+    "concurrently": "^9.2.1",
     "typescript": "^5.8.3"
   }
 }

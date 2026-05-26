@@ -1,5 +1,5 @@
-import { NextResponse } from "next/server";
-import { logFeedback } from "@/lib/server/telemetry-db";
+import { apiError, apiSuccess } from "@/lib/api-response";
+import { PythonServiceError, requestFeedback } from "@/lib/python-service";
 
 export const runtime = "nodejs";
 
@@ -19,10 +19,10 @@ export async function POST(request: Request) {
     };
 
     if (!payload.recommendationId || !payload.routeId || typeof payload.completed !== "boolean") {
-      return NextResponse.json({ error: "Missing feedback payload fields" }, { status: 400 });
+      return apiError("Missing feedback payload fields", 400);
     }
 
-    logFeedback({
+    await requestFeedback({
       recommendationId: payload.recommendationId,
       routeId: payload.routeId,
       completed: payload.completed,
@@ -35,11 +35,12 @@ export async function POST(request: Request) {
       notes: payload.notes
     });
 
-    return NextResponse.json({ ok: true });
+    return apiSuccess({ ok: true });
   } catch (error) {
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Failed to store route feedback" },
-      { status: 500 }
-    );
+    if (error instanceof SyntaxError) {
+      return apiError("Invalid JSON payload", 400);
+    }
+    const status = error instanceof PythonServiceError ? error.status : 500;
+    return apiError(error instanceof Error ? error.message : "Failed to store route feedback", status);
   }
 }

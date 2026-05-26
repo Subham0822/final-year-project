@@ -1,0 +1,763 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "VoltPath API Gateway",
+    "description": "API gateway for VoltPath microservices.",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "summary": "Health",
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/route/recommend": {
+      "post": {
+        "summary": "Route Recommend",
+        "operationId": "route_recommend_route_recommend_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TripRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stations": {
+      "get": {
+        "summary": "Stations",
+        "operationId": "stations_stations_get",
+        "parameters": [
+          {
+            "name": "connectorType",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Connectortype"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stations/nearby": {
+      "get": {
+        "summary": "Stations Nearby",
+        "operationId": "stations_nearby_stations_nearby_get",
+        "parameters": [
+          {
+            "name": "lat",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "title": "Lat"
+            }
+          },
+          {
+            "name": "lng",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "title": "Lng"
+            }
+          },
+          {
+            "name": "radiusKm",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "default": 300,
+              "title": "Radiuskm"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stations/network": {
+      "get": {
+        "summary": "Stations Network",
+        "operationId": "stations_network_stations_network_get",
+        "parameters": [
+          {
+            "name": "lat",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "title": "Lat"
+            }
+          },
+          {
+            "name": "lng",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "title": "Lng"
+            }
+          },
+          {
+            "name": "radiusKm",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "default": 250,
+              "title": "Radiuskm"
+            }
+          },
+          {
+            "name": "connectorType",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "CCS2",
+              "title": "Connectortype"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stations/{station_id}": {
+      "get": {
+        "summary": "Station By Id",
+        "operationId": "station_by_id_stations__station_id__get",
+        "parameters": [
+          {
+            "name": "station_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Station Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/forecast/station/{station_id}": {
+      "get": {
+        "summary": "Forecast For Station",
+        "operationId": "forecast_for_station_forecast_station__station_id__get",
+        "parameters": [
+          {
+            "name": "station_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Station Id"
+            }
+          },
+          {
+            "name": "departureTime",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Departuretime"
+            }
+          },
+          {
+            "name": "offsetMinutes",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "default": 0,
+              "title": "Offsetminutes"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/forecast/batch": {
+      "post": {
+        "summary": "Forecast Batch",
+        "operationId": "forecast_batch_forecast_batch_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ForecastBatchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/feedback/selection": {
+      "post": {
+        "summary": "Feedback Selection",
+        "operationId": "feedback_selection_feedback_selection_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "title": "Payload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/feedback/outcome": {
+      "post": {
+        "summary": "Feedback Outcome",
+        "operationId": "feedback_outcome_feedback_outcome_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "title": "Payload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/analytics": {
+      "get": {
+        "summary": "Analytics",
+        "operationId": "analytics_analytics_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/analytics/training-data": {
+      "get": {
+        "summary": "Analytics Training Data",
+        "operationId": "analytics_training_data_analytics_training_data_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Coordinates": {
+        "properties": {
+          "lat": {
+            "type": "number",
+            "title": "Lat"
+          },
+          "lng": {
+            "type": "number",
+            "title": "Lng"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          }
+        },
+        "type": "object",
+        "required": [
+          "lat",
+          "lng"
+        ],
+        "title": "Coordinates"
+      },
+      "ForecastBatchItem": {
+        "properties": {
+          "stationId": {
+            "type": "string",
+            "title": "Stationid"
+          },
+          "offsetMinutes": {
+            "type": "number",
+            "title": "Offsetminutes",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "stationId"
+        ],
+        "title": "ForecastBatchItem"
+      },
+      "ForecastBatchRequest": {
+        "properties": {
+          "departureTime": {
+            "type": "string",
+            "title": "Departuretime"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ForecastBatchItem"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "departureTime",
+          "items"
+        ],
+        "title": "ForecastBatchRequest"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "LiveContext": {
+        "properties": {
+          "refreshToken": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refreshtoken"
+          }
+        },
+        "type": "object",
+        "title": "LiveContext"
+      },
+      "OptimizationPreferences": {
+        "properties": {
+          "time": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Time",
+            "default": 32
+          },
+          "cost": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Cost",
+            "default": 24
+          },
+          "batteryUsage": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Batteryusage",
+            "default": 24
+          },
+          "waitTime": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Waittime",
+            "default": 20
+          }
+        },
+        "type": "object",
+        "title": "OptimizationPreferences"
+      },
+      "TripRequest": {
+        "properties": {
+          "origin": {
+            "$ref": "#/components/schemas/Coordinates"
+          },
+          "destination": {
+            "$ref": "#/components/schemas/Coordinates"
+          },
+          "departureTime": {
+            "type": "string",
+            "title": "Departuretime"
+          },
+          "startingSoc": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Startingsoc"
+          },
+          "reserveSoc": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Reservesoc"
+          },
+          "safetyBufferSoc": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Safetybuffersoc"
+          },
+          "simulateAcUsage": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Simulateacusage"
+          },
+          "vehicle": {
+            "$ref": "#/components/schemas/VehicleInput"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "balanced",
+              "fastest",
+              "cheapest"
+            ],
+            "title": "Mode",
+            "default": "balanced"
+          },
+          "preferences": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OptimizationPreferences"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "simulationScenario": {
+            "type": "string",
+            "enum": [
+              "baseline",
+              "peak_traffic",
+              "high_station_demand",
+              "price_surge"
+            ],
+            "title": "Simulationscenario",
+            "default": "baseline"
+          },
+          "liveContext": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LiveContext"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "origin",
+          "destination",
+          "departureTime",
+          "startingSoc",
+          "reserveSoc",
+          "vehicle"
+        ],
+        "title": "TripRequest"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "VehicleInput": {
+        "properties": {
+          "batteryCapacityKwh": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Batterycapacitykwh"
+          },
+          "efficiencyKmPerKwh": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Efficiencykmperkwh"
+          },
+          "maxChargingPowerKw": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Maxchargingpowerkw"
+          },
+          "connectorType": {
+            "type": "string",
+            "title": "Connectortype"
+          }
+        },
+        "type": "object",
+        "required": [
+          "batteryCapacityKwh",
+          "efficiencyKmPerKwh",
+          "maxChargingPowerKw",
+          "connectorType"
+        ],
+        "title": "VehicleInput"
+      }
+    }
+  }
+}

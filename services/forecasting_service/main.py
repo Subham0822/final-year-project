@@ -52,10 +52,10 @@ def resolve_forecast(station_id: str, departure_time: str, offset_minutes: float
 
 @app.get("/health")
 def health() -> ServiceHealth:
-    data_dependency = "ok" if try_fetch_json(f"{DATA_SERVICE_URL}/health", timeout=1.5) else "fallback-local"
+    data_dependency = "ok" if try_fetch_json(f"{DATA_SERVICE_URL}/health", timeout=1.5) else "down"
     return ServiceHealth(
         service="forecasting-service",
-        status="ok",
+        status="ok" if data_dependency == "ok" else "degraded",
         cache=cache.status(),
         dependencies={"data-service": data_dependency},
     )

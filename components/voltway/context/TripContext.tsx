@@ -1,0 +1,222 @@
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
+import { flushSync } from 'react-dom';
+import { Route, Station, Vehicle, RouteRequest } from '../types';
+import { api } from '../lib/api';
+import { hasValidTrip, validateTripRoutes } from '../lib/tripValidation';
+import {
+  CityLabel,
+  DEFAULT_DESTINATION,
+  DEFAULT_ORIGIN,
+  getGeocodedLocation,
+  isCityLabel,
+  normalizeCityPair,
+  pickAlternateDestination,
+} from '../lib/cities';
+import { LOADING_MESSAGES } from '../lib/loadingMessages';
+
+interface AppVehicle extends Vehicle {
+  currentSoC: number;
+}
+
+export interface PlanTripResult {
+  routes: Route[];
+  selectedRouteId: string;
+  recommendationId: string | null;
+}
+
+interface TripContextType {
+  origin: CityLabel;
+  setOrigin: (s: string) => void;
+  destination: CityLabel;
+  setDestination: (s: string) => void;
+  vehicle: AppVehicle;
+  setVehicle: (v: AppVehicle) => void;
+  routes: Route[];
+  setRoutes: (r: Route[]) => void;
+  selectedRouteId: string | null;
+  setSelectedRouteId: (id: string | null) => void;
+  stations: Station[];
+  isLoading: boolean;
+  loadingMessage: string | null;
+  error: string | null;
+  setError: (s: string | null) => void;
+  hasSearched: boolean;
+  planTrip: () => Promise<PlanTripResult>;
+  tripReady: boolean;
+  selectedRoute: Route | null;
+  /** Resolved from selectedRouteId, routes, or first route — use when selectedRoute is null */
+  activeRoute: Route | null;
+  recommendationId: string | null;
+}
+
+const TripContext = createContext<TripContextType | undefined>(undefined);
+
+export const TripProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [origin, setOriginState] = useState<CityLabel>(() =>
+    normalizeCityPair(
+      sessionStorage.getItem('v_origin') || DEFAULT_ORIGIN,
+      sessionStorage.getItem('v_destination') || DEFAULT_DESTINATION
+    ).origin
+  );
+  const [destination, setDestinationState] = useState<CityLabel>(() =>
+    normalizeCityPair(
+      sessionStorage.getItem('v_origin') || DEFAULT_ORIGIN,
+      sessionStorage.getItem('v_destination') || DEFAULT_DESTINATION
+    ).destination
+  );
+
+  const setOrigin = useCallback((next: string) => {
+    if (!isCityLabel(next)) return;
+    setOriginState(next);
+    setDestinationState((current) => (current === next ? pickAlternateDestination(next) : current));
+  }, []);
+
+  const setDestination = useCallback((next: string) => {
+    if (!isCityLabel(next)) return;
+    setDestinationState((current) => (next === origin ? current : next));
+  }, [origin]);
+  const [vehicle, setVehicle] = useState<AppVehicle>(() => {
+    const saved = sessionStorage.getItem('v_vehicle');
+    return saved ? JSON.parse(saved) : {
+      batteryCapacityKwh: 75,
+      currentSoC: 90,
+      efficiencyKmPerKwh: 6.5,
+      maxChargingPowerKw: 200,
+      connectorType: 'CCS2'
+    };
+  });
+  const [routes, setRoutes] = useState<Route[]>(() => {
+    const saved = sessionStorage.getItem('v_routes');
+    return saved ? JSON.parse(saved) : [];
+  });
+  const [selectedRouteId, setSelectedRouteId] = useState<string | null>(() => sessionStorage.getItem('v_selectedRouteId'));
+  const [recommendationId, setRecommendationId] = useState<string | null>(() => sessionStorage.getItem('v_recommendationId'));
+  const [stations, setStations] = useState<Station[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [loadingMessage, setLoadingMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [hasSearched, setHasSearched] = useState(() => sessionStorage.getItem('v_hasSearched') === 'true');
+
+  useEffect(() => {
+    sessionStorage.setItem('v_origin', origin);
+    sessionStorage.setItem('v_destination', destination);
+    sessionStorage.setItem('v_vehicle', JSON.stringify(vehicle));
+    sessionStorage.setItem('v_routes', JSON.stringify(routes));
+    sessionStorage.setItem('v_selectedRouteId', selectedRouteId || '');
+    sessionStorage.setItem('v_recommendationId', recommendationId || '');
+    sessionStorage.setItem('v_hasSearched', String(hasSearched));
+  }, [origin, destination, vehicle, routes, selectedRouteId, recommendationId, hasSearched]);
+
+  useEffect(() => {
+    api.getStations()
+      .then(data => setStations(Array.isArray(data) ? data : []))
+      .catch(() => setStations([]));
+  }, []);
+
+  useEffect(() => {
+    if (routes.length === 0) return;
+    if (!selectedRouteId || !routes.some((route) => route.id === selectedRouteId)) {
+      setSelectedRouteId(routes[0].id);
+    }
+  }, [routes, selectedRouteId]);
+
+  const planTrip = async (): Promise<PlanTripResult> => {
+    setIsLoading(true);
+    setLoadingMessage(LOADING_MESSAGES.ROUTE);
+    setError(null);
+    try {
+      const originLoc = getGeocodedLocation(origin);
+      const destLoc = getGeocodedLocation(destination);
+
+      if (!originLoc || !destLoc || origin === destination) {
+        throw new Error("Select a valid origin and a different destination city.");
+      }
+
+      const request: RouteRequest = {
+        origin: originLoc,
+        destination: destLoc,
+        vehicle: {
+          batteryCapacityKwh: Number(vehicle.batteryCapacityKwh),
+          efficiencyKmPerKwh: Number(vehicle.efficiencyKmPerKwh),
+          maxChargingPowerKw: Number(vehicle.maxChargingPowerKw),
+          connectorType: vehicle.connectorType,
+        },
+        departureTime: new Date().toISOString(),
+        startingSoc: Number(vehicle.currentSoC),
+        reserveSoc: 10,
+        safetyBufferSoc: 5,
+        mode: "balanced",
+        simulationScenario: "baseline"
+      };
+
+      const data = await api.recommendRoute(request);
+      const validated = validateTripRoutes(data.routes || []);
+
+      const result: PlanTripResult = {
+        routes: validated.routes,
+        selectedRouteId: validated.selectedRouteId,
+        recommendationId: data.recommendationId ?? null,
+      };
+
+      flushSync(() => {
+        setRoutes(result.routes);
+        setRecommendationId(result.recommendationId);
+        setSelectedRouteId(result.selectedRouteId);
+        setHasSearched(true);
+      });
+
+      return result;
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Failed to calculate route.";
+      setError(message);
+      setHasSearched(true);
+      throw err;
+    } finally {
+      setIsLoading(false);
+      setLoadingMessage(null);
+    }
+  };
+
+  const selectedRoute = routes.find((r) => r.id === selectedRouteId) || null;
+
+  const activeRoute = useMemo(() => {
+    if (!routes.length) return null;
+    if (selectedRouteId) {
+      const match = routes.find((r) => r.id === selectedRouteId);
+      if (match) return match;
+    }
+    return routes[0] ?? null;
+  }, [routes, selectedRouteId]);
+
+  const tripReady = hasValidTrip(routes, activeRoute?.id ?? selectedRouteId);
+
+  return (
+    <TripContext.Provider value={{
+      origin, setOrigin,
+      destination, setDestination,
+      vehicle, setVehicle,
+      routes, setRoutes,
+      selectedRouteId, setSelectedRouteId,
+      stations,
+      isLoading,
+      loadingMessage,
+      error, setError,
+      hasSearched,
+      planTrip,
+      tripReady,
+      selectedRoute,
+      activeRoute,
+      recommendationId
+    }}>
+      {children}
+    </TripContext.Provider>
+  );
+};
+
+export const useTrip = () => {
+  const context = useContext(TripContext);
+  if (context === undefined) {
+    throw new Error('useTrip must be used within a TripProvider');
+  }
+  return context;
+};

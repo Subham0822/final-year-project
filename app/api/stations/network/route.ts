@@ -1,5 +1,5 @@
-import { getStationNetworkSummary } from "@/lib/station-service";
-import { NextResponse } from "next/server";
+import { apiError, apiSuccess } from "@/lib/api-response";
+import { PythonServiceError, requestStationNetwork } from "@/lib/python-service";
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -9,9 +9,14 @@ export async function GET(request: Request) {
   const connectorType = searchParams.get("connectorType") || "CCS2";
 
   if (Number.isNaN(lat) || Number.isNaN(lng)) {
-    return NextResponse.json({ error: "lat and lng query params are required" }, { status: 400 });
+    return apiError("lat and lng query params are required", 400);
   }
 
-  const summary = await getStationNetworkSummary({ lat, lng }, radiusKm, connectorType);
-  return NextResponse.json(summary);
+  try {
+    const summary = await requestStationNetwork(lat, lng, radiusKm, connectorType);
+    return apiSuccess(summary);
+  } catch (error) {
+    const status = error instanceof PythonServiceError ? error.status : 500;
+    return apiError(error instanceof Error ? error.message : "Failed to load station network", status);
+  }
 }

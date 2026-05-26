@@ -1,0 +1,63 @@
+export interface Location {
+  lat: number;
+  lng: number;
+}
+
+export interface GeocodedLocation extends Location {
+  label: string;
+}
+
+export interface Station {
+  id: string;
+  name: string;
+  location: Location;
+  connectorType: string;
+  speedKW: number;
+  status: 'available' | 'busy' | 'offline';
+  stopDuration?: string;
+  SoCAtArrival?: string;
+  SoCAtDeparture?: string;
+}
+
+export interface Route {
+  id: string;
+  recommendationId?: string;
+  name: string;
+  distance: string;
+  time: string;
+  cost: string;
+  chargingStops: Station[];
+  path: Location[];
+  /** Set when the backend used approximate fallback routing. */
+  fallback?: boolean;
+}
+
+export interface Vehicle {
+  batteryCapacityKwh: number;
+  efficiencyKmPerKwh: number;
+  maxChargingPowerKw: number;
+  connectorType: string;
+}
+
+export interface RouteRequest {
+  origin: GeocodedLocation;
+  destination: GeocodedLocation;
+  vehicle: Vehicle;
+  departureTime: string;
+  startingSoc: number;
+  reserveSoc: number;
+  safetyBufferSoc: number;
+  mode: "balanced";
+  simulationScenario: "baseline";
+}
+
+export interface ForecastEntry {
+  hour: number;
+  occupancy: number;
+  waitMinutes: number;
+}
+
+export interface StationForecast {
+  stationId: string;
+  forecast: ForecastEntry[];
+}

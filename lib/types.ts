@@ -258,6 +258,7 @@ export type RecommendationResponse = {
   paretoRoutes: RouteOption[];
   directDistanceKm: number;
   feasible: boolean;
+  fallback?: boolean;
   reason?: string;
   generatedAt: string;
   routeSource: "heuristic" | "osrm" | "mapbox";
