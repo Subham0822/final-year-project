@@ -35,3 +35,6 @@ services/ai/data/prediction_logs.jsonl
 .idea/
 .vscode/
 .voltpath/
+
+services/ai/data/traffic/model/traffic_model.joblib
+services/ai/data/historical_station_metrics.jsonl

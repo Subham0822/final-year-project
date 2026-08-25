@@ -93,8 +93,9 @@ class RoutingEngineTests(unittest.TestCase):
         self.assertGreater(peak_result["bestRoute"]["totalTravelMinutes"], night_result["bestRoute"]["totalTravelMinutes"])
 
     def test_forecast_contains_confidence_and_demand_signals(self):
+        sample_id = engine.SEED_STATIONS[0].id
         result = station_forecast(
-            "st-delhi-01",
+            sample_id,
             datetime.fromisoformat("2026-03-29T09:00:00"),
             35,
         )

@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 from fastapi import FastAPI, Query
 
 from services.platform.models import ServiceHealth
-from services.platform.repository import get_station, list_stations, nearby_stations
+from services.platform.repository import get_dataset_metadata, get_station, list_stations, nearby_stations
 
 app = FastAPI(
     title="VoltPath Data Service",
@@ -17,6 +17,11 @@ app = FastAPI(
 @app.get("/health")
 def health() -> ServiceHealth:
     return ServiceHealth(service="data-service", status="ok")
+
+
+@app.get("/stations/metadata")
+def dataset_metadata() -> dict[str, object]:
+    return {"metadata": get_dataset_metadata()}
 
 
 @app.get("/stations")
@@ -42,11 +47,13 @@ def stations_network_summary(
     connector_type: str = Query("CCS2", alias="connectorType"),
 ) -> dict[str, object]:
     stations = nearby_stations(lat, lng, radius_km, connector_type)["stations"]
+    meta = get_dataset_metadata()
     return {
         "count": len(stations),
-        "live": False,
-        "provider": "Seed fallback",
+        "live": meta.get("isRealtime", False),
+        "provider": meta.get("provider", "Open Charge Map"),
         "connectorType": connector_type,
+        "datasetVersion": meta.get("datasetVersion", "1.0.0"),
         "fetchedAt": datetime.now(UTC).isoformat(),
     }
 
@@ -55,3 +62,4 @@ def stations_network_summary(
 def station_by_id(station_id: str) -> dict[str, object]:
     station = get_station(station_id)
     return {"station": station.to_dict() if station else None}
+

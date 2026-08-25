@@ -64,18 +64,36 @@ def forecast_station(station: Station, departure: datetime, arrival_minutes: flo
             70,
         )
     )
+    # Determine base price per kWh with priority: sourcePricePerKwh > basePricePerKwh > fallback 20.0
+    if station.sourcePricePerKwh is not None:
+        base_price = station.sourcePricePerKwh
+        price_source_used = "source"
+    elif station.basePricePerKwh is not None:
+        base_price = station.basePricePerKwh
+        price_source_used = station.priceSource  # will be "source" or "estimated"
+    else:
+        base_price = 20.0
+        price_source_used = "fallback"
     surge_multiplier = 1 + max(0, traffic - 1) * 0.65 + (demand_index - 0.4) * 0.35 + (profile["priceElasticity"] - 1)
-    predicted_price = round(station.basePricePerKwh * station.priceSensitivity * surge_multiplier, 2)
+    predicted_price = round(base_price * station.priceSensitivity * surge_multiplier, 2)
     confidence = clamp(0.58 + station.reliabilityScore * 0.28 + (station.totalPorts / 12) * 0.12, 0.55, 0.95)
+    # Normalize congestion index to [0,1] using training set min/max from metadata (if available)
+    # For simplicity, we will compute congestion index from traffic multiplier later? Actually we need to output congestion index? Not required.
+    # We will add metadata fields.
     return {
         "stationId": station.id,
         "availablePorts": available_ports,
         "availabilityRatio": round(availability_ratio, 2),
         "predictedWaitMinutes": wait_minutes,
-        "currentPricePerKwh": station.basePricePerKwh,
+        "currentPricePerKwh": base_price,
         "predictedPricePerKwh": predicted_price,
         "trafficMultiplier": traffic,
         "timestamp": arrival.isoformat(),
         "confidence": round(confidence, 2),
         "demandIndex": round(demand_index, 2),
+        "isSimulated": True,
+        "forecastSource": "model_forecast",
+        "priceSource": price_source_used,
+        "dataFreshness": "static_source_plus_simulation",
     }
+

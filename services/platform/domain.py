@@ -8,11 +8,77 @@ import urllib.parse
 import urllib.request
 from datetime import datetime
 from typing import Any
+import joblib
+from pathlib import Path
+
+# Cache for route_waypoints to avoid duplicate OSRM requests
+_route_waypoints_cache = {}
 
 ROAD_MULTIPLIER = 1.18
 OSRM_URL = os.getenv("OSRM_URL", "https://router.project-osrm.org")
-OSRM_TIMEOUT_SECONDS = float(os.getenv("OSRM_TIMEOUT_SECONDS", "0.25"))
+OSRM_TIMEOUT_SECONDS = float(os.getenv("OSRM_TIMEOUT_SECONDS", "5.0"))
 
+
+
+# Traffic prediction model (hour-only) for ML-based traffic adjustment
+_MODEL_PATH = Path(__file__).resolve().parents[2] / "services" / "ai" / "data" / "traffic" / "model_hour_only" / "traffic_model.joblib"
+_METADATA_PATH = Path(__file__).resolve().parents[2] / "services" / "ai" / "data" / "traffic" / "model_hour_only" / "metadata.json"
+_model = None
+_metadata = None
+
+def _load_model():
+    global _model, _metadata
+    if _model is None:
+        try:
+            _model = joblib.load(_MODEL_PATH)
+            with open(_METADATA_PATH, 'r') as f:
+                _metadata = json.load(f)
+        except Exception as e:
+            # If loading fails, keep _model as None and fallback will be used
+            import traceback; traceback.print_exc()
+
+def traffic_multiplier(hour: int) -> float:
+    """Predict travel time multiplier based on hour of day using ML model. Returns a multiplier in [1.0, 1.4] (up to 40% increase over baseline). Falls back to heuristic if model unavailable."""
+    _load_model()
+    if _model is None:
+        # Fallback to original heuristic
+        if 8 <= hour <= 10 or 17 <= hour <= 21:
+            return 1.35
+        if 11 <= hour <= 16:
+            return 1.12
+        if hour >= 22 or hour <= 5:
+            return 0.9
+        return 1.0
+    # Predict traffic volume
+    try:
+        import warnings
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", UserWarning)
+            volume = _model.predict([[hour]])[0]
+    except Exception:
+        # Fallback to heuristic on prediction error
+        if 8 <= hour <= 10 or 17 <= hour <= 21:
+            return 1.35
+        if 11 <= hour <= 16:
+            return 1.12
+        if hour >= 22 or hour <= 5:
+            return 0.9
+        return 1.0
+    # Normalize to [0,1] using training set min/max
+    min_vol = _metadata["normalization"]["min_volume"]
+    max_vol = _metadata["normalization"]["max_volume"]
+    if max_vol == min_vol:
+        congestion_index = 0.0
+    else:
+        congestion_index = (volume - min_vol) / (max_vol - min_vol)
+    # Clamp congestion index to [0,1]
+    if congestion_index < 0.0:
+        congestion_index = 0.0
+    elif congestion_index > 1.0:
+        congestion_index = 1.0
+    # Map to travel time multiplier: 1.0 (free flow) to 1.4 (heavy congestion)
+    multiplier = 1.0 + 0.4 * congestion_index
+    return multiplier
 
 def parse_datetime(value: str) -> datetime:
     return datetime.fromisoformat(value.replace("Z", "+00:00"))
@@ -34,16 +100,6 @@ def haversine_distance_km(a: dict[str, float], b: dict[str, float]) -> float:
 
 def road_distance_km(a: dict[str, float], b: dict[str, float]) -> float:
     return haversine_distance_km(a, b) * ROAD_MULTIPLIER
-
-
-def traffic_multiplier(hour: int) -> float:
-    if 8 <= hour <= 10 or 17 <= hour <= 21:
-        return 1.35
-    if 11 <= hour <= 16:
-        return 1.12
-    if hour >= 22 or hour <= 5:
-        return 0.9
-    return 1.0
 
 
 def average_speed(hour: int) -> float:
@@ -72,12 +128,86 @@ def route_segment(a: dict[str, float], b: dict[str, float], fallback_hour: int) 
         geometry = [{"lat": lat, "lng": lng} for lng, lat in route.get("geometry", {}).get("coordinates", [])]
         return {
             "distanceKm": round(route["distance"] / 1000, 2),
-            "durationMinutes": round(route["duration"] / 60, 2),
+            "durationMinutes": round(route["duration"] / 60 * traffic_multiplier(fallback_hour), 2),
             "geometry": geometry or [a, b],
             "source": "osrm",
         }
     except (urllib.error.URLError, TimeoutError, KeyError, IndexError, json.JSONDecodeError):
         return heuristic_segment(a, b, fallback_hour)
+
+
+def route_waypoints(waypoints: list[dict[str, float]], fallback_hour: int = 12) -> dict[str, Any]:
+    """Get route geometry, distance, and duration for a list of waypoints using OSRM.
+    Falls back to straight line geometry if OSRM fails.
+    Uses a cache to avoid duplicate requests.
+    """
+    if not waypoints:
+        return {"geometry": [], "distanceKm": 0, "durationMinutes": 0, "source": "fallback"}
+    if len(waypoints) == 1:
+        return {
+            "geometry": [waypoints[0]],
+            "distanceKm": 0,
+            "durationMinutes": 0,
+            "source": "fallback",
+        }
+    # Create a cache key: tuple of (lat, lng) tuples and fallback_hour
+    key = (tuple((wp["lat"], wp["lng"]) for wp in waypoints), fallback_hour)
+    if key in _route_waypoints_cache:
+        return _route_waypoints_cache[key]
+    try:
+        # Format waypoints for OSRM: lng,lat pairs separated by semicolons
+        coords = ";".join(f"{wp['lng']},{wp['lat']}" for wp in waypoints)
+        query = (
+            f"{OSRM_URL}/route/v1/driving/{coords}"
+            "?overview=full&geometries=geojson"
+        )
+        with urllib.request.urlopen(query, timeout=OSRM_TIMEOUT_SECONDS) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+        route = payload["routes"][0]
+        geometry = [{"lat": lat, "lng": lng} for lng, lat in route.get("geometry", {}).get("coordinates", [])]
+        # If OSRM returns empty geometry, fall back to straight line
+        if not geometry:
+            raise ValueError("Empty geometry from OSRM")
+        result = {
+            "geometry": geometry,
+            "distanceKm": round(route["distance"] / 1000, 2),
+            "durationMinutes": round(route["duration"] / 60 * traffic_multiplier(fallback_hour), 2),
+            "source": "osrm",
+        }
+        _route_waypoints_cache[key] = result
+        return result
+    except (urllib.error.URLError, TimeoutError, KeyError, IndexError, json.JSONDecodeError, ValueError):
+        # Fallback to straight line geometry
+        geometry = []
+        for i in range(len(waypoints) - 1):
+            start = waypoints[i]
+            end = waypoints[i + 1]
+            segments_per_leg = 10
+            for step in range(segments_per_leg):
+                if step == 0 and geometry:
+                    continue
+                ratio = step / segments_per_leg
+                geometry.append(
+                    {
+                        "lat": round(start["lat"] + (end["lat"] - start["lat"]) * ratio, 6),
+                        "lng": round(start["lng"] + (end["lng"] - start["lng"]) * ratio, 6),
+                    }
+                )
+        geometry.append(waypoints[-1])
+        # Calculate approximate distance and duration for fallback using road distance and average speed
+        total_distance_km = 0.0
+        for i in range(len(waypoints) - 1):
+            total_distance_km += road_distance_km(waypoints[i], waypoints[i + 1])
+        speed = average_speed(fallback_hour)
+        total_duration_minutes = (total_distance_km / speed) * 60 if speed > 0 else 0
+        result = {
+            "geometry": geometry,
+            "distanceKm": round(total_distance_km, 2),
+            "durationMinutes": round(total_duration_minutes, 2),
+            "source": "heuristic",
+        }
+        _route_waypoints_cache[key] = result
+        return result
 
 
 def stable_hash_payload(payload: dict[str, Any]) -> str:

@@ -13,6 +13,7 @@ from typing import Any
 
 from .ml_models import log_prediction, train_forecast_models
 from .models import TripRequest
+import joblib
 
 ROAD_MULTIPLIER = 1.18
 OSRM_URL = os.getenv("OSRM_URL", "https://router.project-osrm.org")
@@ -22,6 +23,62 @@ OPEN_CHARGE_MAP_URL = os.getenv("OPEN_CHARGE_MAP_URL", "https://api.openchargema
 OPEN_CHARGE_MAP_API_KEY = os.getenv("OPEN_CHARGE_MAP_API_KEY", "")
 OPEN_CHARGE_MAP_COUNTRY_CODE = os.getenv("OPEN_CHARGE_MAP_COUNTRY_CODE", "IN")
 
+
+
+# Traffic prediction model (hour-only) for ML-based traffic adjustment
+_MODEL_PATH = "services/ai/data/traffic/model_hour_only/traffic_model.joblib"
+_METADATA_PATH = "services/ai/data/traffic/model_hour_only/metadata.json"
+_model = None
+_metadata = None
+
+def _load_model():
+    global _model, _metadata
+    if _model is None:
+        try:
+            _model = joblib.load(_MODEL_PATH)
+            with open(_METADATA_PATH, 'r') as f:
+                _metadata = json.load(f)
+        except Exception as e:
+            # If loading fails, keep _model as None and fallback will be used
+            pass
+
+def traffic_multiplier(hour: int) -> float:
+    """Predict travel time multiplier based on hour of day using ML model.
+    Falls back to heuristic multiplier if model unavailable.
+    """
+    _load_model()
+    if _model is None:
+        # Fallback to original heuristic
+        if 8 <= hour <= 10 or 17 <= hour <= 21:
+            return 1.35
+        if 11 <= hour <= 16:
+            return 1.12
+        if hour >= 22 or hour <= 5:
+            return 0.9
+        return 1.0
+    # Predict traffic volume
+    try:
+        volume = _model.predict([[hour]])[0]
+    except Exception:
+        # Fallback to heuristic on prediction error
+        if 8 <= hour <= 10 or 17 <= hour <= 21:
+            return 1.35
+        if 11 <= hour <= 16:
+            return 1.12
+        if hour >= 22 or hour <= 5:
+            return 0.9
+        return 1.0
+    # Normalize to [0,1] using training set min/max
+    min_vol = _metadata['normalization']['min_volume']
+    max_vol = _metadata['normalization']['max_volume']
+    if max_vol == min_vol:
+        congestion_index = 0.0
+    else:
+        congestion_index = (volume - min_vol) / (max_vol - min_vol)
+    # Map to travel time multiplier: 1.0 (free flow) to 1.4 (heavy congestion)
+    multiplier = 1.0 + congestion_index * 0.4
+    # Clamp to reasonable bounds
+    return clamp(multiplier, 1.0, 1.8)
 
 @dataclass
 class Station:
@@ -52,6 +109,11 @@ class Station:
     statusUpdatedAt: str | None = None
     isOperational: bool | None = None
     dataSource: str = "seed"
+    address: str | None = None
+    sourceUsageCost: str | None = None
+    sourcePricePerKwh: float | None = None
+    priceSource: str = "estimated"
+    fieldProvenance: dict[str, str] = field(default_factory=dict)
 
 
 def clamp(value: float, minimum: float, maximum: float) -> float:
@@ -74,16 +136,6 @@ def road_distance_km(a: dict[str, float], b: dict[str, float]) -> float:
 
 def midpoint(a: dict[str, float], b: dict[str, float]) -> dict[str, float]:
     return {"lat": (a["lat"] + b["lat"]) / 2, "lng": (a["lng"] + b["lng"]) / 2}
-
-
-def traffic_multiplier(hour: int) -> float:
-    if 8 <= hour <= 10 or 17 <= hour <= 21:
-        return 1.35
-    if 11 <= hour <= 16:
-        return 1.12
-    if hour >= 22 or hour <= 5:
-        return 0.9
-    return 1.0
 
 
 def average_speed(hour: int) -> float:
@@ -187,8 +239,10 @@ def station_supports_connector(station: Station, connector_type: str) -> bool:
 def _load_seed_stations() -> list[Station]:
     root = Path(__file__).resolve().parents[3]
     station_file = root / "data" / "stations.india.json"
-    raw = json.loads(station_file.read_text())
-    return [Station(**item) for item in raw]
+    raw = json.loads(station_file.read_text(encoding="utf-8"))
+    items = raw.get("stations", []) if isinstance(raw, dict) else raw
+    valid_fields = set(Station.__annotations__.keys())
+    return [Station(**{k: v for k, v in item.items() if k in valid_fields}) for item in items]
 
 
 SEED_STATIONS = _load_seed_stations()
@@ -318,7 +372,11 @@ def _normalize_open_charge_map_station(payload: dict[str, Any]) -> Station | Non
     total_ports = max(1, int(payload.get("NumberOfPoints") or 0), quantity_total)
     is_operational = (payload.get("StatusType") or {}).get("IsOperational")
     area_type = _infer_area_type(payload)
-    base_price = _parse_usage_cost(payload.get("UsageCost")) or (24 if max_power_kw >= 60 else 16)
+    source_cost = payload.get("UsageCost")
+    source_price = _parse_usage_cost(source_cost)
+    base_price = source_price if source_price is not None else (24 if max_power_kw >= 60 else 16)
+    price_source = "source" if source_price is not None else "estimated"
+
     station = Station(
         id=f"ocm-{payload['ID']}",
         name=(address.get("Title") or f"Open Charge Map Station {payload['ID']}").strip(),
@@ -347,6 +405,20 @@ def _normalize_open_charge_map_station(payload: dict[str, Any]) -> Station | Non
         statusUpdatedAt=payload.get("DateLastStatusUpdate") or payload.get("DateLastVerified"),
         isOperational=is_operational,
         dataSource="openchargemap",
+        address=address.get("AddressLine1"),
+        sourceUsageCost=source_cost,
+        sourcePricePerKwh=source_price,
+        priceSource=price_source,
+        fieldProvenance={
+            "id": "source",
+            "name": "source",
+            "coordinates": "source",
+            "connectorType": "source",
+            "basePricePerKwh": "source" if source_price is not None else "derived_estimate",
+            "busyFactor": "derived",
+            "reliabilityScore": "derived",
+            "dataSource": "metadata",
+        },
     )
     return station
 

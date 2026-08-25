@@ -1,0 +1,20 @@
+{
+  "model_type": "random_forest_hour_only",
+  "features": [
+    "hour"
+  ],
+  "target": "traffic_volume",
+  "train_size": 38563,
+  "test_size": 9641,
+  "metrics": {
+    "mae": 646.2604797426397,
+    "rmse": 953.2579412032819,
+    "r2": 0.7652980359844307
+  },
+  "normalization": {
+    "min_volume": 0.0,
+    "max_volume": 7280.0,
+    "formula": "congestion_index = (predicted_volume - min_volume) / (max_volume - min_volume)",
+    "travel_time_multiplier": "1.0 + congestion_index * 0.4"
+  }
+}

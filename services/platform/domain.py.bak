@@ -1,0 +1,158 @@
+from __future__ import annotations
+
+import json
+import math
+import os
+import urllib.error
+import urllib.parse
+import urllib.request
+from datetime import datetime
+from typing import Any
+
+ROAD_MULTIPLIER = 1.18
+OSRM_URL = os.getenv("OSRM_URL", "https://router.project-osrm.org")
+OSRM_TIMEOUT_SECONDS = float(os.getenv("OSRM_TIMEOUT_SECONDS", "5.0"))
+
+
+def parse_datetime(value: str) -> datetime:
+    return datetime.fromisoformat(value.replace("Z", "+00:00"))
+
+
+def clamp(value: float, minimum: float, maximum: float) -> float:
+    return min(max(value, minimum), maximum)
+
+
+def haversine_distance_km(a: dict[str, float], b: dict[str, float]) -> float:
+    radius_km = 6371
+    d_lat = math.radians(b["lat"] - a["lat"])
+    d_lng = math.radians(b["lng"] - a["lng"])
+    lat_1 = math.radians(a["lat"])
+    lat_2 = math.radians(b["lat"])
+    h = math.sin(d_lat / 2) ** 2 + math.sin(d_lng / 2) ** 2 * math.cos(lat_1) * math.cos(lat_2)
+    return 2 * radius_km * math.asin(math.sqrt(h))
+
+
+def road_distance_km(a: dict[str, float], b: dict[str, float]) -> float:
+    return haversine_distance_km(a, b) * ROAD_MULTIPLIER
+
+
+def traffic_multiplier(hour: int) -> float:
+    if 8 <= hour <= 10 or 17 <= hour <= 21:
+        return 1.35
+    if 11 <= hour <= 16:
+        return 1.12
+    if hour >= 22 or hour <= 5:
+        return 0.9
+    return 1.0
+
+
+def average_speed(hour: int) -> float:
+    return clamp(72 / traffic_multiplier(hour), 32, 88)
+
+
+def heuristic_segment(a: dict[str, float], b: dict[str, float], fallback_hour: int) -> dict[str, Any]:
+    distance_km = road_distance_km(a, b)
+    return {
+        "distanceKm": round(distance_km, 2),
+        "durationMinutes": round((distance_km / average_speed(fallback_hour)) * 60, 2),
+        "geometry": [a, b],
+        "source": "heuristic",
+    }
+
+
+def route_segment(a: dict[str, float], b: dict[str, float], fallback_hour: int) -> dict[str, Any]:
+    try:
+        query = (
+            f"{OSRM_URL}/route/v1/driving/{a['lng']},{a['lat']};{b['lng']},{b['lat']}"
+            "?overview=full&geometries=geojson"
+        )
+        with urllib.request.urlopen(query, timeout=OSRM_TIMEOUT_SECONDS) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+        route = payload["routes"][0]
+        geometry = [{"lat": lat, "lng": lng} for lng, lat in route.get("geometry", {}).get("coordinates", [])]
+        return {
+            "distanceKm": round(route["distance"] / 1000, 2),
+            "durationMinutes": round(route["duration"] / 60, 2),
+            "geometry": geometry or [a, b],
+            "source": "osrm",
+        }
+    except (urllib.error.URLError, TimeoutError, KeyError, IndexError, json.JSONDecodeError):
+        return heuristic_segment(a, b, fallback_hour)
+
+
+def route_waypoints(waypoints: list[dict[str, float]]) -> dict[str, Any]:
+    """Get route geometry, distance, and duration for a list of waypoints using OSRM.
+    Falls back to straight line geometry if OSRM fails.
+    """
+    if not waypoints:
+        return {"geometry": [], "distanceKm": 0, "durationMinutes": 0, "source": "fallback"}
+    if len(waypoints) == 1:
+        return {
+            "geometry": [waypoints[0]],
+            "distanceKm": 0,
+            "durationMinutes": 0,
+            "source": "fallback",
+        }
+    try:
+        # Format waypoints for OSRM: lng,lat pairs separated by semicolons
+        coords = ";".join(f"{wp['lng']},{wp['lat']}" for wp in waypoints)
+        query = (
+            f"{OSRM_URL}/route/v1/driving/{coords}"
+            "?overview=full&geometries=geojson"
+        )
+        with urllib.request.urlopen(query, timeout=OSRM_TIMEOUT_SECONDS) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+        route = payload["routes"][0]
+        geometry = [{"lat": lat, "lng": lng} for lng, lat in route.get("geometry", {}).get("coordinates", [])]
+        # If OSRM returns empty geometry, fall back to straight line
+        if not geometry:
+            raise ValueError("Empty geometry from OSRM")
+        return {
+            "distanceKm": round(route["distance"] / 1000, 2),
+            "durationMinutes": round(route["duration"] / 60, 2),
+            "geometry": geometry,
+            "source": "osrm",
+        }
+    except (urllib.error.URLError, TimeoutError, KeyError, IndexError, json.JSONDecodeError, ValueError):
+        # Fallback to straight line geometry
+        geometry = []
+        for i in range(len(waypoints) - 1):
+            start = waypoints[i]
+            end = waypoints[i + 1]
+            # Simple straight line interpolation (we can use the existing straight_line_geometry function but we don't want to import it here to avoid circular dependency)
+            # Instead, we'll just duplicate the endpoints for each leg? Actually we want a straight line between each pair.
+            # We'll use a simple linear interpolation with 10 points per leg to match the existing fallback.
+            segments_per_leg = 10
+            for step in range(segments_per_leg):
+                if step == 0 and geometry:
+                    continue
+                ratio = step / segments_per_leg
+                geometry.append(
+                    {
+                        "lat": round(start["lat"] + (end["lat"] - start["lat"]) * ratio, 6),
+                        "lng": round(start["lng"] + (end["lng"] - start["lng"]) * ratio, 6),
+                    }
+                )
+        geometry.append(waypoints[-1])
+        # Calculate approximate distance and duration for fallback using haversine and average speed
+        # We'll use the first waypoint's hour? Actually we don't have an hour here. We'll use a default speed of 60 km/h for simplicity.
+        total_distance_km = 0.0
+        for i in range(len(waypoints) - 1):
+            total_distance_km += haversine_distance_km(waypoints[i], waypoints[i + 1])
+        # Use a default speed of 60 km/h to estimate duration
+        total_duration_hours = total_distance_km / 60.0 if total_distance_km > 0 else 0
+        total_duration_minutes = total_duration_hours * 60
+        return {
+            "geometry": geometry,
+            "distanceKm": round(total_distance_km, 2),
+            "durationMinutes": round(total_duration_minutes, 2),
+            "source": "heuristic",
+        }
+
+
+def stable_hash_payload(payload: dict[str, Any]) -> str:
+    return json.dumps(payload, sort_keys=True, separators=(",", ":"), default=str)
+
+
+def encode_query(params: dict[str, Any]) -> str:
+    return urllib.parse.urlencode({key: value for key, value in params.items() if value is not None})
