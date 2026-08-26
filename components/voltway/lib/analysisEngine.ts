@@ -93,24 +93,24 @@ export function analyzeRoutes(selectedRoute: Route, allRoutes: Route[]): RouteAn
   if (selectedRoute.chargingStops.length > 2) {
     const penalty = (selectedRoute.chargingStops.length - 2) * 5;
     confidence -= penalty;
-    confidenceReasons.push("Multiple intercept dependencies");
+    confidenceReasons.push("Multiple charging stops");
   } else if (selectedRoute.chargingStops.length === 0) {
-    confidenceReasons.push("Direct trajectory");
+    confidenceReasons.push("Direct non-stop route");
   }
 
   // Complexity (Distance)
   if (distNumber > 600) {
     confidence -= 10;
-    confidenceReasons.push("Long-range complexity");
+    confidenceReasons.push("Long-distance trip");
   }
 
   // Reliability (Mock factor based on speed)
   const isOptimalSpeed = selectedRoute.chargingStops.every(s => s.speedKW >= 150);
   if (!isOptimalSpeed) {
     confidence -= 5;
-    confidenceReasons.push("Lower node performance");
+    confidenceReasons.push("Standard charging speed");
   } else if (selectedRoute.chargingStops.length > 0) {
-    confidenceReasons.push("High-power infrastructure");
+    confidenceReasons.push("High-power fast chargers");
   }
 
   const confidenceScore = Math.max(10, Math.round(confidence));
@@ -119,15 +119,15 @@ export function analyzeRoutes(selectedRoute: Route, allRoutes: Route[]): RouteAn
   if (risks.length > 0) {
     insights.push({
       type: "risk",
-      title: "Lowest SoC: " + lowestArrivalSOC + "%",
-      description: `Battery drops to ${lowestArrivalSOC}% at ${risks[0].split(' ')[0]}. This is ${lowestArrivalSOC < 15 ? 'near critical' : 'within manageable'} limits but requires adherence to efficiency speeds.`,
+      title: "Lowest Battery: " + lowestArrivalSOC + "%",
+      description: `Battery drops to ${lowestArrivalSOC}% at ${risks[0].split(' ')[0]}. This is ${lowestArrivalSOC < 15 ? 'near minimum reserve' : 'within manageable'} limits. Driving at moderate speeds helps maintain range.`,
       severity: (currentRisk as string) === "High" ? "high" : "medium"
     });
   } else if (lowestArrivalSOC !== 100) {
     insights.push({
       type: "efficiency",
       title: "Safe Range Margin",
-      description: `The lowest battery state during this journey is ${lowestArrivalSOC}%, providing a healthy buffer above the 15% recommended safety threshold.`,
+      description: `The lowest battery state during this journey is ${lowestArrivalSOC}%, maintaining a comfortable buffer above the 15% recommended safety reserve.`,
       severity: "low"
     });
   }
@@ -144,44 +144,44 @@ export function analyzeRoutes(selectedRoute: Route, allRoutes: Route[]): RouteAn
   const costSaving = maxCost - selectedCost;
 
   if (selectedTime === fastestTime && selectedCost === cheapestCost) {
-    tradeoffSummary = "Dominant trajectory: Best in class for both speed and economy.";
+    tradeoffSummary = "Fastest & Most Economical: Optimal combination of travel time and charging cost.";
   } else if (selectedTime === fastestTime) {
-    tradeoffSummary = `Speed-prioritized: Arrives ${slowestTime - selectedTime}m faster than economy options, but costs $${costPenalty.toFixed(2)} more.`;
+    tradeoffSummary = `Speed-prioritized: Arrives ${slowestTime - selectedTime}m faster, but estimated charging is $${costPenalty.toFixed(2)} higher.`;
   } else if (selectedCost === cheapestCost) {
-    tradeoffSummary = `Economy-prioritized: Saves $${costSaving.toFixed(2)} in energy costs, adding ${timePenalty}m to total travel time.`;
+    tradeoffSummary = `Cost-prioritized: Saves $${costSaving.toFixed(2)} in charging costs, with ${timePenalty}m added travel time.`;
   } else {
-    tradeoffSummary = "Balanced approach: Optimized for a mix of transit speed and energy expenditure.";
+    tradeoffSummary = "Balanced: Well-proportioned balance between travel time and charging cost.";
   }
 
-  // Summarization (AI-style)
+  // Summarization
   let summary = "";
   if (selectedTime === fastestTime) {
-    summary = `This route reduces transit time by ${slowestTime - selectedTime} minutes compared to alternative paths, utilizing high-power charging nodes to maximize throughput.`;
+    summary = `This route saves ${slowestTime - selectedTime} minutes compared to slower options by utilizing fast-charging stations along major corridors.`;
   } else if (selectedCost === cheapestCost) {
-    summary = `This is your most economical trajectory, saving $${costSaving.toFixed(2)} in charging fees while maintaining a predictable ${selectedRoute.time} arrival window.`;
+    summary = `This is your most cost-effective route, saving $${costSaving.toFixed(2)} in charging fees while maintaining a predictable ${selectedRoute.time} arrival window.`;
   } else {
     const timeRef = selectedTime - fastestTime;
-    summary = `A balanced trajectory that provides a ${lowestArrivalSOC}% battery buffer while remaining only ${timeRef} minutes behind the absolute fastest path.`;
+    summary = `A balanced route that maintains a ${lowestArrivalSOC}% minimum battery buffer while remaining within ${timeRef} minutes of the fastest option.`;
   }
 
   if ((currentRisk as string) === "High") {
-    summary += ` Caution: Minimum SOC reaches ${lowestArrivalSOC}%. Any unforeseen traffic could require an emergency range extension.`;
+    summary += ` Note: Minimum battery drops to ${lowestArrivalSOC}%. Unfavorable weather or heavy traffic may require an additional charging stop.`;
   }
 
-  // Nuanced explanations
+  // Explanations
   if (totalStops === 0 && distNumber > 300) {
      insights.push({
         type: "efficiency",
-        title: "Direct Transit",
-        description: "Zero charging stops required. Maximizes point-to-point velocity using full battery potential.",
+        title: "Direct Non-Stop Route",
+        description: "Zero charging stops required. Direct point-to-point journey within current vehicle range.",
         severity: "low"
      });
   } else if (totalStops > 0) {
      const avgDuration = Math.round(selectedRoute.chargingStops.reduce((a, b) => a + parseInt(b.stopDuration || "0", 10), 0) / totalStops);
      insights.push({
         type: "optimization",
-        title: "Fast-Charge Intervals",
-        description: `Average charging duration of ${avgDuration}m per stop keeps the battery in the optimal 20-80% fast-charging zone.`,
+        title: "Recommended Charging Stops",
+        description: `Average charging duration of ${avgDuration}m per stop keeps the battery in the optimal 20–80% fast-charging curve.`,
         severity: "low"
      });
   }

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Route } from 'lucide-react';
+import { Info } from 'lucide-react';
 
 interface FallbackRouteBannerProps {
   className?: string;
@@ -8,21 +8,17 @@ interface FallbackRouteBannerProps {
 export const FallbackRouteBanner: React.FC<FallbackRouteBannerProps> = ({ className = '' }) => (
   <div
     role="status"
-    className={`flex gap-3 rounded-2xl border border-amber-100/80 bg-amber-50/50 px-4 py-3 ${className}`}
+    className={`flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50/80 px-3.5 py-2.5 ${className}`}
   >
-    <div
-      className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/80 text-amber-600 ring-1 ring-amber-100"
-      aria-hidden
-    >
-      <Route size={15} strokeWidth={2.25} />
-    </div>
-    <div className="min-w-0 space-y-0.5">
-      <p className="text-[10px] font-black uppercase tracking-[0.16em] text-amber-800/90">
-        Fallback route generated
+    <Info size={16} className="text-amber-600 shrink-0 mt-0.5" />
+    <div className="min-w-0 space-y-0.5 text-xs">
+      <p className="font-semibold text-amber-900">
+        Alternative Route
       </p>
-      <p className="text-xs font-medium leading-snug text-slate-600">
-        Charging coverage was limited, so an approximate route was created.
+      <p className="font-normal text-amber-800 leading-snug">
+        Limited charging data was available, so this route may be less accurate.
       </p>
     </div>
   </div>
 );
+

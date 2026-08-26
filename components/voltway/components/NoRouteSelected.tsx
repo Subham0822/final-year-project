@@ -1,5 +1,5 @@
 import React from 'react';
-import { Brain } from 'lucide-react';
+import { MapPin } from 'lucide-react';
 import { motion } from 'motion/react';
 
 interface NoRouteSelectedProps {
@@ -11,23 +11,24 @@ export const NoRouteSelected: React.FC<NoRouteSelectedProps> = ({ onReturn }) =>
     initial={{ opacity: 0, y: 8 }}
     animate={{ opacity: 1, y: 0 }}
     transition={{ duration: 0.25 }}
-    className="flex flex-col items-center justify-center p-20 min-h-[calc(100vh-5rem)] text-center space-y-8"
+    className="flex flex-col items-center justify-center p-12 min-h-[calc(100vh-4rem)] text-center space-y-6"
   >
-    <div className="w-20 h-20 bg-slate-100 rounded-[2rem] flex items-center justify-center text-slate-300">
-      <Brain size={36} />
+    <div className="w-16 h-16 bg-slate-100 rounded-2xl flex items-center justify-center text-slate-400">
+      <MapPin size={28} />
     </div>
-    <div className="space-y-2 max-w-sm">
-      <h2 className="text-2xl font-black text-slate-900 tracking-tighter">No route selected</h2>
-      <p className="text-slate-500 font-medium leading-relaxed">
-        Choose a route on the Results page to run charging and efficiency analysis.
+    <div className="space-y-1.5 max-w-sm">
+      <h2 className="text-xl font-bold text-slate-900 tracking-tight">No Route Selected</h2>
+      <p className="text-sm text-slate-500 font-normal leading-relaxed">
+        Select a route on the Route Options page to view detailed charging and energy analysis.
       </p>
     </div>
     <button
       type="button"
       onClick={onReturn}
-      className="bg-slate-900 text-white px-10 py-5 rounded-2xl font-black uppercase tracking-widest shadow-xl shadow-slate-200 hover:scale-[1.02] transition-all"
+      className="bg-slate-900 text-white px-6 py-3 rounded-xl font-semibold text-sm shadow-sm hover:bg-slate-800 transition-colors"
     >
-      Return to Results
+      View Route Options
     </button>
   </motion.div>
 );
+

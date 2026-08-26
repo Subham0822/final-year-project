@@ -19,12 +19,12 @@ interface SummaryMetricProps {
 
 const SummaryMetric: React.FC<SummaryMetricProps> = ({ label, value, hint, tooltip }) => (
   <div className="space-y-1">
-    <div className="flex items-center gap-1">
-      <span className="text-[9px] font-black uppercase tracking-widest text-slate-400">{label}</span>
+    <div className="flex items-center gap-1.5">
+      <span className="text-xs font-semibold text-slate-500">{label}</span>
       <MetricTooltip content={tooltip} />
     </div>
-    <p className="text-lg font-display font-black leading-none text-slate-900">{value}</p>
-    <p className="text-[10px] font-medium leading-snug text-slate-400">{hint}</p>
+    <p className="text-xl font-display font-bold leading-tight text-slate-900">{value}</p>
+    <p className="text-xs font-normal text-slate-500">{hint}</p>
   </div>
 );
 
@@ -35,57 +35,45 @@ export const RouteSummaryCard: React.FC<RouteSummaryCardProps> = ({
 }) => {
   const stopsLabel =
     route.chargingStops.length === 0
-      ? 'None (direct)'
-      : `${route.chargingStops.length}`;
+      ? 'Direct (0 stops)'
+      : `${route.chargingStops.length} stop${route.chargingStops.length > 1 ? 's' : ''}`;
 
   return (
     <section
-      className={`rounded-[2rem] border border-slate-100 bg-slate-50/60 p-6 space-y-5 ${className}`}
+      className={`rounded-2xl border border-slate-200 bg-white p-5 space-y-4 shadow-sm ${className}`}
       aria-label="Route summary"
     >
       {route.fallback && <FallbackRouteBanner />}
 
-      <div className="space-y-1">
-        <h3 className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">
-          Route Summary
-        </h3>
-        <p className="text-sm font-black text-slate-900 leading-tight">{route.name}</p>
+      <div className="pb-3 border-b border-slate-100 flex justify-between items-center">
+        <div>
+          <span className="text-xs text-slate-400 font-medium">Selected Route</span>
+          <h3 className="text-base font-bold text-slate-900 mt-0.5">{route.name}</h3>
+        </div>
+        <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200">
+          {confidenceScore}% Confidence
+        </span>
       </div>
 
-      <div className="grid grid-cols-2 gap-x-4 gap-y-5">
-        <SummaryMetric
-          label={ROUTE_METRICS.distance.label}
-          value={route.distance}
-          hint={ROUTE_METRICS.distance.hint}
-          tooltip={ROUTE_METRICS.distance.tooltip}
-        />
-        <SummaryMetric
-          label={ROUTE_METRICS.travelTime.label}
-          value={route.time}
-          hint={ROUTE_METRICS.travelTime.hint}
-          tooltip={ROUTE_METRICS.travelTime.tooltip}
-        />
-        <SummaryMetric
-          label={ROUTE_METRICS.chargingStops.label}
-          value={stopsLabel}
-          hint={ROUTE_METRICS.chargingStops.hint}
-          tooltip={ROUTE_METRICS.chargingStops.tooltip}
-        />
-        <SummaryMetric
-          label={ROUTE_METRICS.estimatedCost.label}
-          value={route.cost}
-          hint={ROUTE_METRICS.estimatedCost.hint}
-          tooltip={ROUTE_METRICS.estimatedCost.tooltip}
-        />
-        <div className="col-span-2">
-          <SummaryMetric
-            label={ROUTE_METRICS.confidence.label}
-            value={`${confidenceScore}%`}
-            hint={ROUTE_METRICS.confidence.hint}
-            tooltip={ROUTE_METRICS.confidence.tooltip}
-          />
+      <div className="grid grid-cols-2 gap-3">
+        <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 space-y-0.5">
+          <span className="text-xs text-slate-500 font-medium block">{ROUTE_METRICS.distance.label}</span>
+          <p className="text-base font-bold text-slate-900">{route.distance}</p>
+        </div>
+        <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 space-y-0.5">
+          <span className="text-xs text-slate-500 font-medium block">{ROUTE_METRICS.travelTime.label}</span>
+          <p className="text-base font-bold text-slate-900">{route.time}</p>
+        </div>
+        <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 space-y-0.5">
+          <span className="text-xs text-slate-500 font-medium block">{ROUTE_METRICS.chargingStops.label}</span>
+          <p className="text-base font-bold text-slate-900">{stopsLabel}</p>
+        </div>
+        <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 space-y-0.5">
+          <span className="text-xs text-slate-500 font-medium block">{ROUTE_METRICS.estimatedCost.label}</span>
+          <p className="text-base font-bold text-slate-900">{route.cost}</p>
         </div>
       </div>
     </section>
   );
 };
+

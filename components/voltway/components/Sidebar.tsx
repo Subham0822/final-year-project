@@ -1,62 +1,54 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { motion } from 'motion/react';
 import { 
-  Home, 
+  Navigation, 
   Map as MapIcon, 
-  LayoutDashboard,
+  BarChart3,
   Zap,
-  HelpCircle
+  HelpCircle,
+  ShieldCheck
 } from 'lucide-react';
 
 export const Sidebar = () => {
   return (
-    <aside className="fixed top-0 left-0 bottom-0 w-72 bg-slate-900 text-white flex flex-col z-50 border-r border-white/5">
-      <div className="p-8 pb-10 flex items-center gap-3">
-        <div className="p-2.5 bg-blue-600 rounded-xl shadow-xl shadow-blue-500/30 text-white">
-          <Zap size={22} fill="currentColor" />
+    <aside className="fixed top-0 left-0 bottom-0 w-72 bg-slate-900 text-white flex flex-col z-50 border-r border-slate-800/80">
+      {/* Brand Header */}
+      <div className="p-6 pb-8 flex items-center gap-3 border-b border-slate-800/60">
+        <div className="p-2.5 bg-blue-600 rounded-xl text-white shadow-md shadow-blue-500/20">
+          <Zap size={20} fill="currentColor" />
         </div>
-        <span className="text-2xl font-display font-black tracking-tighter uppercase italic">VoltWay</span>
-      </div>
-
-      <div className="flex-1 px-4 space-y-2">
-        <div className="px-5 mb-4">
-           <span className="text-[10px] font-black text-slate-500 uppercase tracking-[0.2em]">Core Systems</span>
-        </div>
-        <SidebarItem to="/" icon={<Home size={20} />} label="Planner" />
-        <SidebarItem to="/results" icon={<MapIcon size={20} />} label="Optimizer" />
-        <SidebarItem to="/analysis" icon={<LayoutDashboard size={20} />} label="Intelligence" />
-      </div>
-
-      <div className="p-6 mt-auto">
-        <div className="bg-gradient-to-br from-white/5 to-white/[0.02] rounded-[2.5rem] p-6 border border-white/5 space-y-4 shadow-2xl">
-           <div className="flex items-center gap-3">
-              <div className="p-2 bg-blue-500/20 rounded-lg text-blue-400">
-                 <Zap size={14} fill="currentColor" />
-              </div>
-              <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none">Global Efficiency</span>
-           </div>
-           <div className="space-y-3">
-              <div className="flex justify-between items-end">
-                 <div className="flex flex-col">
-                    <span className="text-2xl font-display font-black text-white">98.2<span className="text-xs text-slate-500 ml-1">%</span></span>
-                 </div>
-                 <span className="text-[9px] font-black text-emerald-400 uppercase tracking-widest bg-emerald-500/10 px-2 py-1 rounded-md">+2.4%</span>
-              </div>
-              <div className="h-1.5 w-full bg-white/5 rounded-full overflow-hidden">
-                 <motion.div 
-                  initial={{ width: 0 }}
-                  animate={{ width: "98%" }}
-                  transition={{ duration: 1.5, ease: "easeOut" }}
-                  className="h-full bg-blue-500" 
-                 />
-              </div>
-           </div>
+        <div className="flex flex-col">
+          <span className="text-xl font-display font-bold tracking-tight text-white">VoltWay</span>
+          <span className="text-[11px] text-slate-400 font-medium">EV Route Planner</span>
         </div>
       </div>
 
-      <div className="px-4 pb-8">
-        <SidebarItem to="/help" icon={<HelpCircle size={20} />} label="Support Center" />
+      {/* Navigation Links */}
+      <div className="flex-1 px-4 py-6 space-y-1.5 overflow-y-auto">
+        <div className="px-3 pb-2">
+          <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Navigation</span>
+        </div>
+        <SidebarItem to="/" icon={<Navigation size={18} />} label="Trip Planner" />
+        <SidebarItem to="/results" icon={<MapIcon size={18} />} label="Route Options" />
+        <SidebarItem to="/analysis" icon={<BarChart3 size={18} />} label="Trip Insights" />
+      </div>
+
+      {/* Info Card */}
+      <div className="p-4 mt-auto">
+        <div className="rounded-2xl p-4 bg-slate-800/60 border border-slate-700/50 space-y-2.5">
+          <div className="flex items-center gap-2 text-blue-400">
+            <ShieldCheck size={16} />
+            <span className="text-xs font-semibold text-slate-200">Trip Optimization</span>
+          </div>
+          <p className="text-[11px] text-slate-400 leading-relaxed">
+            Optimized for fast-charging speeds, battery safety margins, and minimal wait times.
+          </p>
+        </div>
+      </div>
+
+      {/* Footer Support */}
+      <div className="px-4 pb-6 pt-2 border-t border-slate-800/60">
+        <SidebarItem to="/help" icon={<HelpCircle size={18} />} label="Help & Support" />
       </div>
     </aside>
   );
@@ -66,13 +58,14 @@ const SidebarItem = ({ to, icon, label }: { to: string; icon: React.ReactNode; l
   <NavLink
     to={to}
     className={({ isActive }) => `
-      flex items-center gap-4 px-5 py-4 rounded-2xl font-bold text-sm transition-all
+      flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl font-medium text-sm transition-colors
       ${isActive
-        ? 'bg-blue-600 text-white shadow-xl shadow-blue-500/20' 
-        : 'text-slate-400 hover:text-white hover:bg-white/5'}
+        ? 'bg-blue-600 text-white font-semibold shadow-sm' 
+        : 'text-slate-300 hover:text-white hover:bg-slate-800/70'}
     `}
   >
-    {icon}
+    <span className="shrink-0">{icon}</span>
     <span>{label}</span>
   </NavLink>
 );
+

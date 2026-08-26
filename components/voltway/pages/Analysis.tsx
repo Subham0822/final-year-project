@@ -1,17 +1,16 @@
 import React, { useEffect } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { 
-  Sparkles, 
   ShieldCheck, 
   Zap, 
-  Clock8, 
-  TrendingUp, 
+  Clock, 
   AlertTriangle, 
   Shield, 
-  Settings2,
-  Gauge,
-  Info,
-  CircleHelp
+  Gauge, 
+  Lightbulb,
+  CheckCircle2,
+  Navigation,
+  DollarSign
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useTrip } from '../context/TripContext';
@@ -19,7 +18,6 @@ import { useAnalysisGeneration } from '../hooks/useAnalysisGeneration';
 import { LoadingOverlay } from '../components/LoadingIndicator';
 import { TripErrorState } from '../components/TripErrorState';
 import { NoRouteSelected } from '../components/NoRouteSelected';
-import { RouteSummaryCard } from '../components/RouteSummaryCard';
 import { MetricTooltip } from '../components/MetricTooltip';
 import { ROUTE_METRICS } from '../lib/routeMetricHints';
 import { LOADING_MESSAGES } from '../lib/loadingMessages';
@@ -52,7 +50,7 @@ export const Analysis = () => {
 
   if (isLoading) {
     return (
-      <div className="relative min-h-[calc(100vh-5rem)]">
+      <div className="relative min-h-[calc(100vh-4rem)]">
         <LoadingOverlay message={loadingMessage || LOADING_MESSAGES.ROUTE} />
       </div>
     );
@@ -68,7 +66,7 @@ export const Analysis = () => {
 
   if (analysisLoading || !analysis) {
     return (
-      <div className="relative min-h-[calc(100vh-5rem)]">
+      <div className="relative min-h-[calc(100vh-4rem)]">
         <AnimatePresence>
           <LoadingOverlay
             message={message || LOADING_MESSAGES.CHARGING_ANALYSIS}
@@ -83,308 +81,222 @@ export const Analysis = () => {
     confidenceScore,
     confidenceReason,
     riskLevel,
-    chargingDependency,
-    timeCostTradeoff,
     summary,
     insights,
   } = analysis;
 
-  const getDependencyLabel = (val: number) => {
-    if (val < 25) return 'Low';
-    if (val < 60) return 'Medium';
-    return 'High';
-  };
-
-  const getDependencyColor = (val: number) => {
-    if (val < 25) return 'text-emerald-500';
-    if (val < 60) return 'text-amber-500';
-    return 'text-red-500';
-  };
+  const stopsCount = routeForAnalysis.chargingStops.length;
 
   return (
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      transition={{ duration: 0.25 }}
-      className="min-h-screen pb-20 px-10 max-w-7xl mx-auto space-y-16 pt-10"
+      transition={{ duration: 0.2 }}
+      className="min-h-screen pb-16 px-6 md:px-10 max-w-5xl mx-auto space-y-8 pt-8"
     >
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-10">
-        <div className="space-y-6 max-w-2xl">
-          <div className="flex items-center gap-3">
-            <div className="p-3 bg-blue-600 rounded-2xl text-white shadow-2xl shadow-blue-500/20">
-               <Sparkles size={24} />
-            </div>
-            <h1 className="text-[10px] font-black uppercase tracking-[0.4em] text-blue-600">VoltWay Intelligence AI</h1>
-          </div>
-          <h2 className="text-6xl font-display font-black text-slate-900 tracking-tighter leading-[0.9]">
-            Strategic <br />
-            <span className="text-slate-300">Deep Analysis.</span>
-          </h2>
-          <p className="text-lg font-medium text-slate-500 leading-relaxed italic border-l-4 border-slate-100 pl-6">
-            &ldquo;{summary}&rdquo;
+      {/* Header */}
+      <div className="space-y-2 pb-2 border-b border-slate-200">
+        <h1 className="text-3xl md:text-4xl font-display font-bold text-slate-900 tracking-tight">
+          Route Insights
+        </h1>
+        <p className="text-base text-slate-600 font-normal">
+          {summary}
+        </p>
+        {!tripReady && (
+          <p className="text-xs font-medium text-amber-700 bg-amber-50 px-3 py-1 rounded-lg border border-amber-200 inline-block mt-2">
+            Showing calculated metrics analysis.
           </p>
-          {!tripReady && (
-            <p className="text-[10px] font-bold uppercase tracking-widest text-amber-600">
-              Map geometry unavailable — metrics analysis only.
-            </p>
-          )}
-        </div>
-
-        <div className="grid grid-cols-3 gap-4">
-           <ScoreCard
-             label={ROUTE_METRICS.efficiency.label}
-             hint={ROUTE_METRICS.efficiency.hint}
-             tooltip={ROUTE_METRICS.efficiency.tooltip}
-             value={efficiencyScore}
-             unit="/100"
-             icon={<Gauge size={16} />}
-           />
-           <ScoreCard
-             label={ROUTE_METRICS.confidence.label}
-             hint={ROUTE_METRICS.confidence.hint}
-             tooltip={ROUTE_METRICS.confidence.tooltip}
-             value={confidenceScore}
-             unit="%"
-             icon={<Shield size={16} />}
-           />
-           <StatusCard
-             label={ROUTE_METRICS.risk.label}
-             hint={ROUTE_METRICS.risk.hint}
-             tooltip={ROUTE_METRICS.risk.tooltip}
-             value={riskLevel}
-             status={riskLevel}
-           />
-        </div>
+        )}
       </div>
 
-      <RouteSummaryCard
-        route={routeForAnalysis}
-        confidenceScore={confidenceScore}
-        className="bg-white border-slate-100"
-      />
-
-      <div className="grid lg:grid-cols-3 gap-12">
-         <motion.div 
-           initial={{ opacity: 0, y: 20 }}
-           animate={{ opacity: 1, y: 0 }}
-           className="lg:col-span-2 p-12 rounded-[3.5rem] bg-white border border-slate-100 shadow-2xl shadow-slate-100 space-y-12"
-         >
-            <div className="flex items-center justify-between">
-               <div className="space-y-2">
-                  <h3 className="text-2xl font-display font-black tracking-tight text-slate-900 leading-none uppercase italic">Optimization Insights</h3>
-                  <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">Logic-driven trajectory verification</p>
-               </div>
-               <div className="px-5 py-3 bg-slate-50 rounded-2xl border border-slate-100 flex items-center gap-3">
-                  <span className="text-[9px] font-black uppercase tracking-widest text-slate-400">Tactical Profile:</span>
-                  <span className="text-xs font-display font-black text-slate-900">{timeCostTradeoff}</span>
-               </div>
+      {/* 2-Column Main Layout */}
+      <div className="grid lg:grid-cols-3 gap-6">
+        {/* Left Column: Route Summary & Insights */}
+        <div className="lg:col-span-2 space-y-6">
+          {/* Trip Summary Card */}
+          <div className="p-6 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-4">
+            <div className="flex justify-between items-center pb-3 border-b border-slate-100">
+              <div>
+                <span className="text-xs text-slate-400 block font-medium">Selected Route</span>
+                <h2 className="text-lg font-bold text-slate-900">{routeForAnalysis.name}</h2>
+              </div>
+              <button 
+                onClick={() => navigate(`/route/${routeForAnalysis.id}`)}
+                className="text-xs font-semibold text-blue-600 hover:text-blue-700 transition-colors"
+              >
+                View Full Timeline →
+              </button>
             </div>
 
-            <div className="grid md:grid-cols-2 gap-x-12 gap-y-12">
-               {insights.map((insight, idx) => (
-                 <InsightItem 
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 space-y-1">
+                <div className="flex items-center gap-1.5 text-slate-400">
+                  <Clock size={14} />
+                  <span className="text-[11px] font-medium text-slate-500">Travel Time</span>
+                </div>
+                <p className="text-sm font-bold text-slate-900">{routeForAnalysis.time}</p>
+              </div>
+
+              <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 space-y-1">
+                <div className="flex items-center gap-1.5 text-slate-400">
+                  <Navigation size={14} />
+                  <span className="text-[11px] font-medium text-slate-500">Distance</span>
+                </div>
+                <p className="text-sm font-bold text-slate-900">{routeForAnalysis.distance}</p>
+              </div>
+
+              <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 space-y-1">
+                <div className="flex items-center gap-1.5 text-amber-500">
+                  <Zap size={14} />
+                  <span className="text-[11px] font-medium text-slate-500">Charging Stops</span>
+                </div>
+                <p className="text-sm font-bold text-slate-900">
+                  {stopsCount === 0 ? 'Direct (0)' : `${stopsCount} stop${stopsCount > 1 ? 's' : ''}`}
+                </p>
+              </div>
+
+              <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 space-y-1">
+                <div className="flex items-center gap-1.5 text-emerald-600">
+                  <DollarSign size={14} />
+                  <span className="text-[11px] font-medium text-slate-500">Est. Cost</span>
+                </div>
+                <p className="text-sm font-bold text-slate-900">{routeForAnalysis.cost}</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Battery & Charging Insights */}
+          <div className="p-6 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-4">
+            <div className="pb-3 border-b border-slate-100">
+              <h3 className="text-base font-bold text-slate-900">Charging & Battery Recommendations</h3>
+              <p className="text-xs text-slate-500 font-normal">Evaluated from your route distance and charging stations</p>
+            </div>
+
+            <div className="space-y-3">
+              {insights.map((insight, idx) => (
+                <InsightItem 
                   key={idx}
                   type={insight.type}
                   title={insight.title} 
                   desc={insight.description} 
-                 />
-               ))}
-               
-               {insights.length === 0 && (
-                 <div className="col-span-2 p-16 bg-slate-50 rounded-[3rem] border-2 border-dashed border-slate-200 flex flex-col items-center justify-center text-center space-y-4">
-                    <Settings2 className="text-slate-300" size={48} />
-                    <p className="text-sm font-black text-slate-400 uppercase tracking-widest leading-relaxed">No strategic anomalies detected in the current mission profile.</p>
-                 </div>
-               )}
-            </div>
-         </motion.div>
+                />
+              ))}
 
-         <div className="space-y-8">
-            <div className="p-10 rounded-[3rem] bg-slate-900 text-white space-y-10 shadow-2xl shadow-slate-300 relative overflow-hidden group">
-               <div className="absolute -top-20 -right-20 w-64 h-64 bg-blue-600/20 rounded-full blur-[80px] group-hover:scale-150 transition-transform duration-1000" />
-               
-               <div className="flex items-center justify-between relative z-10">
-                  <div className="space-y-1">
-                     <h3 className="text-xl font-black tracking-tight uppercase">Network Load</h3>
-                     <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Real-time dependency</p>
+              {insights.length === 0 && (
+                <div className="p-6 bg-slate-50 rounded-xl border border-slate-100 text-center space-y-1">
+                  <CheckCircle2 className="text-emerald-600 mx-auto" size={24} />
+                  <p className="text-sm font-semibold text-slate-800">Route Is Optimal</p>
+                  <p className="text-xs text-slate-500">No special battery or charging risks identified.</p>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Right Column: Key Scores & Tips */}
+        <div className="space-y-6">
+          {/* Key Metrics Card */}
+          <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-4">
+            <h3 className="text-sm font-bold text-slate-900 pb-2 border-b border-slate-100">
+              Route Performance
+            </h3>
+
+            <div className="space-y-3">
+              {/* Efficiency Score */}
+              <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100">
+                <div className="flex items-center gap-2">
+                  <Gauge size={16} className="text-blue-600" />
+                  <div>
+                    <span className="text-xs font-semibold text-slate-800 block">Efficiency Score</span>
+                    <span className="text-[10px] text-slate-500">Based on time & cost</span>
                   </div>
-                  <div className="p-2.5 bg-white/10 rounded-xl text-blue-400">
-                     <TrendingUp size={20} />
+                </div>
+                <span className="text-base font-bold text-slate-900">{efficiencyScore} / 100</span>
+              </div>
+
+              {/* Confidence Score */}
+              <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100">
+                <div className="flex items-center gap-2">
+                  <Shield size={16} className="text-emerald-600" />
+                  <div>
+                    <span className="text-xs font-semibold text-slate-800 block">Route Confidence</span>
+                    <span className="text-[10px] text-slate-500">Reliability factor</span>
                   </div>
-               </div>
-               
-               <div className="space-y-8 relative z-10">
-                  <div className="space-y-2">
-                    <MetricProgress
-                      label={ROUTE_METRICS.chargingDependency.label}
-                      hint={ROUTE_METRICS.chargingDependency.hint}
-                      tooltip={ROUTE_METRICS.chargingDependency.tooltip}
-                      percent={chargingDependency}
-                      emoji="⚡"
-                    />
-                    <div className="flex justify-end">
-                       <span className={`text-[10px] font-black uppercase tracking-widest ${getDependencyColor(chargingDependency)}`}>
-                         {getDependencyLabel(chargingDependency)}
-                       </span>
-                    </div>
+                </div>
+                <span className="text-base font-bold text-emerald-700">{confidenceScore}%</span>
+              </div>
+
+              {/* Risk Level */}
+              <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100">
+                <div className="flex items-center gap-2">
+                  <AlertTriangle size={16} className={riskLevel === 'Low' ? 'text-emerald-600' : riskLevel === 'Medium' ? 'text-amber-500' : 'text-red-500'} />
+                  <div>
+                    <span className="text-xs font-semibold text-slate-800 block">Battery Risk Level</span>
+                    <span className="text-[10px] text-slate-500">Arrival buffer safety</span>
                   </div>
-                  <MetricProgress label="Station Reliability" percent={94} emoji="✅" />
-                  <MetricProgress label="Uptime Certainty" percent={89} emoji="📊" />
-               </div>
-
-               <div className="pt-6 border-t border-white/5 flex items-center gap-3 relative z-10">
-                  <Info size={14} className="text-slate-500" />
-                  <p className="text-[10px] text-slate-400 font-medium leading-relaxed italic">
-                    Derived from 1.2M historical session records and current grid telemetry.
-                  </p>
-               </div>
+                </div>
+                <span className={`text-xs font-bold px-2.5 py-1 rounded-md border ${
+                  riskLevel === 'Low' 
+                    ? 'text-emerald-700 bg-emerald-50 border-emerald-200' 
+                    : riskLevel === 'Medium' 
+                    ? 'text-amber-700 bg-amber-50 border-amber-200' 
+                    : 'text-red-700 bg-red-50 border-red-200'
+                }`}>
+                  {riskLevel}
+                </span>
+              </div>
             </div>
+          </div>
 
-            <div className="p-8 rounded-[2.5rem] bg-white border border-slate-100 flex flex-col gap-4">
-               <div className="flex items-center gap-3 text-slate-900">
-                  <ShieldCheck size={18} className="text-emerald-500" />
-                  <span className="text-xs font-black uppercase tracking-widest">Confidence Analysis</span>
-               </div>
-               <p className="text-sm font-medium text-slate-500 leading-relaxed italic">
-                  Confidence factor derived from: {confidenceReason}
-               </p>
+          {/* Confidence Factors */}
+          <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-2">
+            <div className="flex items-center gap-2 text-slate-900">
+              <ShieldCheck size={16} className="text-emerald-600" />
+              <h4 className="text-xs font-bold uppercase tracking-wide text-slate-700">Confidence Factors</h4>
             </div>
+            <p className="text-xs text-slate-600 leading-relaxed font-normal">
+              {confidenceReason}
+            </p>
+          </div>
 
-            <div className="p-8 rounded-[2.5rem] bg-white border border-slate-100 flex flex-col gap-4">
-               <div className="flex items-center gap-3 text-slate-900">
-                  <CircleHelp size={18} />
-                  <span className="text-xs font-black uppercase tracking-widest">System Recommendation</span>
-               </div>
-               <p className="text-sm font-medium text-slate-500 leading-relaxed">
-                  Based on your current vehicle config, we recommend maintaining an average speed of 95km/h on freeway segments to maximize return on range per charge interval.
-               </p>
+          {/* Driving Recommendation */}
+          <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-2">
+            <div className="flex items-center gap-2 text-slate-900">
+              <Lightbulb size={16} className="text-blue-600" />
+              <h4 className="text-xs font-bold uppercase tracking-wide text-slate-700">Recommendation</h4>
             </div>
-         </div>
+            <p className="text-xs text-slate-600 leading-relaxed font-normal">
+              Maintaining a cruising speed of 90–95 km/h on expressways yields the best balance between travel speed and battery range.
+            </p>
+          </div>
+        </div>
       </div>
     </motion.div>
-  );
-};
-
-const ScoreCard = ({
-  label,
-  value,
-  unit,
-  icon,
-  hint,
-  tooltip,
-}: {
-  label: string;
-  value: number;
-  unit: string;
-  icon: React.ReactNode;
-  hint?: string;
-  tooltip?: string;
-}) => (
-  <div className="p-6 bg-white rounded-[2rem] border border-slate-100 shadow-xl shadow-slate-100 flex flex-col gap-2 min-w-[160px]">
-     <div className="flex items-center gap-2 text-slate-400">
-        {icon}
-        <span className="text-[10px] font-black uppercase tracking-widest">{label}</span>
-        {tooltip && <MetricTooltip content={tooltip} className="text-slate-300" />}
-     </div>
-     <div className="flex items-baseline gap-1">
-        <span className="text-4xl font-black text-slate-900">{value}</span>
-        <span className="text-xs font-bold text-slate-300">{unit}</span>
-     </div>
-     {hint && <p className="text-[10px] font-medium text-slate-400 leading-snug">{hint}</p>}
-  </div>
-);
-
-const StatusCard = ({
-  label,
-  value,
-  status,
-  hint,
-  tooltip,
-}: {
-  label: string;
-  value: string;
-  status: "Low" | "Medium" | "High";
-  hint?: string;
-  tooltip?: string;
-}) => {
-  const getColors = () => {
-    switch (status) {
-      case 'Low': return 'bg-emerald-50 text-emerald-600 ring-emerald-100';
-      case 'Medium': return 'bg-amber-50 text-amber-600 ring-amber-100';
-      case 'High': return 'bg-red-50 text-red-600 ring-red-100';
-    }
-  };
-
-  return (
-    <div className="p-6 bg-white rounded-[2rem] border border-slate-100 shadow-xl shadow-slate-100 flex flex-col gap-2 min-w-[160px]">
-       <div className="flex items-center gap-1">
-          <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">{label}</span>
-          {tooltip && <MetricTooltip content={tooltip} />}
-       </div>
-       <div className={`mt-1 px-4 py-2 rounded-xl text-xs font-black uppercase tracking-widest ring-1 text-center ${getColors()}`}>
-          {value}
-       </div>
-       {hint && <p className="text-[10px] font-medium text-slate-400 leading-snug">{hint}</p>}
-    </div>
   );
 };
 
 const InsightItem: React.FC<{ type: string; title: string; desc: string }> = ({ type, title, desc }) => {
   const getIcon = () => {
     switch (type) {
-      case 'efficiency': return <Clock8 className="text-emerald-500" />;
-      case 'tradeoff': return <Zap className="text-amber-500" />;
-      case 'optimization': return <ShieldCheck className="text-blue-500" />;
-      case 'risk': return <AlertTriangle className="text-red-500" />;
-      default: return <Shield className="text-slate-500" />;
+      case 'efficiency': return <Clock className="text-emerald-600" size={16} />;
+      case 'tradeoff': return <Zap className="text-amber-600" size={16} />;
+      case 'optimization': return <ShieldCheck className="text-blue-600" size={16} />;
+      case 'risk': return <AlertTriangle className="text-red-600" size={16} />;
+      default: return <Shield className="text-slate-500" size={16} />;
     }
   };
 
   return (
-    <div className="flex items-start gap-6 group">
-      <div className="p-4 bg-slate-50 rounded-2xl group-hover:bg-white group-hover:scale-110 group-hover:shadow-2xl group-hover:shadow-slate-100 transition-all duration-300">
-         {getIcon()}
+    <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/70 space-y-1.5">
+      <div className="flex items-center gap-2">
+        <div className="p-1.5 bg-white rounded-lg border border-slate-100">
+          {getIcon()}
+        </div>
+        <h4 className="text-sm font-bold text-slate-900 leading-tight">{title}</h4>
       </div>
-      <div className="space-y-1.5 pt-1">
-         <h4 className="text-base font-black text-slate-900 tracking-tight leading-none uppercase">{title}</h4>
-         <p className="text-xs text-slate-400 font-medium leading-relaxed">{desc}</p>
-      </div>
+      <p className="text-xs text-slate-600 leading-relaxed pl-8">{desc}</p>
     </div>
   );
 };
 
-const MetricProgress = ({
-  label,
-  percent,
-  emoji,
-  hint,
-  tooltip,
-}: {
-  label: string;
-  percent: number;
-  emoji: string;
-  hint?: string;
-  tooltip?: string;
-}) => (
-  <div className="space-y-3">
-    <div className="flex justify-between text-[11px] font-black uppercase tracking-widest">
-       <div className="flex flex-col gap-0.5">
-          <div className="flex items-center gap-2">
-             <span>{emoji}</span>
-             <span className="text-slate-400">{label}</span>
-             {tooltip && <MetricTooltip content={tooltip} className="text-slate-500 [&_button]:text-slate-500" />}
-          </div>
-          {hint && <span className="text-[10px] font-medium normal-case tracking-normal text-slate-500 pl-6">{hint}</span>}
-       </div>
-       <span className="text-white font-mono">{percent}%</span>
-    </div>
-    <div className="h-2 w-full bg-white/10 rounded-full overflow-hidden">
-       <motion.div 
-         initial={{ width: 0 }}
-         whileInView={{ width: `${percent}%` }}
-         transition={{ duration: 1.5, ease: "easeOut" }}
-         className="h-full bg-blue-500 shadow-[0_0_15px_rgba(59,130,246,0.5)]" 
-       />
-    </div>
-  </div>
-);
+
