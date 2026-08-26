@@ -5,7 +5,6 @@ import {
   Map as MapIcon, 
   BarChart3,
   Zap,
-  HelpCircle,
   ShieldCheck
 } from 'lucide-react';
 
@@ -34,7 +33,7 @@ export const Sidebar = () => {
       </div>
 
       {/* Info Card */}
-      <div className="p-4 mt-auto">
+      <div className="p-4 mt-auto mb-2">
         <div className="rounded-2xl p-4 bg-slate-800/60 border border-slate-700/50 space-y-2.5">
           <div className="flex items-center gap-2 text-blue-400">
             <ShieldCheck size={16} />
@@ -44,11 +43,6 @@ export const Sidebar = () => {
             Optimized for fast-charging speeds, battery safety margins, and minimal wait times.
           </p>
         </div>
-      </div>
-
-      {/* Footer Support */}
-      <div className="px-4 pb-6 pt-2 border-t border-slate-800/60">
-        <SidebarItem to="/help" icon={<HelpCircle size={18} />} label="Help & Support" />
       </div>
     </aside>
   );

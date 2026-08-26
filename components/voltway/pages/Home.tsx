@@ -44,7 +44,7 @@ export const Home = () => {
   };
 
   return (
-    <div className="min-h-full pb-16 px-6 md:px-10 max-w-5xl mx-auto space-y-8 pt-8">
+    <div className="min-h-full pb-16 px-6 md:px-10 max-w-6xl mx-auto space-y-8 pt-8">
       {/* Main Heading */}
       <div className="space-y-2">
         <h1 className="text-3xl md:text-4xl font-display font-bold text-slate-900 tracking-tight">
@@ -155,12 +155,12 @@ export const Home = () => {
             </div>
 
             {/* Find Routes Button */}
-            <div className="pt-2 border-t border-slate-100">
+            <div className="pt-4 border-t border-slate-100">
               <button 
                 type="button"
                 disabled={isLoading}
                 onClick={handlePlan}
-                className="w-full h-12 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm rounded-xl flex items-center justify-center gap-2 transition-colors shadow-sm disabled:opacity-70 disabled:cursor-not-allowed"
+                className="w-full h-14 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-bold text-base rounded-xl flex items-center justify-center gap-2.5 transition-all shadow-md hover:shadow-lg hover:shadow-blue-500/20 disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer"
               >
                 {isLoading ? (
                   <LoadingIndicator
@@ -170,8 +170,8 @@ export const Home = () => {
                   />
                 ) : (
                   <>
-                    <span>Find Routes</span>
-                    <ArrowRight size={16} />
+                    <span className="tracking-wide">Find Routes</span>
+                    <ArrowRight size={18} />
                   </>
                 )}
               </button>
