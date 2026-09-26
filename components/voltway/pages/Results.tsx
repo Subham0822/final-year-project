@@ -61,6 +61,16 @@ export const Results = () => {
   const navigate = useNavigate();
   const [isRendered, setIsRendered] = useState(false);
   const [isMapReady, setIsMapReady] = useState(false);
+  const [feedback, setFeedback] = useState({
+    actualTravelMinutes: '',
+    actualChargingCost: '',
+    satisfactionScore: '',
+    completed: false,
+  });
+  const [feedbackSubmitting, setFeedbackSubmitting] = useState(false);
+  const [feedbackSuccess, setFeedbackSuccess] = useState(false);
+  const [feedbackError, setFeedbackError] = useState<string | null>(null);
+
 
   useEffect(() => {
     const timer = setTimeout(() => setIsRendered(true), 100);
@@ -94,6 +104,30 @@ export const Results = () => {
   const handleSelectRoute = (id: string) => {
     setSelectedRouteId(id);
     api.submitSelectionFeedback(recommendationId || routes.find((route) => route.id === id)?.recommendationId, id);
+  };
+
+  const handleFeedbackSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedRouteId) return;
+    setFeedbackSubmitting(true);
+    setFeedbackError(null);
+    setFeedbackSuccess(false);
+    try {
+      await api.submitOutcomeFeedback({
+        recommendationId: recommendationId || routes.find((r) => r.id === selectedRouteId)?.recommendationId || '',
+        routeId: selectedRouteId,
+        completed: feedback.completed,
+        satisfactionScore: feedback.satisfactionScore ? Number(feedback.satisfactionScore) : undefined,
+        actualTravelMinutes: feedback.actualTravelMinutes ? Number(feedback.actualTravelMinutes) : undefined,
+        actualChargingCost: feedback.actualChargingCost ? Number(feedback.actualChargingCost) : undefined,
+      });
+      setFeedbackSuccess(true);
+      setFeedback({ actualTravelMinutes: '', actualChargingCost: '', satisfactionScore: '', completed: false });
+    } catch (err: any) {
+      setFeedbackError(err?.message || 'Failed to submit feedback. Please try again.');
+    } finally {
+      setFeedbackSubmitting(false);
+    }
   };
 
   const showMapLoading = !isMapReady || isLoading;
@@ -234,6 +268,84 @@ export const Results = () => {
                 </div>
               );
             })}
+          </div>
+          <div className="mt-6 p-4 bg-white border border-slate-200 rounded-lg shadow-sm">
+            <h3 className="mb-3 text-lg font-bold text-slate-900">Trip Feedback</h3>
+            <form onSubmit={handleFeedbackSubmit}>
+              <div className="mb-4">
+                <label className="block text-sm font-medium text-slate-700 mb-2">Actual Travel Time (minutes)</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  value={feedback.actualTravelMinutes}
+                  onChange={(e) => setFeedback(prev => ({ ...prev, actualTravelMinutes: e.target.value }))}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  disabled={feedbackSubmitting}
+                />
+              </div>
+              <div className="mb-4">
+                <label className="block text-sm font-medium text-slate-700 mb-2">Actual Charging/Trip Cost (₹)</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  value={feedback.actualChargingCost}
+                  onChange={(e) => setFeedback(prev => ({ ...prev, actualChargingCost: e.target.value }))}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  disabled={feedbackSubmitting}
+                />
+              </div>
+              <div className="mb-4">
+                <label className="block text-sm font-medium text-slate-700 mb-2">Satisfaction (1-5)</label>
+                <input
+                  type="number"
+                  min="1"
+                  max="5"
+                  value={feedback.satisfactionScore}
+                  onChange={(e) => setFeedback(prev => ({ ...prev, satisfactionScore: e.target.value }))}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  disabled={feedbackSubmitting}
+                />
+              </div>
+              <div className="mb-4">
+                <label className="block text-sm font-medium text-slate-700 mb-2">Trip worked as expected?</label>
+                <div className="flex items-center">
+                  <input
+                    type="checkbox"
+                    checked={feedback.completed}
+                    onChange={(e) => setFeedback(prev => ({ ...prev, completed: e.target.checked }))}
+                    className="h-4 w-4 text-blue-600 focus:ring-blue-500"
+                    disabled={feedbackSubmitting}
+                  />
+                  <span className="ml-2 text-slate-700">Yes</span>
+                </div>
+              </div>
+              {feedbackSubmitting && (
+                <div className="flex items-center justify-center">
+                  <LoadingOverlay message="Submitting..." />
+                </div>
+              )}
+              {!feedbackSubmitting && feedbackSuccess && (
+                <div className="mt-3 p-3 bg-green-50 border border-green-200 rounded-md text-sm text-green-800">
+                  Feedback submitted successfully! Thank you for helping us improve.
+                </div>
+              )}
+              {!feedbackSubmitting && feedbackError && (
+                <div className="mt-3 p-3 bg-red-50 border border-red-200 rounded-md text-sm text-red-800">
+                  {feedbackError}
+                </div>
+              )}
+              <div className="mt-4">
+                <button
+                  type="submit"
+                  disabled={feedbackSubmitting}
+                  className="w-full px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-md transition-colors disabled:opacity-50"
+                >
+                  {feedbackSubmitting ? "Submitting..." : "Submit Feedback"}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       </aside>

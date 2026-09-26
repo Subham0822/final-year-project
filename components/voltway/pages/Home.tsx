@@ -12,7 +12,7 @@ import {
   CheckCircle2
 } from 'lucide-react';
 import { useTrip } from '../context/TripContext';
-import { CITY_LABELS } from '../lib/cities';
+import { CitySearchInput } from '../components/CitySearchInput';
 import { LoadingIndicator } from '../components/LoadingIndicator';
 import { LOADING_MESSAGES } from '../lib/loadingMessages';
 
@@ -29,10 +29,42 @@ export const Home = () => {
     setError,
   } = useTrip();
 
-  const destinationOptions = CITY_LABELS.filter((city) => city !== origin);
+
 
   const handlePlan = async () => {
+    // Clear any previous error
     setError(null);
+
+    // Validate origin and destination
+    if (!origin || !destination) {
+      setError("Please select both a starting location and destination.");
+      return;
+    }
+    if (origin === destination) {
+      setError("Origin and destination must be different.");
+      return;
+    }
+
+    // Validate vehicle fields
+    if (vehicle.batteryCapacityKwh <= 0) {
+      setError("Battery capacity must be greater than 0.");
+      return;
+    }
+    if (vehicle.efficiencyKmPerKwh <= 0) {
+      setError("Efficiency must be greater than 0.");
+      return;
+    }
+    if (vehicle.maxChargingPowerKw <= 0) {
+      setError("Charging power must be greater than 0.");
+      return;
+    }
+
+    // Validate starting SOC vs reserve SOC (reserveSoc is hardcoded to 10 in planTrip)
+    if (vehicle.currentSoC <= 10) {
+      setError("Starting battery level must be greater than the reserve level (10%).");
+      return;
+    }
+
     try {
       const result = await planTrip();
       if (result.routes.length > 0 && result.selectedRouteId) {
@@ -72,40 +104,24 @@ export const Home = () => {
             <div className="grid md:grid-cols-2 gap-5">
               {/* Origin Selection */}
               <InputGroup label="Starting Location" icon={<MapPin size={16} />}>
-                <div className="relative">
-                  <select 
-                    value={origin}
-                    disabled={isLoading}
-                    onChange={(e) => setOrigin(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 py-3 px-3.5 pr-10 rounded-xl text-sm font-semibold text-slate-900 outline-none focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-100 transition-all appearance-none cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    {CITY_LABELS.map((city) => (
-                      <option key={city} value={city}>{city}</option>
-                    ))}
-                  </select>
-                  <div className="absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                    <ChevronRight size={18} className="rotate-90" />
-                  </div>
-                </div>
+                <CitySearchInput
+                  value={origin}
+                  onChange={setOrigin}
+                  disabled={isLoading}
+                  placeholder="Search starting city…"
+                  exclude={[destination]}
+                />
               </InputGroup>
 
               {/* Destination Selection */}
               <InputGroup label="Destination" icon={<Navigation size={16} />}>
-                <div className="relative">
-                  <select 
-                    value={destination}
-                    disabled={isLoading}
-                    onChange={(e) => setDestination(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 py-3 px-3.5 pr-10 rounded-xl text-sm font-semibold text-slate-900 outline-none focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-100 transition-all appearance-none cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    {destinationOptions.map((city) => (
-                      <option key={city} value={city}>{city}</option>
-                    ))}
-                  </select>
-                  <div className="absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                    <ChevronRight size={18} className="rotate-90" />
-                  </div>
-                </div>
+                <CitySearchInput
+                  value={destination}
+                  onChange={setDestination}
+                  disabled={isLoading}
+                  placeholder="Search destination…"
+                  exclude={[origin]}
+                />
               </InputGroup>
 
               {/* Current Battery Level */}

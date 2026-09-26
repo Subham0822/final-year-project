@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 class Coordinates(BaseModel):
@@ -42,6 +42,20 @@ class TripRequest(BaseModel):
     preferences: OptimizationPreferences | None = None
     simulationScenario: Literal["baseline", "peak_traffic", "high_station_demand", "price_surge"] = "baseline"
     liveContext: LiveContext | None = None
+
+    @model_validator(mode='after')
+    def check_starting_soc_greater_than_reserve(self) -> 'TripRequest':
+        if self.startingSoc <= self.reserveSoc:
+            raise ValueError('startingSoc must be strictly greater than reserveSoc')
+        return self
+
+    @model_validator(mode='after')
+    def check_origin_and_destination_not_same(self) -> 'TripRequest':
+        # Tolerance for floating point comparison (about 10 meters)
+        tolerance = 0.0001
+        if abs(self.origin.lat - self.destination.lat) < tolerance and abs(self.origin.lng - self.destination.lng) < tolerance:
+            raise ValueError('origin and destination must not be the same location')
+        return self
 
 
 class ForecastBatchItem(BaseModel):

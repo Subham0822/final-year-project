@@ -173,5 +173,26 @@ export const api = {
   getAnalytics: async () => {
     const res = await fetch(`${API_BASE}/analytics`);
     return handleResponse<any>(res);
-  }
+  },
+  submitOutcomeFeedback: async (payload: {
+    recommendationId: string;
+    routeId: string;
+    completed: boolean;
+    satisfactionScore?: number;
+    actualTravelMinutes?: number;
+    actualChargingCost?: number;
+    actualWaitMinutes?: number;
+    actualDistanceKm?: number;
+    actualChargingStops?: number;
+    notes?: string;
+  }): Promise<void> => {
+    const res = await fetch(`${API_BASE}/feedback/outcome`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    return handleResponse<void>(res);
+  },
 };
+
+

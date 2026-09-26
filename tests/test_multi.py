@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 import os
 import sys
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from datetime import UTC, datetime
 from services.platform.forecasting import forecast_station
@@ -17,14 +17,14 @@ def _forecast_resolver(stations_by_id):
         return forecast_station(station, datetime.now(UTC), offset_minutes)
     return resolve
 
-def test_short_route():
-    print("\n=== Testing Short Route (Delhi to Gurgaon) ===")
-    # Set OSRM timeout to 10 seconds to avoid timeout issues
-    os.environ['OSRM_TIMEOUT_SECONDS'] = '10.0'
-    # Short trip: Delhi to Gurgaon (~30 km)
+def test_multi_route():
+    print("\n=== Testing Multi-stop Route (Delhi to Ahmedabad) ===")
+    # Set OSRM timeout to 60 seconds
+    os.environ['OSRM_TIMEOUT_SECONDS'] = '60.0'
+    # Longer trip: Delhi to Ahmedabad (~800 km)
     request = TripRequest(
         origin=Coordinates(lat=28.6139, lng=77.2090),
-        destination=Coordinates(lat=28.4595, lng=77.0266),
+        destination=Coordinates(lat=23.0225, lng=72.5714),
         departureTime=datetime.now(UTC).isoformat(),
         startingSoc=88,
         reserveSoc=12,
@@ -77,5 +77,5 @@ if __name__ == '__main__':
         print(f"Failed to load stations: {e}")
         sys.exit(1)
     
-    test_short_route()
+    test_multi_route()
     print("\nTest completed.")

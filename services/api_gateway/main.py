@@ -99,10 +99,16 @@ def route_recommend(payload: TripRequest):
         f"{ROUTING_SERVICE_URL}/route/recommend",
         method="POST",
         payload=payload.model_dump(mode="json"),
-        timeout=20,
+        timeout=45,
     )
     recommendation_id = log_recommendation(payload.model_dump(mode="json"), result)
-    return api_success({**result, "recommendationId": recommendation_id})
+    # Extract diagnostics if present
+    if isinstance(result, dict) and "_diagnostics" in result:
+        # Pass diagnostics through in the response
+        result_with_id = {**result, "recommendationId": recommendation_id}
+        return api_success(result_with_id)
+    else:
+        return api_success({**result, "recommendationId": recommendation_id})
 
 
 @app.get("/stations")

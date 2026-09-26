@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -13,6 +14,18 @@ from pathlib import Path
 
 # Cache for route_waypoints to avoid duplicate OSRM requests
 _route_waypoints_cache = {}
+
+# Diagnostic counters for OSRM calls
+_osrm_diagnostics = {
+    "call_count": 0,
+    "cache_hits": 0,
+    "network_calls": 0,
+    "timeouts": 0,
+    "errors": 0,
+    "total_time": 0.0,
+    "slowest_call": 0.0,
+    "call_times": [],
+}
 
 ROAD_MULTIPLIER = 1.18
 OSRM_URL = os.getenv("OSRM_URL", "https://router.project-osrm.org")
@@ -117,6 +130,23 @@ def heuristic_segment(a: dict[str, float], b: dict[str, float], fallback_hour: i
 
 
 def route_segment(a: dict[str, float], b: dict[str, float], fallback_hour: int) -> dict[str, Any]:
+    # Check in-memory cache first (same cache used by route_waypoints)
+    key = (tuple([(a["lat"], a["lng"]), (b["lat"], b["lng"])]), fallback_hour)
+    if key in _route_waypoints_cache:
+        _osrm_diagnostics["cache_hits"] += 1
+        cached = _route_waypoints_cache[key]
+        result = {
+            "distanceKm": cached["distanceKm"],
+            "durationMinutes": cached["durationMinutes"],
+            "geometry": cached.get("geometry", [a, b]),
+            "source": cached.get("source", "osrm"),
+        }
+        # Include legs information if present in cached data
+        if "legs" in cached:
+            result["legs"] = cached["legs"]
+        return result
+
+    start_time = time.time()
     try:
         query = (
             f"{OSRM_URL}/route/v1/driving/{a['lng']},{a['lat']};{b['lng']},{b['lat']}"
@@ -126,13 +156,57 @@ def route_segment(a: dict[str, float], b: dict[str, float], fallback_hour: int) 
             payload = json.loads(response.read().decode("utf-8"))
         route = payload["routes"][0]
         geometry = [{"lat": lat, "lng": lng} for lng, lat in route.get("geometry", {}).get("coordinates", [])]
-        return {
+        call_time = time.time() - start_time
+        
+        # Update diagnostics
+        _osrm_diagnostics["call_count"] += 1
+        _osrm_diagnostics["network_calls"] += 1
+        _osrm_diagnostics["total_time"] += call_time
+        _osrm_diagnostics["slowest_call"] = max(_osrm_diagnostics["slowest_call"], call_time)
+        _osrm_diagnostics["call_times"].append(call_time)
+        
+        # Extract leg information if available
+        legs = []
+        if "legs" in route:
+            for leg in route["legs"]:
+                legs.append({
+                    "distance": leg["distance"],  # in meters
+                    "duration": leg["duration"]   # in seconds (without traffic)
+                })
+        
+        result = {
             "distanceKm": round(route["distance"] / 1000, 2),
             "durationMinutes": round(route["duration"] / 60 * traffic_multiplier(fallback_hour), 2),
             "geometry": geometry or [a, b],
             "source": "osrm",
         }
-    except (urllib.error.URLError, TimeoutError, KeyError, IndexError, json.JSONDecodeError):
+        
+        # Add leg information if available
+        if legs:
+            result["legs"] = legs
+            
+        # Store in shared cache so route_waypoints can reuse it
+        _route_waypoints_cache[key] = result
+        return result
+    except urllib.error.URLError as error:
+        call_time = time.time() - start_time
+        if isinstance(error, TimeoutError):
+            _osrm_diagnostics["timeouts"] += 1
+        else:
+            _osrm_diagnostics["errors"] += 1
+        _osrm_diagnostics["call_count"] += 1
+        _osrm_diagnostics["network_calls"] += 1
+        _osrm_diagnostics["total_time"] += call_time
+        _osrm_diagnostics["slowest_call"] = max(_osrm_diagnostics["slowest_call"], call_time)
+        _osrm_diagnostics["call_times"].append(call_time)
+        return heuristic_segment(a, b, fallback_hour)
+    except (KeyError, IndexError, json.JSONDecodeError):
+        call_time = time.time() - start_time
+        _osrm_diagnostics["call_count"] += 1
+        _osrm_diagnostics["network_calls"] += 1
+        _osrm_diagnostics["total_time"] += call_time
+        _osrm_diagnostics["slowest_call"] = max(_osrm_diagnostics["slowest_call"], call_time)
+        _osrm_diagnostics["call_times"].append(call_time)
         return heuristic_segment(a, b, fallback_hour)
 
 
@@ -153,7 +227,10 @@ def route_waypoints(waypoints: list[dict[str, float]], fallback_hour: int = 12) 
     # Create a cache key: tuple of (lat, lng) tuples and fallback_hour
     key = (tuple((wp["lat"], wp["lng"]) for wp in waypoints), fallback_hour)
     if key in _route_waypoints_cache:
+        _osrm_diagnostics["cache_hits"] += 1
         return _route_waypoints_cache[key]
+    
+    start_time = time.time()
     try:
         # Format waypoints for OSRM: lng,lat pairs separated by semicolons
         coords = ";".join(f"{wp['lng']},{wp['lat']}" for wp in waypoints)
@@ -168,15 +245,88 @@ def route_waypoints(waypoints: list[dict[str, float]], fallback_hour: int = 12) 
         # If OSRM returns empty geometry, fall back to straight line
         if not geometry:
             raise ValueError("Empty geometry from OSRM")
+        
+        # Extract leg information if available
+        legs = []
+        if "legs" in route:
+            for leg in route["legs"]:
+                legs.append({
+                    "distance": leg["distance"],  # in meters
+                    "duration": leg["duration"]   # in seconds (without traffic)
+                })
+        
+        call_time = time.time() - start_time
+        
         result = {
             "geometry": geometry,
             "distanceKm": round(route["distance"] / 1000, 2),
             "durationMinutes": round(route["duration"] / 60 * traffic_multiplier(fallback_hour), 2),
             "source": "osrm",
         }
+        
+        # Add leg information if available
+        if legs:
+            result["legs"] = legs
+        
+        _route_waypoints_cache[key] = result
+        
+        # Update diagnostics
+        _osrm_diagnostics["call_count"] += 1
+        _osrm_diagnostics["network_calls"] += 1
+        _osrm_diagnostics["total_time"] += call_time
+        _osrm_diagnostics["slowest_call"] = max(_osrm_diagnostics["slowest_call"], call_time)
+        _osrm_diagnostics["call_times"].append(call_time)
+        
+        return result
+    except urllib.error.URLError as error:
+        call_time = time.time() - start_time
+        if isinstance(error, TimeoutError):
+            _osrm_diagnostics["timeouts"] += 1
+        else:
+            _osrm_diagnostics["errors"] += 1
+        _osrm_diagnostics["call_count"] += 1
+        _osrm_diagnostics["network_calls"] += 1
+        _osrm_diagnostics["total_time"] += call_time
+        _osrm_diagnostics["slowest_call"] = max(_osrm_diagnostics["slowest_call"], call_time)
+        _osrm_diagnostics["call_times"].append(call_time)
+        # Fallback to straight line geometry
+        geometry = []
+        for i in range(len(waypoints) - 1):
+            start = waypoints[i]
+            end = waypoints[i + 1]
+            segments_per_leg = 10
+            for step in range(segments_per_leg):
+                if step == 0 and geometry:
+                    continue
+                ratio = step / segments_per_leg
+                geometry.append(
+                    {
+                        "lat": round(start["lat"] + (end["lat"] - start["lat"]) * ratio, 6),
+                        "lng": round(start["lng"] + (end["lng"] - start["lng"]) * ratio, 6),
+                    }
+                )
+        geometry.append(waypoints[-1])
+        # Calculate approximate distance and duration for fallback using road distance and average speed
+        total_distance_km = 0.0
+        for i in range(len(waypoints) - 1):
+            total_distance_km += road_distance_km(waypoints[i], waypoints[i + 1])
+        speed = average_speed(fallback_hour)
+        total_duration_minutes = (total_distance_km / speed) * 60 if speed > 0 else 0
+        result = {
+            "geometry": geometry,
+            "distanceKm": round(total_distance_km, 2),
+            "durationMinutes": round(total_duration_minutes, 2),
+            "source": "heuristic",
+        }
         _route_waypoints_cache[key] = result
         return result
-    except (urllib.error.URLError, TimeoutError, KeyError, IndexError, json.JSONDecodeError, ValueError):
+    except (KeyError, IndexError, json.JSONDecodeError, ValueError):
+        call_time = time.time() - start_time
+        _osrm_diagnostics["call_count"] += 1
+        _osrm_diagnostics["network_calls"] += 1
+        _osrm_diagnostics["total_time"] += call_time
+        _osrm_diagnostics["slowest_call"] = max(_osrm_diagnostics["slowest_call"], call_time)
+        _osrm_diagnostics["call_times"].append(call_time)
         # Fallback to straight line geometry
         geometry = []
         for i in range(len(waypoints) - 1):
@@ -216,3 +366,21 @@ def stable_hash_payload(payload: dict[str, Any]) -> str:
 
 def encode_query(params: dict[str, Any]) -> str:
     return urllib.parse.urlencode({key: value for key, value in params.items() if value is not None})
+
+
+def get_osrm_diagnostics():
+    """Get current OSRM diagnostics and reset counters."""
+    global _osrm_diagnostics
+    diagnostics = _osrm_diagnostics.copy()
+    # Reset counters for next request
+    _osrm_diagnostics = {
+        "call_count": 0,
+        "cache_hits": 0,
+        "network_calls": 0,
+        "timeouts": 0,
+        "errors": 0,
+        "total_time": 0.0,
+        "slowest_call": 0.0,
+        "call_times": [],
+    }
+    return diagnostics

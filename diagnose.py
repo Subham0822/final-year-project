@@ -8,7 +8,7 @@ from services.platform.forecasting import forecast_station
 from services.platform.models import Coordinates, TripRequest, VehicleInput
 from services.platform.repository import load_stations
 from services.platform.routing import recommend_route
-from services.platform.domain import haversine_distance_km
+from services.platform.domain import haversine_distance_km, route_waypoints
 
 def _forecast_resolver(stations_by_id):
     def resolve(station_id: str, offset_minutes: float):

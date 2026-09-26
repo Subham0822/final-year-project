@@ -25,9 +25,9 @@ export interface PlanTripResult {
 }
 
 interface TripContextType {
-  origin: CityLabel;
+  origin: string;
   setOrigin: (s: string) => void;
-  destination: CityLabel;
+  destination: string;
   setDestination: (s: string) => void;
   vehicle: AppVehicle;
   setVehicle: (v: AppVehicle) => void;
@@ -52,27 +52,19 @@ interface TripContextType {
 const TripContext = createContext<TripContextType | undefined>(undefined);
 
 export const TripProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [origin, setOriginState] = useState<CityLabel>(() =>
-    normalizeCityPair(
-      sessionStorage.getItem('v_origin') || DEFAULT_ORIGIN,
-      sessionStorage.getItem('v_destination') || DEFAULT_DESTINATION
-    ).origin
+  const [origin, setOriginState] = useState<string>(() =>
+    sessionStorage.getItem('v_origin') || ''
   );
-  const [destination, setDestinationState] = useState<CityLabel>(() =>
-    normalizeCityPair(
-      sessionStorage.getItem('v_origin') || DEFAULT_ORIGIN,
-      sessionStorage.getItem('v_destination') || DEFAULT_DESTINATION
-    ).destination
+  const [destination, setDestinationState] = useState<string>(() =>
+    sessionStorage.getItem('v_destination') || ''
   );
 
   const setOrigin = useCallback((next: string) => {
-    if (!isCityLabel(next)) return;
     setOriginState(next);
-    setDestinationState((current) => (current === next ? pickAlternateDestination(next) : current));
+    setDestinationState((current) => (current === next ? '' : current));
   }, []);
 
   const setDestination = useCallback((next: string) => {
-    if (!isCityLabel(next)) return;
     setDestinationState((current) => (next === origin ? current : next));
   }, [origin]);
   const [vehicle, setVehicle] = useState<AppVehicle>(() => {

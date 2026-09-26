@@ -40,7 +40,7 @@ def forecast_cache_key(station_id: str, departure_time: datetime, offset_minutes
     )
 
 
-def forecast_station(station: Station, departure: datetime, arrival_minutes: float) -> dict[str, Any]:
+def forecast_station(station: Station, departure: datetime, arrival_minutes: float, scenario: str | None = None) -> dict[str, Any]:
     arrival = departure + timedelta(minutes=arrival_minutes)
     hour = arrival.hour
     weekday = arrival.weekday()
@@ -80,7 +80,7 @@ def forecast_station(station: Station, departure: datetime, arrival_minutes: flo
     # Normalize congestion index to [0,1] using training set min/max from metadata (if available)
     # For simplicity, we will compute congestion index from traffic multiplier later? Actually we need to output congestion index? Not required.
     # We will add metadata fields.
-    return {
+    forecast = {
         "stationId": station.id,
         "availablePorts": available_ports,
         "availabilityRatio": round(availability_ratio, 2),
@@ -96,4 +96,51 @@ def forecast_station(station: Station, departure: datetime, arrival_minutes: flo
         "priceSource": price_source_used,
         "dataFreshness": "static_source_plus_simulation",
     }
+
+    # Apply simulation scenario adjustments
+    if scenario == "peak_traffic":
+        # Increase traffic multiplier by 20%
+        adjusted_traffic = traffic * 1.2
+        # Recompute wait_minutes and predicted_price with adjusted traffic
+        wait_minutes = round(
+            clamp(
+                (1 - availability_ratio) * 46
+                + demand_index * 18
+                + (adjusted_traffic - 1) * 24
+                + (1 - station.reliabilityScore) * 14,
+                4,
+                70,
+            )
+        )
+        surge_multiplier = 1 + max(0, adjusted_traffic - 1) * 0.65 + (demand_index - 0.4) * 0.35 + (profile["priceElasticity"] - 1)
+        predicted_price = round(base_price * station.priceSensitivity * surge_multiplier, 2)
+        forecast["trafficMultiplier"] = round(adjusted_traffic, 2)
+        forecast["predictedWaitMinutes"] = wait_minutes
+        forecast["predictedPricePerKwh"] = predicted_price
+    elif scenario == "high_station_demand":
+        # Reduce availability ratio by 20% and clamp
+        adjusted_availability = availability_ratio * 0.8
+        adjusted_availability = clamp(adjusted_availability, 0.06, 0.97)
+        adjusted_available_ports = int(clamp(round(station.totalPorts * adjusted_availability), 0, station.totalPorts))
+        # Recompute wait_minutes with adjusted availability
+        wait_minutes = round(
+            clamp(
+                (1 - adjusted_availability) * 46
+                + demand_index * 18
+                + (traffic - 1) * 24
+                + (1 - station.reliabilityScore) * 14,
+                4,
+                70,
+            )
+        )
+        forecast["availablePorts"] = adjusted_available_ports
+        forecast["availabilityRatio"] = round(adjusted_availability, 2)
+        forecast["predictedWaitMinutes"] = wait_minutes
+    elif scenario == "price_surge":
+        # Increase predicted price by 30%
+        predicted_price = forecast["predictedPricePerKwh"] * 1.3
+        forecast["predictedPricePerKwh"] = round(predicted_price, 2)
+    # For baseline or any other scenario (including None), we leave the forecast as is
+
+    return forecast
 

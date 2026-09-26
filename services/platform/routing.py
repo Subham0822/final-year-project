@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from datetime import UTC, datetime
+import math
+from datetime import UTC, datetime, timedelta
 from typing import Any, Callable
 
 from .domain import average_speed, clamp, heuristic_segment, parse_datetime, road_distance_km, route_segment, route_waypoints
@@ -12,6 +13,21 @@ FALLBACK_EXPLANATION = (
 MAX_FALLBACK_STOPS = 18
 MAX_FIRST_LEG_CANDIDATES = 10
 MAX_SECOND_LEG_CANDIDATES = 8
+
+
+def _sanitize_for_json(obj: Any) -> Any:
+    """Recursively replace non-finite float values (inf, -inf, nan) with None for JSON serialization."""
+    if isinstance(obj, float):
+        if not math.isfinite(obj):
+            return None
+        return obj
+    if isinstance(obj, dict):
+        return {k: _sanitize_for_json(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_sanitize_for_json(item) for item in obj]
+    if isinstance(obj, tuple):
+        return tuple(_sanitize_for_json(item) for item in obj)
+    return obj
 
 
 def full_range_km(request: TripRequest) -> float:
@@ -351,6 +367,63 @@ def pick_fallback_station(
     return min(reachable, key=lambda station: road_distance_km(station["coordinates"], destination))
 
 
+def _extract_leg_infos(overall_info: dict[str, Any], waypoints: list[dict[str, float]], departure_hour: int) -> list[dict[str, Any]]:
+    """Extract per-leg distance and duration from an OSRM multi-waypoint response.
+
+    If the OSRM response includes leg data (which it does for multi-waypoint
+    queries), use those distances directly instead of making separate per-leg
+    OSRM calls.  Falls back to individual route_waypoints calls only when
+    leg data is missing or mismatched.
+    """
+    if len(waypoints) == 2:
+        # Single leg — the overall info IS the leg info
+        return [overall_info]
+
+    # Try to extract legs from the OSRM response
+    if "legs" in overall_info and len(overall_info["legs"]) == len(waypoints) - 1:
+        leg_infos = []
+        for leg in overall_info["legs"]:
+            leg_distance_km = round(leg["distance"] / 1000.0, 2)
+            # Use traffic-adjusted duration consistent with average_speed
+            speed = average_speed(departure_hour)
+            leg_duration_minutes = round((leg_distance_km / speed) * 60, 2) if speed > 0 else round((leg_distance_km / 32) * 60, 2)
+            leg_infos.append({
+                "distanceKm": leg_distance_km,
+                "durationMinutes": leg_duration_minutes,
+                "source": "osrm",
+            })
+        return leg_infos
+
+    # Fallback: legs not available in OSRM response — make individual calls
+    # (these will be served from cache if already fetched)
+    leg_infos = []
+    for i in range(len(waypoints) - 1):
+        leg_info = route_waypoints([waypoints[i], waypoints[i + 1]], fallback_hour=departure_hour)
+        leg_infos.append(leg_info)
+    return leg_infos
+
+
+def _build_fallback_geometry(waypoints: list[dict[str, float]]) -> list[dict[str, float]]:
+    """Build straight-line interpolated geometry between waypoints."""
+    geometry: list[dict[str, float]] = []
+    for i in range(len(waypoints) - 1):
+        start = waypoints[i]
+        end = waypoints[i + 1]
+        segments_per_leg = 10
+        for step in range(segments_per_leg):
+            if step == 0 and geometry:
+                continue
+            ratio = step / segments_per_leg
+            geometry.append(
+                {
+                    "lat": round(start["lat"] + (end["lat"] - start["lat"]) * ratio, 6),
+                    "lng": round(start["lng"] + (end["lng"] - start["lng"]) * ratio, 6),
+                }
+            )
+    geometry.append(waypoints[-1])
+    return geometry
+
+
 def generate_fallback_route(
     request: TripRequest,
     origin: dict[str, float],
@@ -422,30 +495,31 @@ def generate_fallback_route(
 
     # Use OSRM for fallback route geometry if possible, otherwise fallback to straight line
     route_info = route_waypoints(waypoints, fallback_hour=departure_hour)
+    # Ensure we have a valid geometry (at least two points)
+    if not route_info.get("geometry") or len(route_info["geometry"]) < 2:
+        route_info["geometry"] = _build_fallback_geometry(waypoints)
+        route_info["source"] = "fallback"
+
+    # Extract per-leg distances from the OSRM response (avoids extra per-leg OSRM calls)
+    leg_distances = [leg["distanceKm"] for leg in _extract_leg_infos(route_info, waypoints, departure_hour)]
+
     # Validate feasibility and recalculate SOCs for the fallback route
-    if len(waypoints) == 2:
-        leg_distances = [route_info["distanceKm"]]
-    else:
-        leg_distances = []
-        for i in range(len(waypoints)-1):
-            leg_info = route_waypoints([waypoints[i], waypoints[i+1]], fallback_hour=departure_hour)
-            leg_distances.append(leg_info['distanceKm'])
     current_soc = request.startingSoc
     arrival_socs = [0.0] * len(stops) if stops else []
     departure_socs = [0.0] * len(stops) if stops else []
     feasible = True
-    for i in range(len(waypoints)-1):
+    for i in range(len(waypoints) - 1):
         leg_distance = leg_distances[i]
         energy_needed = leg_distance / request.vehicle.efficiencyKmPerKwh
         soc_after_leg = current_soc - (energy_needed / request.vehicle.batteryCapacityKwh) * 100
         if soc_after_leg < request.reserveSoc:
             feasible = False
             break
-        if 1 <= i+1 <= len(stops):
+        if 1 <= i + 1 <= len(stops):
             stop_index = i
             arrival_soc = soc_after_leg
-            if i+1 < len(waypoints)-1:
-                next_leg_distance = leg_distances[i+1]
+            if i + 1 < len(waypoints) - 1:
+                next_leg_distance = leg_distances[i + 1]
                 full_range = request.vehicle.batteryCapacityKwh * request.vehicle.efficiencyKmPerKwh
                 required_departure_soc = request.reserveSoc + (next_leg_distance / full_range) * 100 + 12
                 required_departure_soc = max(request.reserveSoc + 8, min(required_departure_soc, 92))
@@ -571,7 +645,7 @@ def build_success_response(
     if fallback:
         response["fallback"] = True
         response["reason"] = reason or FALLBACK_EXPLANATION
-    return response
+    return _sanitize_for_json(response)
 
 
 def route_option(
@@ -661,7 +735,7 @@ def recommend_route(
                 direct_distance_km,
                 direct_distance_km,
                 direct_drive_minutes,
-                "placeholder",
+                "pending",
             )
         )
 
@@ -705,7 +779,7 @@ def recommend_route(
                     direct_distance_km,
                     first_leg_km + remaining_to_destination_km,
                     first_leg_minutes + destination_segment["durationMinutes"],
-                    "placeholder",
+                    "pending",
                 )
             )
 
@@ -752,7 +826,7 @@ def recommend_route(
                     direct_distance_km,
                     first_leg_km + to_second_km + final_leg_km,
                     first_leg_minutes + middle_segment["durationMinutes"] + final_segment["durationMinutes"],
-                    "placeholder",
+                    "pending",
                 )
             )
 
@@ -786,24 +860,42 @@ def recommend_route(
         waypoints = [origin] + [stop["station"]["coordinates"] for stop in stops] + [destination]
         # Get overall route info for geometry, total distance, total duration, source
         overall_info = route_waypoints(waypoints, fallback_hour=departure_hour)
-        # Compute leg distances for validation
-        if len(waypoints) == 2:
-            leg_distances = [overall_info["distanceKm"]]
-        else:
-            leg_distances = []
-            for i in range(len(waypoints)-1):
-                leg_info = route_waypoints([waypoints[i], waypoints[i+1]], fallback_hour=departure_hour)
-                leg_distances.append(leg_info['distanceKm'])
+        # Ensure we have a valid geometry (at least two points)
+        if not overall_info.get("geometry") or len(overall_info["geometry"]) < 2:
+            overall_info["geometry"] = _build_fallback_geometry(waypoints)
+            overall_info["source"] = "fallback"
+
+        # Extract per-leg info from the OSRM response (avoids extra per-leg OSRM calls)
+        leg_infos = _extract_leg_infos(overall_info, waypoints, departure_hour)
+
         # Validate feasibility and recalculate SOCs
         current_soc = request.startingSoc
+        accumulated_minutes = 0.0
         # We'll store the arrival and departure SOCs for each stop
         arrival_socs = [0.0] * len(stops) if stops else []
         departure_socs = [0.0] * len(stops) if stops else []
         feasible = True
-        for i in range(len(waypoints)-1):
-            leg_distance = leg_distances[i]
-            # Energy needed for this leg
-            energy_needed = leg_distance / request.vehicle.efficiencyKmPerKwh
+        for i in range(len(leg_infos)):
+            leg_info = leg_infos[i]
+            leg_distance = leg_info['distanceKm']
+            leg_duration_minutes = leg_info['durationMinutes']
+            # Calculate start hour of this leg
+            leg_start_time = departure_time + timedelta(minutes=accumulated_minutes)
+            start_hour = leg_start_time.hour
+            # Base energy from distance and efficiency
+            base_energy = leg_distance / request.vehicle.efficiencyKmPerKwh
+            # AC power based on start hour and simulateAcUsage
+            if request.simulateAcUsage:
+                if 11 <= start_hour <= 17:
+                    ac_power_kw = 1.8
+                elif 8 <= start_hour <= 10 or 18 <= start_hour <= 21:
+                    ac_power_kw = 1.25
+                else:
+                    ac_power_kw = 0.75
+            else:
+                ac_power_kw = 0.0
+            auxiliary_energy = ac_power_kw * (leg_duration_minutes / 60.0)
+            energy_needed = base_energy + auxiliary_energy
             soc_after_leg = current_soc - (energy_needed / request.vehicle.batteryCapacityKwh) * 100
             if soc_after_leg < request.reserveSoc:
                 feasible = False
@@ -812,13 +904,13 @@ def recommend_route(
             # waypoints: [origin, stop0, stop1, ..., stopN, destination]
             # stop index in waypoints: 1 to N (where N = len(stops))
             # so if i+1 is between 1 and len(stops) (inclusive), then we are arriving at a stop.
-            if 1 <= i+1 <= len(stops):
+            if 1 <= i + 1 <= len(stops):
                 stop_index = i  # because waypoints index of the stop is i+1, and stop index in stops is i
                 arrival_soc = soc_after_leg
                 # If there is a next leg after this stop (i.e., we are not at the last stop)
-                if i+1 < len(waypoints)-1:
+                if i + 1 < len(waypoints) - 1:
                     # Get the distance of the next leg (from this stop to the next waypoint)
-                    next_leg_distance = leg_distances[i+1]
+                    next_leg_distance = leg_infos[i + 1]['distanceKm']
                     # Compute required departure SOC to cover the next leg with reserve
                     full_range = request.vehicle.batteryCapacityKwh * request.vehicle.efficiencyKmPerKwh
                     required_departure_soc = request.reserveSoc + (next_leg_distance / full_range) * 100 + 12
@@ -836,6 +928,8 @@ def recommend_route(
             else:
                 # We are not at a stop, just update current_soc for the next leg
                 current_soc = soc_after_leg
+            # Accumulate the leg time for the next leg's start hour
+            accumulated_minutes += leg_duration_minutes
         if feasible:
             # Update the candidate with the overall route info
             candidate["geometry"] = overall_info["geometry"]
@@ -880,6 +974,9 @@ def recommend_route(
             # Mark this candidate as infeasible by setting its score to -infinity so it gets sorted out
             candidate["score"] = -float('inf')
             candidate["feasible"] = False
+            # Set geometry and routeSource from overall_info to avoid empty geometry
+            candidate["geometry"] = overall_info["geometry"]
+            candidate["routeSource"] = overall_info["source"]
 
     final_candidates = finalize_routes(unique_candidates, request)
     return build_success_response(
