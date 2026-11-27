@@ -1,4 +1,5 @@
 import type { Route, Station, StationForecast, RouteRequest } from "../types";
+import type { RouteFeedbackPayload } from "@/lib/types";
 
 const API_BASE = "/api";
 
@@ -200,18 +201,7 @@ export const api = {
     const res = await fetch(`${API_BASE}/analytics`);
     return handleResponse<any>(res);
   },
-  submitOutcomeFeedback: async (payload: {
-    recommendationId: string;
-    routeId: string;
-    completed: boolean;
-    satisfactionScore?: number;
-    actualTravelMinutes?: number;
-    actualChargingCost?: number;
-    actualWaitMinutes?: number;
-    actualDistanceKm?: number;
-    actualChargingStops?: number;
-    notes?: string;
-  }): Promise<void> => {
+  submitOutcomeFeedback: async (payload: RouteFeedbackPayload): Promise<void> => {
     const res = await fetch(`${API_BASE}/feedback/outcome`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },

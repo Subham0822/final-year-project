@@ -4,7 +4,7 @@
 
 The gateway keeps the request and original recommendation response together. Exported rows include the selected plannedRoute (including provider, objectives, stops and any provider/energy fields emitted), vehicle inputs, departureTime, plannedAt, plannedLegs, observation and legacy totals. Historical routes with no detailed legs expose ordered endpoints derived from the original stops. Missing ETA, raw provider time, energy and actuals stay unknown.
 
-Turnip: extend RouteFeedbackPayload, the explicit allowlist in app/api/feedback/outcome/route.ts and the outcome form to forward an optional observation object. Require an affirmative opt-in before collecting measured fields. Carry the selected recommendationId and routeId through completion. Keep blank numeric inputs null, including queue time. Each submission replaces the entire report for this pair; prefill retained values for edits. Render null MAE as “No matched measurements” and show matchedOutcomeCounts per metric; true zero is a valid measurement. Keep fixture submissions marked synthetic.
+In Trip Feedback, select the route and opt in to per-leg measurements. Enter timestamps in India time and leave unmeasured fields blank. Mark test trips as synthetic. Each submission replaces the previous report for the selected recommendation and route. The form retains entered values while it stays open. Analytics displays “No matched measurements” for an unavailable error and preserves measured zeros.
 
 | Field | Meaning |
 | --- | --- |

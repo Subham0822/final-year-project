@@ -152,7 +152,7 @@ class Observation(BaseModel):
 
 def _planned_legs(route, payload):
     stops = route.get("stops") or []
-    legs = route.get("legs") or route.get("segments")
+    legs = route.get("roadLegs") or route.get("legs") or route.get("segments")
     if not legs:
         endpoints = [payload.get("origin"), *[s.get("station") for s in stops],
                      payload.get("destination")]

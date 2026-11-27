@@ -514,7 +514,7 @@ def recommend_route(request: TripRequest, stations: list[dict], forecast_resolve
                 continue
             leave, stop, consumption, soc = min(options, key=lambda o: o[0])
             next_stops = stops + ([stop] if stop else [])
-            next_legs = legs + [dict(leg, energyKwh=consumption)]
+            next_legs = legs + [dict(leg, energyKwh=consumption, arrivalSoc=round(soc, 2))]
             eta = leave + minutes
             if target:
                 prediction = forecast_resolver(target["id"], eta)
@@ -536,7 +536,10 @@ def recommend_route(request: TripRequest, stations: list[dict], forecast_resolve
                                          next(iter(sources)) if len(sources) == 1 else "mixed")
                 candidate.update(feasible=True, finalSoc=round(soc, 2), drivingEnergyKwh=sum(segment["energyKwh"] for segment in next_legs),
                                  minimumArrivalSoc=round(min([soc] + [s["arrivalSoc"] for s in next_stops]), 2))
-                candidate["roadLegs"] = [{k: leg[k] for k in ("distanceKm", "durationMinutes", "energyKwh")} for leg in next_legs]
+                candidate["roadLegs"] = [
+                    {k: leg[k] for k in ("distanceKm", "durationMinutes", "energyKwh", "arrivalSoc")}
+                    for leg in next_legs
+                ]
                 candidates.append(candidate)
                 if station:
                     return  # Extending this successful branch adds a redundant stop.

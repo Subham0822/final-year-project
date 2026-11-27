@@ -20,6 +20,7 @@ import { LoadingOverlay } from '../components/LoadingIndicator';
 import { TripErrorState } from '../components/TripErrorState';
 import { FallbackRouteBanner } from '../components/FallbackRouteBanner';
 import { LOADING_MESSAGES } from '../lib/loadingMessages';
+import type { LegObservation, RouteFeedbackPayload } from '@/lib/types';
 
 const departureFormat = new Intl.DateTimeFormat('en-IN', {
   dateStyle: 'medium',
@@ -59,6 +60,76 @@ function MapController({ route }: { route: Route | null }) {
 const emptyFeedback = { actualTravelMinutes: '', actualChargingCost: '', actualWaitMinutes: '',
   actualDistanceKm: '', actualChargingStops: '', notes: '', satisfactionScore: '', completed: false };
 
+const legMeasurements = [
+  ['departureSoc', 'Departure battery (%)', 100],
+  ['arrivalSoc', 'Arrival battery (%)', 100],
+  ['batteryUsedKwh', 'Battery used (kWh)', undefined],
+  ['waitMinutes', 'Queue time (minutes)', undefined],
+  ['billedKwh', 'Energy billed (kWh)', undefined],
+  ['billedInr', 'Amount billed (₹)', undefined],
+] as const;
+
+function LegMeasurements({ route, disabled }: { route: Route; disabled: boolean }) {
+  const [consent, setConsent] = useState(false);
+  const endpoints = ['Origin', ...route.chargingStops.map(stop => stop.name), 'Destination'];
+  return (
+    <fieldset disabled={disabled} className="mb-4 space-y-2 text-sm">
+      <label className="flex items-center gap-2">
+        <input type="checkbox" name="legConsent" checked={consent}
+          onChange={event => setConsent(event.target.checked)} />
+        I agree to share per-leg measurements for route evaluation
+      </label>
+      <fieldset hidden={!consent} disabled={!consent} className="space-y-2">
+        <label className="block">
+          Observation type
+          <select name="legSource" className="ml-2 rounded border p-1">
+            <option value="measured">Measured trip</option>
+            <option value="synthetic">Test or simulated trip</option>
+          </select>
+        </label>
+        <p>Use India time for trip timestamps. Leave unknown values blank.</p>
+        {(route.roadLegs ?? []).map((_, index) => (
+          <details key={index} className="rounded border p-2">
+            <summary>{endpoints[index]} → {endpoints[index + 1]}</summary>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              {([['departedAt', 'Departed (IST)'], ['arrivedAt', 'Arrived (IST)']] as const).map(([key, label]) => (
+                <label key={key}>{label}
+                  <input type="datetime-local" name={`leg-${index}-${key}`} className="block w-full rounded border p-1" />
+                </label>
+              ))}
+              {legMeasurements.slice(0, index < route.chargingStops.length ? undefined : 3).map(([key, label, max]) => (
+                <label key={key}>{label}
+                  <input type="number" min="0" max={max} step="any" name={`leg-${index}-${key}`}
+                    className="block w-full rounded border p-1" />
+                </label>
+              ))}
+            </div>
+          </details>
+        ))}
+      </fieldset>
+    </fieldset>
+  );
+}
+
+function getObservation(form: HTMLFormElement, legCount: number): RouteFeedbackPayload['observation'] {
+  const data = new FormData(form);
+  if (!data.has('legConsent')) return undefined;
+  const actualLegs: LegObservation[] = [];
+  for (let legIndex = 0; legIndex < legCount; legIndex++) {
+    const leg: LegObservation = { legIndex };
+    for (const key of ['departedAt', 'arrivedAt'] as const) {
+      const value = data.get(`leg-${legIndex}-${key}`);
+      if (typeof value === 'string' && value) leg[key] = `${value}+05:30`;
+    }
+    for (const [key] of legMeasurements) {
+      const value = data.get(`leg-${legIndex}-${key}`);
+      if (typeof value === 'string' && value) leg[key] = Number(value);
+    }
+    if (Object.keys(leg).length > 1) actualLegs.push(leg);
+  }
+  return { consent: true, source: data.get('legSource') === 'synthetic' ? 'synthetic' : 'measured', country: 'IN', actualLegs };
+}
+
 export const Results = () => {
   const {
     routes,
@@ -86,6 +157,12 @@ export const Results = () => {
     const timer = setTimeout(() => setIsRendered(true), 100);
     return () => clearTimeout(timer);
   }, []);
+
+  useEffect(() => {
+    setFeedback(emptyFeedback);
+    setFeedbackSuccess(false);
+    setFeedbackError(null);
+  }, [recommendationId, selectedRouteId]);
 
   const viableCount = routes.filter(route => route.feasible === true).length;
 
@@ -115,7 +192,7 @@ export const Results = () => {
     api.submitSelectionFeedback(recommendationId || routes.find((route) => route.id === id)?.recommendationId, id);
   };
 
-  const handleFeedbackSubmit = async (e: React.FormEvent) => {
+  const handleFeedbackSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!selectedRouteId) return;
     setFeedbackSubmitting(true);
@@ -133,9 +210,9 @@ export const Results = () => {
         actualChargingStops: feedback.actualChargingStops === '' ? undefined : Number(feedback.actualChargingStops),
         notes: feedback.notes.trim() || undefined,
         actualChargingCost: feedback.actualChargingCost ? Number(feedback.actualChargingCost) : undefined,
+        observation: getObservation(e.currentTarget, selectedRoute?.roadLegs?.length ?? 0),
       });
       setFeedbackSuccess(true);
-      setFeedback(emptyFeedback);
     } catch (err: any) {
       setFeedbackError(err?.message || 'Failed to submit feedback. Please try again.');
     } finally {
@@ -375,9 +452,10 @@ export const Results = () => {
                 />
               </div>
               <div className="mb-4">
-                <label className="block text-sm font-medium text-slate-700 mb-2">Trip worked as expected?</label>
+                <label htmlFor="trip-completed" className="block text-sm font-medium text-slate-700 mb-2">Completed the selected trip?</label>
                 <div className="flex items-center">
                   <input
+                    id="trip-completed"
                     type="checkbox"
                     checked={feedback.completed}
                     onChange={(e) => setFeedback(prev => ({ ...prev, completed: e.target.checked }))}
@@ -387,6 +465,8 @@ export const Results = () => {
                   <span className="ml-2 text-slate-700">Yes</span>
                 </div>
               </div>
+              {!!selectedRoute.roadLegs?.length &&
+                <LegMeasurements key={`${recommendationId}:${selectedRoute.id}`} route={selectedRoute} disabled={feedbackSubmitting} />}
               {feedbackSubmitting && (
                 <div className="flex items-center justify-center">
                   <LoadingOverlay message="Submitting..." />

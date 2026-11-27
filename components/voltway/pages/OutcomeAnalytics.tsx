@@ -3,9 +3,9 @@ import type { AnalyticsSummary } from '../../../lib/types';
 import { api } from '../lib/api';
 
 const metrics = [
-  ['Travel time', 'actualTravelMinutes', 'predictedTravelMinutes', 'min'],
-  ['Charging cost', 'actualChargingCost', 'predictedChargingCost', '₹'],
-  ['Queue time', 'actualWaitMinutes', 'predictedWaitMinutes', 'min'],
+  ['Travel time', 'travelMinutes', 'travelMinutesMae', 'min'],
+  ['Charging cost', 'chargingCost', 'chargingCostMae', '₹'],
+  ['Queue time', 'waitMinutes', 'waitMinutesMae', 'min'],
 ] as const;
 
 export function OutcomeAnalytics() {
@@ -20,18 +20,14 @@ export function OutcomeAnalytics() {
   return <section className="p-8 space-y-5">
     <h1 className="text-2xl font-bold">Trip outcomes</h1>
     {error ? <p role="alert">Trip outcome data is unavailable.</p> : !summary ? <p>Loading outcomes…</p> : <>
-      <p>Mean absolute difference between the plan and reported results for recent completed trips.</p>
+      <p>Mean absolute difference between the plan and measured results for opted-in, completed trips in India.</p>
       <table className="w-full max-w-2xl text-left">
         <thead><tr><th>Metric</th><th>Paired observations</th><th>Mean absolute difference</th></tr></thead>
-        <tbody>{metrics.map(([label, actual, predicted, unit]) => {
-          const errors = summary.recentOutcomes.flatMap(row => {
-            const value = row[actual];
-            return row.completed && row.routeLabel !== 'Unknown route' && typeof value === 'number' && Number.isFinite(row[predicted])
-              ? [Math.abs(value - row[predicted])] : [];
-          });
-          const mean = errors.length >= 2 ? errors.reduce((a, b) => a + b, 0) / errors.length : null;
-          return <tr key={actual} className="border-t"><th className="py-3">{label}</th><td>{errors.length}</td>
-            <td>{mean === null ? 'Insufficient data · needs 2 trips' : unit === '₹' ? `₹${mean.toFixed(2)}` : `${mean.toFixed(1)} min`}</td></tr>;
+        <tbody>{metrics.map(([label, metric, accuracy, unit]) => {
+          const count = summary.matchedOutcomeCounts?.[metric] ?? 0;
+          const mean = count ? summary.predictionAccuracy[accuracy] : null;
+          return <tr key={metric} className="border-t"><th className="py-3">{label}</th><td>{count}</td>
+            <td>{mean === null ? 'No matched measurements' : unit === '₹' ? `₹${mean.toFixed(2)}` : `${mean.toFixed(1)} min`}</td></tr>;
         })}</tbody>
       </table>
     </>}

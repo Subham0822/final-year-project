@@ -76,12 +76,15 @@ class MeasuredTelemetry(unittest.TestCase):
         self.assertIsNone(summary["predictionAccuracy"]["chargingCostMae"])
 
     def test_missing_provider_and_observed_zero(self):
+        self.route["roadLegs"] = [{"distanceKm": 20, "durationMinutes": 25, "arrivalSoc": 43, "energyKwh": 4}]
+        self.route.pop("legs")
         del self.route["providerDriveMinutes"]
         self.route["totalWaitMinutes"] = 0
         self.submit(observation=self.obs, actualWaitMinutes=0)
         stats = analytics_summary()
         self.assertEqual(stats["matchedOutcomeCounts"]["waitMinutes"], 1)
         self.assertEqual(stats["predictionAccuracy"]["waitMinutesMae"], 0)
+        self.assertEqual(stats["legAccuracy"]["arrivalSoc"], {"matchedLegs": 1, "mae": 1})
         result = benchmark(training_dataset(), timestamp("2099-01-01T00:00:00Z"))
         self.assertEqual(result["excluded"], {"missingProviderDuration": 1})
         self.assertIsNone(result["drivingMinutes"]["provider"]["mae"])

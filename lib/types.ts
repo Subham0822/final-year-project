@@ -275,6 +275,18 @@ export type RecommendationResponse = {
 
 export type SelectionSource = "recommended-default" | "user-manual";
 
+export type LegObservation = {
+  legIndex: number;
+  departedAt?: string;
+  arrivedAt?: string;
+  departureSoc?: number;
+  arrivalSoc?: number;
+  batteryUsedKwh?: number;
+  waitMinutes?: number;
+  billedKwh?: number;
+  billedInr?: number;
+};
+
 export type RouteFeedbackPayload = {
   recommendationId: string;
   routeId: string;
@@ -286,6 +298,12 @@ export type RouteFeedbackPayload = {
   actualDistanceKm?: number | null;
   actualChargingStops?: number | null;
   notes?: string | null;
+  observation?: {
+    consent: true;
+    source: "measured" | "synthetic";
+    country: string;
+    actualLegs: LegObservation[];
+  };
 };
 
 export type AnalyticsSummary = {
@@ -305,9 +323,14 @@ export type AnalyticsSummary = {
     count: number;
   }>;
   predictionAccuracy: {
-    travelMinutesMae: number;
-    chargingCostMae: number;
-    waitMinutesMae: number;
+    travelMinutesMae: number | null;
+    chargingCostMae: number | null;
+    waitMinutesMae: number | null;
+  };
+  matchedOutcomeCounts?: {
+    travelMinutes: number;
+    chargingCost: number;
+    waitMinutes: number;
   };
   recentOutcomes: Array<{
     recommendationId: string;
@@ -316,11 +339,11 @@ export type AnalyticsSummary = {
     submittedAt: string;
     completed: boolean;
     satisfactionScore: number | null;
-    predictedTravelMinutes: number;
+    predictedTravelMinutes: number | null;
     actualTravelMinutes: number | null;
-    predictedChargingCost: number;
+    predictedChargingCost: number | null;
     actualChargingCost: number | null;
-    predictedWaitMinutes: number;
+    predictedWaitMinutes: number | null;
     actualWaitMinutes: number | null;
     mode: RecommendationMode;
     notes: string | null;

@@ -1,22 +1,12 @@
 import { apiError, apiSuccess } from "@/lib/api-response";
 import { PythonServiceError, requestFeedback } from "@/lib/python-service";
+import type { RouteFeedbackPayload } from "@/lib/types";
 
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
   try {
-    const payload = (await request.json()) as {
-      recommendationId?: string;
-      routeId?: string;
-      completed?: boolean;
-      satisfactionScore?: number | null;
-      actualTravelMinutes?: number | null;
-      actualChargingCost?: number | null;
-      actualWaitMinutes?: number | null;
-      actualDistanceKm?: number | null;
-      actualChargingStops?: number | null;
-      notes?: string | null;
-    };
+    const payload = (await request.json()) as Partial<RouteFeedbackPayload>;
 
     if (!payload.recommendationId || !payload.routeId || typeof payload.completed !== "boolean") {
       return apiError("Missing feedback payload fields", 400);
@@ -32,7 +22,8 @@ export async function POST(request: Request) {
       actualWaitMinutes: payload.actualWaitMinutes,
       actualDistanceKm: payload.actualDistanceKm,
       actualChargingStops: payload.actualChargingStops,
-      notes: payload.notes
+      notes: payload.notes,
+      observation: payload.observation,
     });
 
     return apiSuccess({ ok: true });
