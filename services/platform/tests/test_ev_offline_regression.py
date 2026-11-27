@@ -132,7 +132,7 @@ class EVOfflineRegressionTests(unittest.TestCase):
         )
         expected_departure = round(required_departure, 2)
         raw_energy = (
-            (required_departure - expected_arrival)
+            (required_departure - (80 - 120 / full_range * 100))
             / 100
             * request.vehicle.batteryCapacityKwh
         )

@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 from services.platform.forecasting import forecast_station
 from services.platform.models import Coordinates, TripRequest, VehicleInput
 from services.platform.repository import load_stations
-from services.platform.routing import FALLBACK_EXPLANATION, recommend_route
+from services.platform.routing import recommend_route
 from services.platform.tests.offline_osrm import offline_osrm
 
 
@@ -44,13 +44,13 @@ class RoutingFallbackTests(unittest.TestCase):
             ),
         )
 
-    def test_long_trip_uses_fallback_when_primary_routing_fails(self):
+    def test_long_trip_uses_validated_charging_chain(self):
         request = self._trip(28.6139, 77.209, 18.5204, 73.8567, starting_soc=82)
         result = recommend_route(request, self.stations, self.forecast_resolver)
 
         self.assertTrue(result["feasible"])
-        self.assertTrue(result.get("fallback"))
-        self.assertEqual(result.get("reason"), FALLBACK_EXPLANATION)
+        self.assertFalse(result.get("fallback"))
+        self.assertGreaterEqual(result["bestRoute"]["minimumArrivalSoc"], request.reserveSoc)
         self.assertIsNotNone(result["bestRoute"])
         self.assertGreaterEqual(len(result["bestRoute"]["stops"]), 1)
         stop_ids = [stop["station"]["id"] for stop in result["bestRoute"]["stops"]]

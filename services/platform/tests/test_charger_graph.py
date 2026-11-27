@@ -1,0 +1,80 @@
+import unittest
+from unittest.mock import patch
+
+from pydantic import ValidationError
+
+from services.platform import routing
+from services.platform.models import TripRequest
+from services.platform.tests.test_ev_offline_regression import _forecast, _request, _station
+
+
+class ChargerGraphTests(unittest.TestCase):
+    def setUp(self):
+        self.trip = _request(starting_soc=90, reserve_soc=10)
+        self.trip.vehicle.batteryCapacityKwh = 10
+        self.trip.vehicle.efficiencyKmPerKwh = 10
+        self.trip.departureTime = "2026-11-28T09:00:00+05:30"
+        self.trip.destination.lat = 30
+        self.stations = [_station(name, lat=lat) for name, lat in
+                         (("dead", 28.51), ("A", 28.4), ("B", 29), ("C", 29.5))]
+        self.checked = []
+        self.edges = {(28, 28.51), (28, 28.4), (28.4, 29), (29, 29.5), (29.5, 30)}
+
+    def road(self, a, b, hour):
+        edge = (a["lat"], b["lat"])
+        self.checked.append(edge)
+        return dict(distanceKm=75 if edge in self.edges else 240,
+                    durationMinutes=30, geometry=[a, b], source="osrm")
+
+    def forecast(self, name, offset):
+        return dict(_forecast(name), predictedWaitMinutes=35, predictedPricePerKwh=10 if offset < 90 else 30,
+                    offset=offset)
+
+    def plan(self, forecast=None):
+        with patch.object(routing, "route_segment", self.road):
+            return routing.recommend_route(self.trip, self.stations, forecast or self.forecast)
+
+    def test_backtracks_and_prices_at_final_arrivals(self):
+        result = self.plan()
+        r = result["bestRoute"]
+        self.assertTrue(result["feasible"])
+        self.assertLess(self.checked.index((28, 28.51)), self.checked.index((28, 28.4)))
+        self.assertEqual([s["station"]["id"] for s in r["stops"]], ["A", "B", "C"])
+        eta = 30
+        for s in r["stops"]:
+            self.assertEqual(s["forecast"]["offset"], eta)
+            self.assertEqual(s["forecast"]["predictedPricePerKwh"], 10 if eta < 90 else 30)
+            eta += s["chargingMinutes"] + s["waitMinutes"] + 30
+        self.assertEqual(eta, r["totalTravelMinutes"])
+        self.assertEqual(r["totalChargingCost"], round(sum(s["chargingCost"] for s in r["stops"]), 2))
+        self.assertGreaterEqual(r["minimumArrivalSoc"], 10)
+
+    def test_unusable_bridge_blocks_route(self):
+        for patch_fields in (dict(liveStatus="Planned For Future Date"), dict(isOperational=False),
+                             dict(liveStatus="Closed"), dict(availablePorts=0), dict(totalPorts=0)):
+            with self.subTest(patch_fields=patch_fields):
+                with patch.dict(self.stations[2], patch_fields):
+                    self.assertFalse(self.plan()["feasible"])
+        for unavailable in (None, dict(_forecast("B"), availablePorts=0)):
+            self.assertFalse(self.plan(lambda name, eta: unavailable if name == "B" else self.forecast(name, eta))["feasible"])
+
+    def test_exact_reserve_and_ac(self):
+        self.stations = []
+        self.trip.startingSoc = 85
+        self.edges.add((28, 30))
+        self.assertEqual(self.plan()["bestRoute"]["finalSoc"], 10)
+        self.trip.simulateAcUsage = True
+        self.assertEqual(self.plan()["blockingGap"]["code"], "reserve_gap")
+
+    def test_provider_failure(self):
+        with patch.object(routing, "route_segment", return_value=dict(distanceKm=50, durationMinutes=20, geometry=[], source="heuristic")):
+            result = routing.recommend_route(self.trip, [], self.forecast)
+        self.assertFalse(result["feasible"])
+        self.assertEqual(result["blockingGap"]["code"], "provider_unavailable")
+
+    def test_invalid_requests(self):
+        for field, value in (("origin", dict(lat=91, lng=0)), ("departureTime", "yesterday"), ("startingSoc", 10),
+                             ("vehicle", dict(self.trip.vehicle.model_dump(), efficiencyKmPerKwh=float("inf"))),
+                             ("vehicle", dict(self.trip.vehicle.model_dump(), connectorType=" "))):
+            with self.subTest(field=field), self.assertRaises(ValidationError):
+                TripRequest.model_validate(dict(self.trip.model_dump(), **{field: value}))
