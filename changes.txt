@@ -1,0 +1,461 @@
+diff --git a/.env.example b/.env.example
+index a2b8c2a..7dc8555 100644
+--- a/.env.example
++++ b/.env.example
+@@ -8,3 +8,12 @@ FORECAST_CACHE_TTL_SECONDS=900
+ ROUTE_CACHE_TTL_SECONDS=180
+ OSRM_URL=https://router.project-osrm.org
+ OSRM_TIMEOUT_SECONDS=0.25
++
++# Backend-only Google Routes configuration.
++# Keep GOOGLE_MAPS_API_KEY out of source control and never prefix it with
++# NEXT_PUBLIC_ or reference it from app/, components/, or lib/.
++# Leave the key empty to disable Google and use the OSRM/heuristic fallback.
++ROUTING_PROVIDER=google
++GOOGLE_MAPS_API_KEY=
++GOOGLE_ROUTES_URL=https://routes.googleapis.com/directions/v2:computeRoutes
++GOOGLE_ROUTES_TIMEOUT_SECONDS=8.0
+diff --git a/.gitignore b/.gitignore
+index 5c4ba64..febe0a7 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -22,7 +22,7 @@ __pycache__/
+ *.pyo
+ *.pyd
+ 
+-# Local environment and secrets
++# Local environment and secrets (.env, .env.local, .env.production, etc.)
+ .env
+ .env.*
+ !.env.example
+diff --git a/README.md b/README.md
+index 0109646..0aa4dfe 100644
+--- a/README.md
++++ b/README.md
+@@ -27,7 +27,7 @@ The project is split into:
+ - derived reliability scoring based on verification freshness, operational status, and port redundancy
+ - time-sensitive availability and price forecasting
+ - ML-backed availability classification/regression and price regression
+-- optional real-road routing via OSRM with automatic fallback
++- Google Routes API when configured, with OSRM and heuristic fallback
+ - profile-driven station forecasting using hour, weekday, reliability, and corridor behavior
+ - explainable scoring for distance, time, price, and availability
+ - map-based route and charging-stop visualization
+@@ -128,6 +128,54 @@ The API gateway exposes:
+ 
+ Each backend service also exposes its own `/health` endpoint for readiness checks and infrastructure monitoring.
+ 
++### Configure Google Routes locally
++
++Google Routes is backend-only and is used only by `routing-service`. The Next.js client must never receive this key.
++
++1. Create your local environment file. It is ignored by Git:
++
++```bash
++cp .env.example .env
++```
++
++2. Set these values in `.env`:
++
++```env
++ROUTING_PROVIDER=google
++GOOGLE_MAPS_API_KEY=your_google_routes_api_key
++GOOGLE_ROUTES_URL=https://routes.googleapis.com/directions/v2:computeRoutes
++GOOGLE_ROUTES_TIMEOUT_SECONDS=8.0
++```
++
++Leave `GOOGLE_MAPS_API_KEY` empty to disable Google and use the OSRM/heuristic fallback.
++
++3. Recommended: start the Docker Compose stack:
++
++```bash
++docker compose up --build
++```
++
++Docker Compose injects `GOOGLE_MAPS_API_KEY` only into the `routing-service` container. The `api-gateway`, `data-service`, and `forecasting-service` containers do not receive it.
++
++4. For non-Docker development, do not source `.env` in a shell that also starts Next.js if you need strict process isolation. Start the routing service in its own terminal with the key exported only there:
++
++```bash
++export ROUTING_PROVIDER=google
++export GOOGLE_MAPS_API_KEY='your_google_routes_api_key'
++uvicorn services.routing_service.main:app --reload --port 8003
++```
++
++Next.js only exposes variables prefixed with `NEXT_PUBLIC_`. Do not rename this key to `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY`, and do not reference it from `app/`, `components/`, or `lib/`.
++
++5. Configure the Google Cloud key with these restrictions:
++
++- enable the Routes API for the Google Cloud project
++- restrict the key to the Routes API only
++- use server IP restrictions, not browser HTTP-referrer restrictions
++- verify the key value locally; the application does not validate it with a network request
++
++The routing service validates `ROUTING_PROVIDER`, the HTTPS Routes URL, the timeout range, and basic API-key formatting at startup. Invalid configuration fails fast, and validation messages never include the API-key value.
++
+ ## Run tests
+ 
+ ```bash
+diff --git a/docker-compose.yml b/docker-compose.yml
+index fdc3810..7a57785 100644
+--- a/docker-compose.yml
++++ b/docker-compose.yml
+@@ -51,6 +51,11 @@ services:
+       REDIS_URL: redis://redis:6379/0
+       ROUTE_CACHE_TTL_SECONDS: 180
+       OSRM_URL: ${OSRM_URL:-https://router.project-osrm.org}
++      # Backend-only secret: do not add this key to the gateway or frontend services.
++      ROUTING_PROVIDER: ${ROUTING_PROVIDER:-google}
++      GOOGLE_MAPS_API_KEY: ${GOOGLE_MAPS_API_KEY:-}
++      GOOGLE_ROUTES_URL: ${GOOGLE_ROUTES_URL:-https://routes.googleapis.com/directions/v2:computeRoutes}
++      GOOGLE_ROUTES_TIMEOUT_SECONDS: ${GOOGLE_ROUTES_TIMEOUT_SECONDS:-8.0}
+     depends_on:
+       - data-service
+       - forecasting-service
+diff --git a/lib/types.ts b/lib/types.ts
+index 0ec0de2..795ab67 100644
+--- a/lib/types.ts
++++ b/lib/types.ts
+@@ -247,7 +247,7 @@ export type RouteOption = {
+     summary: string;
+     tradeoffSummary?: string;
+   };
+-  routeSource: "heuristic" | "osrm" | "mapbox";
++  routeSource: "heuristic" | "osrm" | "mapbox" | "google";
+   stops: ChargingStop[];
+ };
+ 
+@@ -261,7 +261,7 @@ export type RecommendationResponse = {
+   fallback?: boolean;
+   reason?: string;
+   generatedAt: string;
+-  routeSource: "heuristic" | "osrm" | "mapbox";
++  routeSource: "heuristic" | "osrm" | "mapbox" | "google";
+   simulationScenario?: SimulationScenario;
+   optimization: {
+     strategy: "pareto-dynamic-weighted";
+diff --git a/services/platform/domain.py b/services/platform/domain.py
+index 3b6a8bf..89bb466 100644
+--- a/services/platform/domain.py
++++ b/services/platform/domain.py
+@@ -9,13 +9,16 @@ import urllib.parse
+ import urllib.request
+ from datetime import datetime
+ from typing import Any
++from urllib.parse import urlparse
+ import joblib
+ from pathlib import Path
+ 
+-# Cache for route_waypoints to avoid duplicate OSRM requests
++from .providers import google_routes
++
++# Cache for route_waypoints to avoid duplicate road-provider requests
+ _route_waypoints_cache = {}
+ 
+-# Diagnostic counters for OSRM calls
++# Diagnostic counters for road-provider calls
+ _osrm_diagnostics = {
+     "call_count": 0,
+     "cache_hits": 0,
+@@ -25,11 +28,125 @@ _osrm_diagnostics = {
+     "total_time": 0.0,
+     "slowest_call": 0.0,
+     "call_times": [],
++    "google_attempts": 0,
++    "google_successes": 0,
++    "google_errors": 0,
+ }
+ 
++_CONFIG_ERRORS: list[str] = []
++
++
++def _read_float_env(name: str, default: float) -> float:
++    raw_value = os.getenv(name)
++    if raw_value is None or not raw_value.strip():
++        return default
++    try:
++        return float(raw_value)
++    except ValueError:
++        _CONFIG_ERRORS.append(f"{name} must be a valid number")
++        return default
++
++
+ ROAD_MULTIPLIER = 1.18
+ OSRM_URL = os.getenv("OSRM_URL", "https://router.project-osrm.org")
+ OSRM_TIMEOUT_SECONDS = float(os.getenv("OSRM_TIMEOUT_SECONDS", "5.0"))
++GOOGLE_MAPS_API_KEY = os.getenv("GOOGLE_MAPS_API_KEY", "").strip()
++GOOGLE_ROUTES_URL = os.getenv(
++    "GOOGLE_ROUTES_URL", "https://routes.googleapis.com/directions/v2:computeRoutes"
++).strip()
++GOOGLE_ROUTES_TIMEOUT_SECONDS = _read_float_env("GOOGLE_ROUTES_TIMEOUT_SECONDS", 8.0)
++ROUTING_PROVIDER = os.getenv("ROUTING_PROVIDER", "google").strip().lower()
++VALID_ROUTING_PROVIDERS = frozenset({"google", "auto", "osrm"})
++GOOGLE_ROUTES_HOST = "routes.googleapis.com"
++GOOGLE_ROUTES_PATH = "/directions/v2:computeRoutes"
++
++
++def validate_google_routing_config(
++    *,
++    provider: str | None = None,
++    api_key: str | None = None,
++    url: str | None = None,
++    timeout_seconds: float | None = None,
++) -> list[str]:
++    """Validate Google routing settings without making a network request.
++
++    Raises ValueError for invalid configuration. Returns non-fatal warnings.
++    Error and warning messages never include the API key value.
++    """
++    provider_value = (ROUTING_PROVIDER if provider is None else provider).strip().lower()
++    api_key_value = (GOOGLE_MAPS_API_KEY if api_key is None else api_key).strip()
++    url_value = (GOOGLE_ROUTES_URL if url is None else url).strip()
++    timeout_value = (
++        GOOGLE_ROUTES_TIMEOUT_SECONDS if timeout_seconds is None else timeout_seconds
++    )
++
++    errors = list(_CONFIG_ERRORS)
++    warnings: list[str] = []
++
++    if provider_value not in VALID_ROUTING_PROVIDERS:
++        errors.append(
++            "ROUTING_PROVIDER must be one of: "
++            + ", ".join(sorted(VALID_ROUTING_PROVIDERS))
++        )
++    google_selected = provider_value in {"google", "auto"}
++
++    if (
++        not isinstance(timeout_value, (int, float))
++        or isinstance(timeout_value, bool)
++        or not math.isfinite(timeout_value)
++        or timeout_value <= 0
++        or timeout_value > 60
++    ):
++        errors.append(
++            "GOOGLE_ROUTES_TIMEOUT_SECONDS must be a finite number greater than 0 "
++            "and no more than 60 seconds"
++        )
++
++    try:
++        parsed_url = urlparse(url_value)
++    except ValueError:
++        parsed_url = None
++        errors.append("GOOGLE_ROUTES_URL must be a valid URL")
++    if parsed_url is not None:
++        if parsed_url.scheme != "https":
++            errors.append("GOOGLE_ROUTES_URL must use https")
++        if parsed_url.hostname != GOOGLE_ROUTES_HOST:
++            errors.append(f"GOOGLE_ROUTES_URL host must be {GOOGLE_ROUTES_HOST}")
++        if parsed_url.path != GOOGLE_ROUTES_PATH:
++            errors.append(f"GOOGLE_ROUTES_URL path must be {GOOGLE_ROUTES_PATH}")
++        if parsed_url.username or parsed_url.password:
++            errors.append("GOOGLE_ROUTES_URL must not include embedded credentials")
++        if parsed_url.query or parsed_url.fragment:
++            errors.append("GOOGLE_ROUTES_URL must not include a query or fragment")
++
++    if google_selected:
++        if not api_key_value:
++            warnings.append(
++                "GOOGLE_MAPS_API_KEY is empty; Google Routes is disabled and OSRM "
++                "will be used"
++            )
++        else:
++            if any(character.isspace() for character in api_key_value):
++                errors.append("GOOGLE_MAPS_API_KEY must not contain whitespace")
++            if len(api_key_value) < 20:
++                warnings.append(
++                    "GOOGLE_MAPS_API_KEY looks unexpectedly short; verify the value "
++                    "in your local environment"
++                )
++            elif not api_key_value.startswith("AIza"):
++                warnings.append(
++                    "GOOGLE_MAPS_API_KEY does not use the usual AIza prefix; verify "
++                    "the value in your local environment"
++                )
++    elif api_key_value:
++        warnings.append(
++            "GOOGLE_MAPS_API_KEY is set but ROUTING_PROVIDER is not google or auto; "
++            "the key will not be used"
++        )
++
++    if errors:
++        raise ValueError("Invalid Google Routes configuration: " + "; ".join(errors))
++    return warnings
+ 
+ 
+ 
+@@ -129,9 +246,56 @@ def heuristic_segment(a: dict[str, float], b: dict[str, float], fallback_hour: i
+     }
+ 
+ 
++def google_routing_enabled() -> bool:
++    return ROUTING_PROVIDER in {"google", "auto"} and bool(GOOGLE_MAPS_API_KEY)
++
++
++def _routing_cache_key(waypoints: list[dict[str, float]], fallback_hour: int) -> tuple[Any, ...]:
++    provider = "google" if google_routing_enabled() else "osrm"
++    return (provider, tuple((wp["lat"], wp["lng"]) for wp in waypoints), fallback_hour)
++
++
++def _record_google_call(start_time: float, success: bool) -> None:
++    call_time = time.time() - start_time
++    _osrm_diagnostics["call_count"] += 1
++    _osrm_diagnostics["network_calls"] += 1
++    _osrm_diagnostics["total_time"] += call_time
++    _osrm_diagnostics["slowest_call"] = max(_osrm_diagnostics["slowest_call"], call_time)
++    _osrm_diagnostics["call_times"].append(call_time)
++    _osrm_diagnostics["google_attempts"] += 1
++    if success:
++        _osrm_diagnostics["google_successes"] += 1
++    else:
++        _osrm_diagnostics["google_errors"] += 1
++
++
++def _try_google_route(waypoints: list[dict[str, float]]) -> dict[str, Any] | None:
++    if not google_routing_enabled():
++        return None
++
++    start_time = time.time()
++    try:
++        result = google_routes.compute_route(
++            waypoints,
++            api_key=GOOGLE_MAPS_API_KEY,
++            timeout=GOOGLE_ROUTES_TIMEOUT_SECONDS,
++            url=GOOGLE_ROUTES_URL,
++        )
++    except Exception:
++        _record_google_call(start_time, False)
++        return None
++
++    if result is None or len(result.get("geometry") or []) < 2:
++        _record_google_call(start_time, False)
++        return None
++
++    _record_google_call(start_time, True)
++    return result
++
++
+ def route_segment(a: dict[str, float], b: dict[str, float], fallback_hour: int) -> dict[str, Any]:
+     # Check in-memory cache first (same cache used by route_waypoints)
+-    key = (tuple([(a["lat"], a["lng"]), (b["lat"], b["lng"])]), fallback_hour)
++    key = _routing_cache_key([a, b], fallback_hour)
+     if key in _route_waypoints_cache:
+         _osrm_diagnostics["cache_hits"] += 1
+         cached = _route_waypoints_cache[key]
+@@ -146,6 +310,19 @@ def route_segment(a: dict[str, float], b: dict[str, float], fallback_hour: int)
+             result["legs"] = cached["legs"]
+         return result
+ 
++    google_result = _try_google_route([a, b])
++    if google_result is not None:
++        _route_waypoints_cache[key] = google_result
++        result = {
++            "distanceKm": google_result["distanceKm"],
++            "durationMinutes": google_result["durationMinutes"],
++            "geometry": google_result.get("geometry", [a, b]),
++            "source": google_result.get("source", "google"),
++        }
++        if "legs" in google_result:
++            result["legs"] = google_result["legs"]
++        return result
++
+     start_time = time.time()
+     try:
+         query = (
+@@ -224,12 +401,17 @@ def route_waypoints(waypoints: list[dict[str, float]], fallback_hour: int = 12)
+             "durationMinutes": 0,
+             "source": "fallback",
+         }
+-    # Create a cache key: tuple of (lat, lng) tuples and fallback_hour
+-    key = (tuple((wp["lat"], wp["lng"]) for wp in waypoints), fallback_hour)
++    # Create a cache key: provider, tuple of (lat, lng) tuples, and fallback_hour
++    key = _routing_cache_key(waypoints, fallback_hour)
+     if key in _route_waypoints_cache:
+         _osrm_diagnostics["cache_hits"] += 1
+         return _route_waypoints_cache[key]
+-    
++
++    google_result = _try_google_route(waypoints)
++    if google_result is not None:
++        _route_waypoints_cache[key] = google_result
++        return google_result
++
+     start_time = time.time()
+     try:
+         # Format waypoints for OSRM: lng,lat pairs separated by semicolons
+@@ -369,7 +551,7 @@ def encode_query(params: dict[str, Any]) -> str:
+ 
+ 
+ def get_osrm_diagnostics():
+-    """Get current OSRM diagnostics and reset counters."""
++    """Get current road-provider diagnostics and reset counters."""
+     global _osrm_diagnostics
+     diagnostics = _osrm_diagnostics.copy()
+     # Reset counters for next request
+@@ -382,5 +564,8 @@ def get_osrm_diagnostics():
+         "total_time": 0.0,
+         "slowest_call": 0.0,
+         "call_times": [],
++        "google_attempts": 0,
++        "google_successes": 0,
++        "google_errors": 0,
+     }
+     return diagnostics
+\ No newline at end of file
+diff --git a/services/routing_service/main.py b/services/routing_service/main.py
+index 89125b5..198888d 100644
+--- a/services/routing_service/main.py
++++ b/services/routing_service/main.py
+@@ -1,5 +1,6 @@
+ from __future__ import annotations
+ 
++import logging
+ import os
+ import time
+ import uuid
+@@ -7,7 +8,13 @@ import uuid
+ from fastapi import FastAPI, HTTPException
+ 
+ from services.platform.cache import JsonCache
+-from services.platform.domain import encode_query, parse_datetime, stable_hash_payload, get_osrm_diagnostics
++from services.platform.domain import (
++    encode_query,
++    get_osrm_diagnostics,
++    parse_datetime,
++    stable_hash_payload,
++    validate_google_routing_config,
++)
+ from services.platform.forecasting import forecast_station
+ from services.platform.http import try_fetch_json
+ from services.platform.models import ServiceHealth, TripRequest
+@@ -17,6 +24,16 @@ from services.platform.routing import recommend_route
+ DATA_SERVICE_URL = os.getenv("DATA_SERVICE_URL", "http://127.0.0.1:8001")
+ FORECASTING_SERVICE_URL = os.getenv("FORECASTING_SERVICE_URL", "http://127.0.0.1:8002")
+ ROUTE_TTL_SECONDS = int(os.getenv("ROUTE_CACHE_TTL_SECONDS", "180"))
++ROUTING_PROVIDER = os.getenv("ROUTING_PROVIDER", "google").strip().lower()
++GOOGLE_ROUTING_ENABLED = bool(os.getenv("GOOGLE_MAPS_API_KEY", "").strip())
++
++logger = logging.getLogger(__name__)
++
++try:
++    for warning in validate_google_routing_config():
++        logger.warning("Google Routes configuration: %s", warning)
++except ValueError as exc:
++    raise RuntimeError(str(exc)) from exc
+ 
+ cache = JsonCache("route")
+ 
+@@ -73,7 +90,13 @@ def route_recommend(payload: TripRequest):
+     correlation_id = str(uuid.uuid4())
+     start_time = time.time()
+     
+-    request_key = stable_hash_payload(payload.model_dump(mode="json"))
++    request_key = stable_hash_payload(
++        {
++            **payload.model_dump(mode="json"),
++            "_routing_provider": ROUTING_PROVIDER,
++            "_google_routing_enabled": GOOGLE_ROUTING_ENABLED,
++        }
++    )
+     cached = cache.get_json(request_key)
+     if cached:
+         # For cached responses, we still want to report diagnostics

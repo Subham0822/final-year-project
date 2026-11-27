@@ -5,6 +5,7 @@ from services.platform.forecasting import forecast_station
 from services.platform.models import Coordinates, TripRequest, VehicleInput
 from services.platform.repository import load_stations
 from services.platform.routing import FALLBACK_EXPLANATION, recommend_route
+from services.platform.tests.offline_osrm import offline_osrm
 
 
 def _forecast_resolver(stations_by_id):
@@ -19,6 +20,9 @@ def _forecast_resolver(stations_by_id):
 
 class RoutingFallbackTests(unittest.TestCase):
     def setUp(self):
+        self._offline = offline_osrm()
+        self._offline.start()
+        self.addCleanup(self._offline.stop)
         self.stations = [station.to_dict() for station in load_stations()]
         self.stations_by_id = {station["id"]: station for station in self.stations}
         self.forecast_resolver = _forecast_resolver(

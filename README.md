@@ -27,7 +27,7 @@ The project is split into:
 - derived reliability scoring based on verification freshness, operational status, and port redundancy
 - time-sensitive availability and price forecasting
 - ML-backed availability classification/regression and price regression
-- optional real-road routing via OSRM with automatic fallback
+- Google Routes API when configured, with OSRM and heuristic fallback
 - profile-driven station forecasting using hour, weekday, reliability, and corridor behavior
 - explainable scoring for distance, time, price, and availability
 - map-based route and charging-stop visualization
@@ -127,6 +127,54 @@ The API gateway exposes:
 - `GET /forecast/station/{id}`
 
 Each backend service also exposes its own `/health` endpoint for readiness checks and infrastructure monitoring.
+
+### Configure Google Routes locally
+
+Google Routes is backend-only and is used only by `routing-service`. The Next.js client must never receive this key.
+
+1. Create your local environment file. It is ignored by Git:
+
+```bash
+cp .env.example .env
+```
+
+2. Set these values in `.env`:
+
+```env
+ROUTING_PROVIDER=google
+GOOGLE_MAPS_API_KEY=your_google_routes_api_key
+GOOGLE_ROUTES_URL=https://routes.googleapis.com/directions/v2:computeRoutes
+GOOGLE_ROUTES_TIMEOUT_SECONDS=8.0
+```
+
+Leave `GOOGLE_MAPS_API_KEY` empty to disable Google and use the OSRM/heuristic fallback.
+
+3. Recommended: start the Docker Compose stack:
+
+```bash
+docker compose up --build
+```
+
+Docker Compose injects `GOOGLE_MAPS_API_KEY` only into the `routing-service` container. The `api-gateway`, `data-service`, and `forecasting-service` containers do not receive it.
+
+4. For non-Docker development, do not source `.env` in a shell that also starts Next.js if you need strict process isolation. Start the routing service in its own terminal with the key exported only there:
+
+```bash
+export ROUTING_PROVIDER=google
+export GOOGLE_MAPS_API_KEY='your_google_routes_api_key'
+uvicorn services.routing_service.main:app --reload --port 8003
+```
+
+Next.js only exposes variables prefixed with `NEXT_PUBLIC_`. Do not rename this key to `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY`, and do not reference it from `app/`, `components/`, or `lib/`.
+
+5. Configure the Google Cloud key with these restrictions:
+
+- enable the Routes API for the Google Cloud project
+- restrict the key to the Routes API only
+- use server IP restrictions, not browser HTTP-referrer restrictions
+- verify the key value locally; the application does not validate it with a network request
+
+The routing service validates `ROUTING_PROVIDER`, the HTTPS Routes URL, the timeout range, and basic API-key formatting at startup. Invalid configuration fails fast, and validation messages never include the API-key value.
 
 ## Run tests
 

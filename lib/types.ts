@@ -247,7 +247,7 @@ export type RouteOption = {
     summary: string;
     tradeoffSummary?: string;
   };
-  routeSource: "heuristic" | "osrm" | "mapbox";
+  routeSource: "heuristic" | "osrm" | "mapbox" | "google";
   stops: ChargingStop[];
 };
 
@@ -261,7 +261,7 @@ export type RecommendationResponse = {
   fallback?: boolean;
   reason?: string;
   generatedAt: string;
-  routeSource: "heuristic" | "osrm" | "mapbox";
+  routeSource: "heuristic" | "osrm" | "mapbox" | "google";
   simulationScenario?: SimulationScenario;
   optimization: {
     strategy: "pareto-dynamic-weighted";

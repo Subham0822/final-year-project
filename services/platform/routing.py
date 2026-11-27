@@ -368,18 +368,23 @@ def pick_fallback_station(
 
 
 def _extract_leg_infos(overall_info: dict[str, Any], waypoints: list[dict[str, float]], departure_hour: int) -> list[dict[str, Any]]:
-    """Extract per-leg distance and duration from an OSRM multi-waypoint response.
+    """Extract per-leg distance and duration from a multi-waypoint route response.
 
-    If the OSRM response includes leg data (which it does for multi-waypoint
-    queries), use those distances directly instead of making separate per-leg
-    OSRM calls.  Falls back to individual route_waypoints calls only when
-    leg data is missing or mismatched.
+    If the response includes leg data (Google Routes or OSRM multi-waypoint
+    queries both do), use those distances directly instead of making separate
+    per-leg calls.  Falls back to individual route_waypoints calls only when leg
+    data is missing or mismatched.  Leg source attribution follows the overall
+    route source so Google legs are not mislabelled as ``osrm``.
     """
     if len(waypoints) == 2:
         # Single leg — the overall info IS the leg info
         return [overall_info]
 
-    # Try to extract legs from the OSRM response
+    # Legs are only present when a road provider supplied them; anything other
+    # than Google is reported as OSRM to preserve the existing attribution.
+    leg_source = "google" if overall_info.get("source") == "google" else "osrm"
+
+    # Try to extract legs from the road-provider response
     if "legs" in overall_info and len(overall_info["legs"]) == len(waypoints) - 1:
         leg_infos = []
         for leg in overall_info["legs"]:
@@ -390,7 +395,7 @@ def _extract_leg_infos(overall_info: dict[str, Any], waypoints: list[dict[str, f
             leg_infos.append({
                 "distanceKm": leg_distance_km,
                 "durationMinutes": leg_duration_minutes,
-                "source": "osrm",
+                "source": leg_source,
             })
         return leg_infos
 

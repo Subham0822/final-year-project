@@ -6,11 +6,15 @@ from datetime import datetime, timezone
 
 from services.platform.models import Coordinates, TripRequest, VehicleInput
 from services.platform.routing import recommend_route
+from services.platform.tests.offline_osrm import offline_osrm
 
 # We will mock the forecast_resolver and the route_waypoints function to avoid external calls
 
 class TestACUsage(unittest.TestCase):
     def setUp(self):
+        self._offline = offline_osrm()
+        self._offline.start()
+        self.addCleanup(self._offline.stop)
         # Use a fixed departure time
         self.departure = datetime.now(timezone.utc).isoformat()
         # Create a trip request that requires one charging stop
