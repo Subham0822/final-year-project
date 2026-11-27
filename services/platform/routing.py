@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+from time import monotonic
 from datetime import UTC, datetime, timedelta
 from typing import Any, Callable
 
@@ -149,15 +150,25 @@ def finalize_routes(routes: list[dict[str, Any]], request: TripRequest) -> list[
     # Keep feasible routes ahead of previews while preserving the mode's ordering.
     routes.sort(key=lambda route: route.get("feasible", True), reverse=True)
 
+    feasible_routes = [route for route in routes if route.get("feasible", True)]
+    fastest = min(feasible_routes, key=lambda route: route["totalTravelMinutes"], default=None)
+    cheapest = min(feasible_routes, key=lambda route: route["totalChargingCost"], default=None)
     for index, route in enumerate(routes):
-        route["routeCategory"] = "recommended" if index == 0 else "fastest" if index == 1 else "cheapest" if index == 2 else None
+        route["routeCategory"] = None
+        if route.get("feasible", True):
+            if index == 0:
+                route["routeCategory"] = "recommended"
+            elif route is fastest:
+                route["routeCategory"] = "fastest"
+            elif route is cheapest:
+                route["routeCategory"] = "cheapest"
         route["routeVariant"] = route_variant(route["stops"])
         route["weightedScore"] = route["score"]
         route["objectives"] = route_objectives(route, request)
         route["availabilityProbability"] = round(
             sum(stop["forecast"]["availabilityRatio"] for stop in route["stops"]) / len(route["stops"]),
             2,
-        ) if route["stops"] else 0.92
+        ) if route["stops"] else None
         route["explanation"]["tradeoffSummary"] = (
             f"{route['label']} balances {route['totalTravelMinutes']} minutes of travel, "
             f"INR {round(route['totalChargingCost'])} charging cost, and {route['totalWaitMinutes']} minutes of queue exposure."
@@ -181,10 +192,10 @@ def live_snapshot(routes: list[dict[str, Any]]) -> dict[str, Any]:
     if not stops:
         return {
             "refreshedAt": datetime.now(UTC).isoformat(),
-            "trafficLevel": "light",
-            "trafficMultiplier": 1,
-            "averageAvailabilityRatio": 0.92,
-            "averagePredictedPricePerKwh": 0,
+            "trafficLevel": None,
+            "trafficMultiplier": None,
+            "averageAvailabilityRatio": None,
+            "averagePredictedPricePerKwh": None,
             "monitoredStations": 0,
         }
     average_availability = sum(stop["forecast"]["availabilityRatio"] for stop in stops) / len(stops)
@@ -420,6 +431,7 @@ def estimated_hops(stations, destination, range_km):
 def recommend_route(request: TripRequest, stations: list[dict], forecast_resolver: Callable):
     """Explore alternate charger chains depth-first, validating each directed road leg."""
     origin, destination = request.origin.model_dump(), request.destination.model_dump()
+    deadline = monotonic() + 26  # Leave room for the final provider call inside the gateway timeout.
     departure = parse_datetime(request.departureTime)
     catalog = [s for s in stations if eligible(s, request.vehicle.connectorType)]
     candidates = []
@@ -469,7 +481,7 @@ def recommend_route(request: TripRequest, stations: list[dict], forecast_resolve
         for target in targets:
             if len(candidates) >= 4:
                 return
-            if len(roads) >= MAX_ROAD_CHECKS or expansions >= MAX_EXPANSIONS:
+            if len(roads) >= MAX_ROAD_CHECKS or expansions >= MAX_EXPANSIONS or monotonic() >= deadline:
                 limited = True
                 return
             end = target["coordinates"] if target else destination
@@ -524,6 +536,7 @@ def recommend_route(request: TripRequest, stations: list[dict], forecast_resolve
                                          next(iter(sources)) if len(sources) == 1 else "mixed")
                 candidate.update(feasible=True, finalSoc=round(soc, 2), drivingEnergyKwh=sum(segment["energyKwh"] for segment in next_legs),
                                  minimumArrivalSoc=round(min([soc] + [s["arrivalSoc"] for s in next_stops]), 2))
+                candidate["roadLegs"] = [{k: leg[k] for k in ("distanceKm", "durationMinutes", "energyKwh")} for leg in next_legs]
                 candidates.append(candidate)
                 if station:
                     return  # Extending this successful branch adds a redundant stop.

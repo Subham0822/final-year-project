@@ -182,10 +182,10 @@ export type RejectedRouteComparison = {
 
 export type LiveNetworkSnapshot = {
   refreshedAt: string;
-  trafficLevel: "light" | "moderate" | "heavy";
-  trafficMultiplier: number;
-  averageAvailabilityRatio: number;
-  averagePredictedPricePerKwh: number;
+  trafficLevel: "light" | "moderate" | "heavy" | null;
+  trafficMultiplier: number | null;
+  averageAvailabilityRatio: number | null;
+  averagePredictedPricePerKwh: number | null;
   monitoredStations: number;
 };
 
@@ -219,7 +219,7 @@ export type RouteOption = {
   trafficDelayMinutes?: number;
   averageCongestion?: number;
   totalEnergyKwh?: number;
-  availabilityProbability?: number;
+  availabilityProbability?: number | null;
   warnings?: string[];
   score: number;
   weightedScore?: number;
