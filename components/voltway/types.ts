@@ -22,6 +22,8 @@ export interface Station {
 export interface Route {
   id: string;
   recommendationId?: string;
+  feasible?: boolean;
+  approximateGeometry?: boolean;
   name: string;
   distance: string;
   time: string;

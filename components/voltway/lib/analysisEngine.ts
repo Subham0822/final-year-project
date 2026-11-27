@@ -39,8 +39,9 @@ export function analyzeRoutes(selectedRoute: Route, allRoutes: Route[]): RouteAn
   const selectedCost = parseCost(selectedRoute.cost);
 
   // 1. Efficiency Score Calculation
-  const times = allRoutes.map(r => parseTime(r.time));
-  const costs = allRoutes.map(r => parseCost(r.cost));
+  const viableRoutes = allRoutes.filter(route => route.feasible === true);
+  const times = viableRoutes.map(r => parseTime(r.time));
+  const costs = viableRoutes.map(r => parseCost(r.cost));
   
   const fastestTime = Math.min(...times);
   const cheapestCost = Math.min(...costs);

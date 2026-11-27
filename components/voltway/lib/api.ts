@@ -1,4 +1,4 @@
-import { Route, Station, StationForecast, RouteRequest } from "../types";
+import type { Route, Station, StationForecast, RouteRequest } from "../types";
 
 const API_BASE = "/api";
 
@@ -39,6 +39,8 @@ type BackendChargingStop = {
 type BackendRouteOption = {
   id: string;
   label: string;
+  feasible?: boolean;
+  routeSource?: string;
   geometry: Array<{ lat: number; lng: number }>;
   totalDistanceKm: number;
   totalTravelMinutes: number;
@@ -49,6 +51,7 @@ type BackendRouteOption = {
 
 type BackendRecommendation = {
   recommendationId?: string;
+  feasible?: boolean;
   bestRoute: BackendRouteOption | null;
   alternatives: BackendRouteOption[];
   fallback?: boolean;
@@ -75,11 +78,14 @@ function formatMinutes(minutes: number) {
 
 function mapRoute(
   option: BackendRouteOption,
+  feasible: boolean | undefined,
   recommendationId?: string,
   recommendationFallback = false
 ): Route {
   return {
     id: option.id,
+    feasible,
+    approximateGeometry: option.routeSource === "heuristic",
     recommendationId,
     name: option.label,
     distance: `${Math.round(option.totalDistanceKm)} km`,
@@ -110,9 +116,14 @@ function mapRecommendation(payload: BackendRecommendation): { routes: Route[]; r
 
   return {
     recommendationId: payload.recommendationId,
-    routes: options.map((route) =>
-      mapRoute(route, payload.recommendationId, recommendationFallback)
-    ),
+    routes: options.map((route) => {
+      // The envelope describes only the best route. Either explicit veto wins.
+      let feasible = route.feasible;
+      if (route.id === payload.bestRoute?.id) {
+        feasible = payload.feasible === false ? false : feasible ?? payload.feasible;
+      }
+      return mapRoute(route, feasible, payload.recommendationId, recommendationFallback);
+    }),
   };
 }
 

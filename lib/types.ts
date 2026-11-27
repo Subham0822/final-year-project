@@ -198,6 +198,7 @@ export type StationNetworkSummary = {
 };
 
 export type RouteOption = {
+  feasible?: boolean;
   id: string;
   label: string;
   routeCategory?: "recommended" | "fastest" | "cheapest";

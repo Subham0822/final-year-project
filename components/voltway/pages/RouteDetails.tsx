@@ -25,6 +25,7 @@ import {
   Pie,
   Cell
 } from 'recharts';
+import { RouteFeasibilityNotice } from '../components/RouteFeasibilityNotice';
 import { useTrip } from '../context/TripContext';
 import { analyzeRoutes } from '../lib/analysisEngine';
 import { simulateRoute } from '../lib/simulator';
@@ -43,14 +44,16 @@ export const RouteDetails = () => {
   const [simEfficiency, setSimEfficiency] = React.useState(1.0); // 1.0 = baseline
 
   const simulation = React.useMemo(() => {
-    if (!route) return null;
+    if (route?.feasible !== true) return null;
     return simulateRoute(route, simSOC, simEfficiency);
   }, [route, simSOC, simEfficiency]);
 
   const analysis = React.useMemo(() => {
-    if (!route) return null;
+    if (route?.feasible !== true) return null;
     return analyzeRoutes(route, routes);
   }, [route, routes]);
+
+  if (route && route.feasible !== true) return <RouteFeasibilityNotice route={route} />;
 
   if (!route || !analysis) {
     return (
@@ -109,6 +112,7 @@ export const RouteDetails = () => {
 
   return (
     <div className="min-h-screen pb-16 px-6 md:px-10 max-w-6xl mx-auto space-y-8 pt-6">
+      {route.approximateGeometry && <p>Map geometry is approximate.</p>}
       {/* Top Bar */}
       <div className="flex items-center justify-between">
         <button 

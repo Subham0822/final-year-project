@@ -13,7 +13,7 @@ from __future__ import annotations
 import json
 from typing import Any
 from unittest.mock import patch
-from urllib.parse import urlparse
+from urllib.parse import urlsplit
 
 from services.platform import domain
 
@@ -39,7 +39,7 @@ class _FakeResponse:
 
 
 def _coords_from_url(url: str) -> list[dict[str, float]]:
-    path = urlparse(url).path
+    path = urlsplit(url).path
     raw = path.rsplit("/", 1)[-1]
     coordinates: list[dict[str, float]] = []
     for pair in raw.split(";"):

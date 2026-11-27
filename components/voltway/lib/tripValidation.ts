@@ -1,4 +1,4 @@
-import { Route } from '../types';
+import type { Route } from '../types';
 
 export interface ValidatedTrip {
   routes: Route[];
@@ -30,7 +30,7 @@ export function validateTripRoutes(routes: Route[]): ValidatedTrip {
     );
   }
 
-  const selectedRoute = validRoutes[0];
+  const selectedRoute = validRoutes.find(route => route.feasible === true) ?? validRoutes[0];
 
   return {
     routes: validRoutes,

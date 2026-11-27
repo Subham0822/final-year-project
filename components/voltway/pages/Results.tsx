@@ -11,6 +11,7 @@ import {
   DollarSign
 } from 'lucide-react';
 import L from 'leaflet';
+import { RouteFeasibilityNotice, routeStatus } from '../components/RouteFeasibilityNotice';
 import { useTrip } from '../context/TripContext';
 import { Route } from '../types';
 import { api } from '../lib/api';
@@ -77,9 +78,7 @@ export const Results = () => {
     return () => clearTimeout(timer);
   }, []);
 
-  useEffect(() => {
-    setIsMapReady(false);
-  }, [selectedRouteId]);
+  const viableCount = routes.filter(route => route.feasible === true).length;
 
   if (isLoading) {
     return (
@@ -103,6 +102,7 @@ export const Results = () => {
 
   const handleSelectRoute = (id: string) => {
     setSelectedRouteId(id);
+    if (routes.find(route => route.id === id)?.feasible !== true) return;
     api.submitSelectionFeedback(recommendationId || routes.find((route) => route.id === id)?.recommendationId, id);
   };
 
@@ -144,23 +144,33 @@ export const Results = () => {
         <div className="p-5 space-y-4">
           <div className="pb-3 border-b border-slate-100 flex items-center justify-between">
             <div>
-              <h2 className="text-xl font-display font-bold text-slate-900">Suggested Routes</h2>
+              <h2 className="text-xl font-display font-bold text-slate-900">Trip results</h2>
               <p className="text-xs text-slate-500 font-normal mt-0.5">
-                {routes.length} route option{routes.length > 1 ? 's' : ''} calculated
+                {viableCount} feasible route{viableCount === 1 ? '' : 's'}
               </p>
             </div>
-            <span className="text-xs font-semibold px-2.5 py-1 bg-blue-50 text-blue-700 rounded-lg border border-blue-100">
+            {viableCount > 0 && <span className="text-xs font-semibold px-2.5 py-1 bg-blue-50 text-blue-700 rounded-lg border border-blue-100">
               EV Optimized
-            </span>
+            </span>}
           </div>
 
-          {selectedRoute?.fallback && (
+          {selectedRoute && selectedRoute.feasible !== true && <RouteFeasibilityNotice route={selectedRoute} />}
+          {selectedRoute?.feasible && selectedRoute.approximateGeometry && <p>Map geometry is approximate.</p>}
+          {selectedRoute?.feasible && selectedRoute.fallback && (
             <FallbackRouteBanner />
           )}
 
           {/* Route Cards */}
           <div className="space-y-3 pb-8">
             {routes.map((r, idx) => {
+              if (r.feasible !== true) {
+                return (
+                  <div key={r.id} className="rounded-xl border border-red-200 p-4 text-sm space-y-2">
+                    <p className="font-semibold">{routeStatus(r)} · {r.distance}</p>
+                    <button className="underline" onClick={() => handleSelectRoute(r.id)}>Preview on map</button>
+                  </div>
+                );
+              }
               const analysis = analyzeRoutes(r, routes);
               const isSelected = selectedRouteId === r.id;
               const stopsCount = r.chargingStops.length;
@@ -269,7 +279,7 @@ export const Results = () => {
               );
             })}
           </div>
-          <div className="mt-6 p-4 bg-white border border-slate-200 rounded-lg shadow-sm">
+          {selectedRoute?.feasible === true && <div className="mt-6 p-4 bg-white border border-slate-200 rounded-lg shadow-sm">
             <h3 className="mb-3 text-lg font-bold text-slate-900">Trip Feedback</h3>
             <form onSubmit={handleFeedbackSubmit}>
               <div className="mb-4">
@@ -346,7 +356,7 @@ export const Results = () => {
                 </button>
               </div>
             </form>
-          </div>
+          </div>}
         </div>
       </aside>
 
@@ -360,6 +370,11 @@ export const Results = () => {
           )}
         </AnimatePresence>
 
+        {selectedRoute && selectedRoute.feasible !== true && (
+          <div className="absolute top-4 left-4 z-[1000] rounded bg-white px-3 py-2 text-sm font-semibold text-red-800 shadow">
+            {routeStatus(selectedRoute)} · Map preview only
+          </div>
+        )}
         <MapContainer 
           center={[28.6139, 77.2090]} 
           zoom={6} 
@@ -375,7 +390,7 @@ export const Results = () => {
           <AnimatePresence>
             {isRendered && routes.map(r => (
                <React.Fragment key={r.id}>
-                  {r.id !== selectedRouteId && (
+                  {r.id !== selectedRouteId && r.feasible === true && (
                      <Polyline 
                         positions={r.path.map(p => [p.lat, p.lng])} 
                         color="#94a3b8"
@@ -399,7 +414,8 @@ export const Results = () => {
                 <Polyline 
                   key={`glow-${selectedRoute.id}`}
                   positions={selectedRoute.path.map(p => [p.lat, p.lng])} 
-                  color="#2563eb"
+                  color={selectedRoute.feasible === true ? "#2563eb" : "#b91c1c"}
+                  dashArray={selectedRoute.feasible === true ? undefined : "8 10"}
                   weight={10}
                   opacity={0.2}
                   lineJoin="round"
@@ -408,14 +424,15 @@ export const Results = () => {
                 <Polyline 
                   key={`route-${selectedRoute.id}`}
                   positions={selectedRoute.path.map(p => [p.lat, p.lng])} 
-                  color="#2563eb"
+                  color={selectedRoute.feasible === true ? "#2563eb" : "#b91c1c"}
+                  dashArray={selectedRoute.feasible === true ? undefined : "8 10"}
                   weight={5}
                   opacity={0.95}
                   lineJoin="round"
                   lineCap="round"
                 />
                 
-                {selectedRoute.chargingStops.map((s, idx) => (
+                {selectedRoute.feasible === true && selectedRoute.chargingStops.map((s, idx) => (
                    <Marker 
                      key={s.id} 
                      position={[s.location.lat, s.location.lng]}
