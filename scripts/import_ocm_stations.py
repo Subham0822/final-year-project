@@ -8,14 +8,18 @@ Enforces strict separation between source-provided data and derived/estimated fi
 from __future__ import annotations
 
 import argparse
-import glob
 import json
-import os
 import re
-import sys
-from datetime import UTC, datetime
+from datetime import datetime
+from hashlib import sha256
+from tempfile import NamedTemporaryFile
 from pathlib import Path
 from typing import Any
+
+DATA_DIR = Path(__file__).resolve().parents[1] / "data"
+PINNED_SNAPSHOT = "8e3bedca48ca94807d96b2f5e7ee02cffe63ae54"
+PINNED_INPUTS_SHA256 = "5aa8a9ea9ce62fe7d935803dbe8133e53ebf38bd203cd283d3da979f2a5c9a24"
+PINNED_AS_OF = "2026-08-25T09:24:57.136907+00:00"
 
 # Standard fallback reference maps if offline
 DEFAULT_OPERATORS: dict[int, str] = {
@@ -59,6 +63,7 @@ DEFAULT_STATUSES: dict[int, dict[str, Any]] = {
     100: {"Title": "Not Operational", "IsOperational": False},
     150: {"Title": "Planned For Future Date", "IsOperational": False},
     200: {"Title": "Removed (Decommissioned)", "IsOperational": False},
+    210: {"Title": "Removed (Duplicate Listing)", "IsOperational": False},
 }
 
 
@@ -66,55 +71,77 @@ def clamp(value: float, minimum: float, maximum: float) -> float:
     return min(max(value, minimum), maximum)
 
 
-def load_reference_data(repo_dir: Path | None = None) -> tuple[dict[int, str], dict[int, str], dict[int, dict[str, Any]]]:
-    op_map = dict(DEFAULT_OPERATORS)
-    conn_map = dict(DEFAULT_CONNECTIONS)
-    status_map = dict(DEFAULT_STATUSES)
-
-    ref_file = repo_dir / "data" / "referencedata.json" if repo_dir else None
-    if ref_file and ref_file.exists():
-        try:
-            with open(ref_file, encoding="utf-8") as f:
-                ref = json.load(f)
-            for op in ref.get("Operators", []):
-                op_map[op["ID"]] = op.get("Title", f"Operator #{op['ID']}")
-            for conn in ref.get("ConnectionTypes", []):
-                conn_map[conn["ID"]] = conn.get("Title", f"Connection #{conn['ID']}")
-            for st in ref.get("StatusTypes", []):
-                status_map[st["ID"]] = {"Title": st.get("Title", "Unknown"), "IsOperational": st.get("IsOperational")}
-        except Exception as err:
-            print(f"Warning: Failed to load referencedata.json ({err}), using defaults.", file=sys.stderr)
-
-    return op_map, conn_map, status_map
+def load_reference_data(ref_file: Path) -> tuple[dict[int, str], dict[int, str], dict[int, dict[str, Any]]]:
+    ref = json.loads(ref_file.read_text(encoding="utf-8"))
+    operators = DEFAULT_OPERATORS | {row["ID"]: row["Title"] for row in ref["Operators"]}
+    connections = DEFAULT_CONNECTIONS | {row["ID"]: row["Title"] for row in ref["ConnectionTypes"]}
+    statuses = DEFAULT_STATUSES | {row["ID"]: row for row in ref["StatusTypes"]}
+    return operators, connections, statuses
 
 
-def parse_usage_cost(usage_cost: str | None) -> float | None:
-    if not usage_cost:
+def parse_usage_cost(usage_cost: str | None) -> dict[str, Any] | None:
+    """Accept only a single rate with an explicit unit."""
+    if not isinstance(usage_cost, str) or not usage_cost.strip():
         return None
-    cleaned = usage_cost.replace(",", " ").strip()
-    match = re.search(
-        r"(?:rs\.?|inr|₹)?\s*([0-9]+(?:\.[0-9]+)?)\s*(?:/|\s*per)?\s*(?:kwh|unit)?",
-        cleaned,
+    match = re.fullmatch(
+        r"(?:(inr|rs\.?|₹)\s*)?(\d+(?:\.\d+)?)\s*(?:/\s*|per\s+)"
+        r"(kwh|unit|minutes?|mins?|hours?|hrs?|sessions?)"
+        r"(?:\s*(\+\s*(?:gst|tax)|(?:incl(?:uded|usive)?\.?|excl(?:uded|usive)?\.?)"
+        r"\s*(?:gst|tax)))?",
+        usage_cost.strip(),
         re.IGNORECASE,
     )
-    if match:
-        try:
-            val = float(match.group(1))
-            if 0.5 <= val <= 150:
-                return round(val, 2)
-        except ValueError:
-            pass
-    return None
+    if not match:
+        return None
+    currency, amount, source_unit, tax = match.groups()
+    unit = source_unit.lower()
+    if unit in {"kwh", "unit"}:
+        unit = "kWh"
+    elif unit.startswith("min"):
+        unit = "minute"
+    elif unit.startswith(("hour", "hr")):
+        unit = "hour"
+    else:
+        unit = "session"
+    tax = tax.lower() if tax else ""
+    numeric_amount = float(amount)
+    if numeric_amount == float("inf"):
+        return None
+    return {
+        "amount": numeric_amount,
+        "currency": "INR",
+        "currencyProvenance": "source" if currency else "assumed_from_india_export",
+        "unit": unit,
+        "sourceUnitText": source_unit,
+        "taxTreatment": "included" if tax.startswith("incl") else "excluded" if tax else "unspecified",
+    }
+
+
+def positive_number(value: Any) -> float | None:
+    if isinstance(value, bool):
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return number if 0 < number < float("inf") else None
+
+
+def positive_integer(value: Any) -> int | None:
+    number = positive_number(value)
+    return int(number) if number is not None and number.is_integer() else None
 
 
 def normalize_connector(conn_type_id: int | None, title: str | None = None) -> str:
+    if conn_type_id in (None, 0) and (not title or title.strip().casefold() == "unknown"):
+        return "Unknown"
     if title:
         t_low = title.lower()
         if "ccs" in t_low and "2" in t_low:
             return "CCS2"
         if "type 2" in t_low or "mennekes" in t_low:
             return "Type 2"
-        if "cha" in t_low:
+        if "chademo" in t_low:
             return "CHAdeMO"
         if "gb/t" in t_low or "gb-t" in t_low or "gbt" in t_low:
             return "GB/T"
@@ -127,13 +154,13 @@ def normalize_connector(conn_type_id: int | None, title: str | None = None) -> s
 
     if conn_type_id == 33:
         return "CCS2"
-    if conn_type_id in (25, 1036, 1035, 1043):
+    if conn_type_id in (25, 1036):
         return "Type 2"
     if conn_type_id == 2:
         return "CHAdeMO"
-    if conn_type_id in (1040, 1039):
+    if conn_type_id in (1038, 1039, 1040):
         return "GB/T"
-    if conn_type_id in (16, 34, 35, 8, 28):
+    if conn_type_id in (16, 34, 35, 28, 1043):
         return "Wall Outlet"
     if conn_type_id in (27, 30):
         return "Tesla"
@@ -162,7 +189,7 @@ def infer_demand_profile(area_type: str, title: str, usage: str) -> str:
     return "destination_leisure"
 
 
-def derive_reliability(is_operational: bool | None, last_verified: str | None, total_ports: int) -> float:
+def derive_reliability(is_operational: bool | None, last_verified: str | None, total_ports: int, as_of: datetime) -> float:
     score = 0.60
     if is_operational is True:
         score += 0.16
@@ -172,14 +199,14 @@ def derive_reliability(is_operational: bool | None, last_verified: str | None, t
     if last_verified:
         try:
             verified_dt = datetime.fromisoformat(last_verified.replace("Z", "+00:00"))
-            days_ago = (datetime.now(UTC) - verified_dt).total_seconds() / 86400
+            days_ago = (as_of - verified_dt).total_seconds() / 86400
             if days_ago <= 60:
                 score += 0.10
             elif days_ago <= 180:
                 score += 0.05
             elif days_ago > 365:
                 score -= 0.06
-        except ValueError:
+        except (TypeError, ValueError):
             pass
 
     score += min(0.08, max(0, total_ports - 1) * 0.02)
@@ -205,6 +232,7 @@ def normalize_station(
     op_map: dict[int, str],
     conn_map: dict[int, str],
     status_map: dict[int, dict[str, Any]],
+    as_of: datetime,
 ) -> dict[str, Any] | None:
     station_id = raw.get("ID")
     if station_id is None:
@@ -247,81 +275,71 @@ def normalize_station(
     if not state:
         state = city
 
-    # Connections & Ports
-    connections = raw.get("Connections") or []
-    connector_types: list[str] = []
-    max_power_kw = 0.0
-    total_ports = 0
-    has_dc = False
-    has_explicit_power = False
-
-    for conn in connections:
-        ct_id = conn.get("ConnectionTypeID")
-        ct_title = (conn.get("ConnectionType") or {}).get("Title") or conn_map.get(ct_id, "")
-        norm_conn = normalize_connector(ct_id, ct_title)
-        if norm_conn and norm_conn not in connector_types:
-            connector_types.append(norm_conn)
-
-        power = conn.get("PowerKW")
-        if power is not None and float(power) > 0:
-            power_val = float(power)
-            max_power_kw = max(max_power_kw, power_val)
-            has_explicit_power = True
-
-        qty = conn.get("Quantity") or 1
-        try:
-            total_ports += int(qty)
-        except (ValueError, TypeError):
-            total_ports += 1
-
-        level_id = conn.get("LevelID")
-        if level_id == 3 or max_power_kw >= 30 or norm_conn in ("CCS2", "CHAdeMO", "GB/T"):
-            has_dc = True
-
-    primary_connector = connector_types[0] if connector_types else "CCS2"
-    if not connector_types:
-        connector_types = [primary_connector]
-
-    raw_num_points = raw.get("NumberOfPoints")
-    if raw_num_points:
-        try:
-            total_ports = max(total_ports, int(raw_num_points))
-        except (ValueError, TypeError):
-            pass
-    total_ports = max(1, total_ports)
-
-    # Power fallback if unspecified
-    power_provenance = "source"
-    if not has_explicit_power or max_power_kw <= 0:
-        power_provenance = "derived_fallback"
-        if primary_connector == "CCS2":
-            max_power_kw = 30.0
-        elif primary_connector == "Type 2":
-            max_power_kw = 22.0
-        elif primary_connector == "CHAdeMO":
-            max_power_kw = 50.0
-        elif primary_connector == "GB/T":
-            max_power_kw = 15.0
-        else:
-            max_power_kw = 7.4
-
-    # Status & Operationality
-    status_id = raw.get("StatusTypeID")
-    status_info = raw.get("StatusType") or status_map.get(status_id or 0) or {}
-    status_title = status_info.get("Title") or "Operational"
-    is_operational = status_info.get("IsOperational")
-    if is_operational is None:
-        is_operational = status_id != 100 and status_id != 200
-
-    status_updated = (
-        raw.get("DateLastStatusUpdate")
-        or raw.get("DateLastVerified")
-        or raw.get("DateCreated")
+    equipment = []
+    for conn in raw.get("Connections") or []:
+        conn_id = conn.get("ConnectionTypeID")
+        title_from_source = (conn.get("ConnectionType") or {}).get("Title") or conn_map.get(conn_id)
+        equipment.append({
+            "connectorType": normalize_connector(conn_id, title_from_source),
+            "sourceConnectorTypeId": conn_id,
+            "sourceConnectorLabel": title_from_source,
+            "sourcePowerKw": positive_number(conn.get("PowerKW")),
+            "sourceQuantity": positive_integer(conn.get("Quantity")),
+            "sourceLevelId": conn.get("LevelID"),
+            "sourceCurrentTypeId": conn.get("CurrentTypeID"),
+            "sourceStatusTypeId": conn.get("StatusTypeID"),
+            "sourceReference": conn.get("Reference"),
+            "sourceAmps": positive_number(conn.get("Amps")),
+            "sourceVoltage": positive_number(conn.get("Voltage")),
+        })
+    connector_types = list(dict.fromkeys(
+        item["connectorType"] for item in equipment if item["connectorType"] != "Unknown"
+    ))
+    primary_connector = connector_types[0] if connector_types else "Unknown"
+    source_power = max((item["sourcePowerKw"] or 0 for item in equipment), default=0) or None
+    source_ports = positive_integer(raw.get("NumberOfPoints"))
+    # Keep the model input separate from the source's equipment and count fields.
+    total_ports = max(source_ports or 0, sum(item["sourceQuantity"] or 1 for item in equipment), 1)
+    power_provenance = "source" if source_power else "derived_fallback"
+    max_power_kw = source_power or {"CCS2": 30, "Type 2": 22, "CHAdeMO": 50, "GB/T": 15}.get(primary_connector, 7.4)
+    has_dc = any(
+        item["sourceLevelId"] == 3 or item["sourceCurrentTypeId"] == 30
+        or item["connectorType"] in {"CCS2", "CHAdeMO"}
+        for item in equipment
     )
+
+    has_ac = any(
+        item["sourceLevelId"] in {1, 2} or item["sourceCurrentTypeId"] in {10, 20}
+        or item["connectorType"] in {"Type 2", "Wall Outlet"}
+        for item in equipment
+    )
+
+    status_id = raw.get("StatusTypeID")
+    status_info = raw.get("StatusType") or status_map.get(status_id) or {}
+    status_title = status_info.get("Title") or "Unknown"
+    catalog_status = {
+        10: "automated_snapshot",
+        20: "automated_snapshot",
+        30: "temporarily_unavailable",
+        50: "operational",
+        75: "partly_operational",
+        100: "not_operational",
+        150: "planned",
+        200: "decommissioned",
+        210: "removed_duplicate",
+    }.get(status_id, "unknown")
+    is_operational = status_info.get("IsOperational")
+    if status_id in (30, 100, 150, 200, 210):
+        is_operational = False
+    status_updated = raw.get("DateLastStatusUpdate")
+    station_type = "unknown"
+    if re.search(r"\bmobile (?:ev )?(?:charg(?:er|ing)|charging van)\b", title, re.IGNORECASE):
+        station_type = "mobile"
 
     # Pricing & Cost
     raw_usage_cost = raw.get("UsageCost")
-    source_price = parse_usage_cost(raw_usage_cost)
+    billing = parse_usage_cost(raw_usage_cost)
+    source_price = billing["amount"] if billing and billing["unit"] == "kWh" else None
 
     if source_price is not None:
         price_source = "source"
@@ -341,12 +359,12 @@ def normalize_station(
     usage_type_title = (raw.get("UsageType") or {}).get("Title") or ""
     area_type = infer_area_type(title, usage_type_title)
     demand_profile = infer_demand_profile(area_type, title, usage_type_title)
-    reliability = derive_reliability(is_operational, status_updated, total_ports)
+    reliability = derive_reliability(is_operational, raw.get("DateLastVerified") or status_updated, total_ports, as_of)
     amenity = derive_amenity_score(title, max_power_kw, total_ports)
 
     busy_factor = round(clamp(0.35 + (0.22 if area_type == "urban" else 0.14 if area_type == "highway" else 0.08), 0.20, 0.90), 2)
     price_sensitivity = round(clamp(1.0 + (0.08 if max_power_kw >= 80 else 0.02), 0.90, 1.15), 2)
-    charger_type = "DC Fast" if has_dc or max_power_kw >= 30 else "AC"
+    charger_type = "DC Fast" if has_dc else "AC" if has_ac else "Unknown"
 
     # Field-level provenance map
     field_provenance = {
@@ -358,14 +376,23 @@ def normalize_station(
         "address": "source",
         "coordinates": "source",
         "chargerType": "derived",
-        "connectorType": "source",
-        "connectorTypes": "source",
+        "connectorType": "source" if connector_types else "missing",
+        "connectorTypes": "source" if connector_types else "missing",
+        "equipment": "source" if equipment else "missing",
+        "sourcePowerKw": "source" if source_power else "missing",
+        "sourcePortCount": "source" if source_ports else "missing",
+        "sourceBilling": "parsed_source_text" if billing else "missing_or_ambiguous",
+        "stationType": "name_indicates_mobile" if station_type == "mobile" else "unknown",
         "maxPowerKw": power_provenance,
-        "totalPorts": "source" if (raw.get("NumberOfPoints") or connections) else "derived_default",
-        "isOperational": "source" if status_id is not None else "derived_default",
-        "liveStatus": "source",
-        "liveStatusTypeId": "source",
-        "statusUpdatedAt": "source",
+        "totalPorts": (
+            "source" if source_ports == total_ports
+            else "derived_from_equipment" if equipment else "derived_default"
+        ),
+        "catalogStatus": "derived_from_snapshot_status",
+        "isOperational": "derived_from_snapshot_status" if is_operational is not None else "unknown",
+        "liveStatus": "historical_source_status" if status_id is not None else "unknown",
+        "liveStatusTypeId": "source" if status_id is not None else "missing",
+        "statusUpdatedAt": "source" if status_updated else "missing",
         "sourceUsageCost": "source" if raw_usage_cost else "missing",
         "sourcePricePerKwh": "source" if source_price is not None else "missing",
         "basePricePerKwh": price_provenance,
@@ -392,6 +419,17 @@ def normalize_station(
         "connectorTypes": connector_types,
         "maxPowerKw": round(max_power_kw, 1),
         "totalPorts": total_ports,
+        "equipment": equipment,
+        "sourcePowerKw": source_power,
+        "sourcePortCount": source_ports,
+        "sourceBilling": billing,
+        "stationType": station_type,
+        "sourceIds": [f"ocm-{station_id}"],
+        "sourceUrl": f"https://openchargemap.org/site/poi/details/{station_id}",
+        "sourceDataProviderId": raw.get("DataProviderID"),
+        "sourceAccessTypeId": raw.get("UsageTypeID"),
+        "sourceVerifiedAt": raw.get("DateLastVerified"),
+        "catalogStatus": catalog_status,
         "isOperational": is_operational,
         "liveStatus": status_title,
         "liveStatusTypeId": status_id,
@@ -412,131 +450,237 @@ def normalize_station(
     return station
 
 
-def run_import(
+def quarantine_reason(raw: dict[str, Any], station: dict[str, Any] | None) -> str | None:
+    if station is None:
+        return "missing_id_or_coordinates"
+    address = raw.get("AddressInfo") or {}
+    if address.get("CountryID") != 106:
+        return "country_is_not_india"
+    lat = station["coordinates"]["lat"]
+    lng = station["coordinates"]["lng"]
+    # An outer envelope catches obvious coordinate errors without deciding borders.
+    if not (6 <= lat <= 38 and 67 <= lng <= 98):
+        return "outside_india_coordinate_envelope"
+    return None
+
+
+def duplicate_key(raw: dict[str, Any], station: dict[str, Any]) -> tuple[Any, ...] | None:
+    address = raw["AddressInfo"]
+    if not address.get("Title") or not address.get("AddressLine1") or not station["equipment"]:
+        return None
+    # Ignore only record-local IDs and timestamps. Distinct references,
+    # equipment configurations, access conditions or reported states stay separate.
+    equipment = tuple(sorted(json.dumps(row, sort_keys=True) for row in station["equipment"]))
+    return (
+        address["Latitude"], address["Longitude"],
+        *(str(address.get(key) or "").strip().casefold() for key in (
+            "Title", "AddressLine1", "AddressLine2", "Town", "StateOrProvince",
+            "Postcode", "ContactTelephone1", "ContactTelephone2", "RelatedURL",
+        )),
+        raw.get("OperatorID"), station["operator"],
+        raw.get("DataProviderID"), raw.get("DataProvidersReference"),
+        raw.get("GeneralComments"), raw.get("UsageTypeID"), raw.get("UsageCost"),
+        raw.get("NumberOfPoints"), raw.get("StatusTypeID"), raw.get("SubmissionStatusTypeID"),
+        equipment,
+    )
+
+
+def build_catalog(
     raw_files_dir: Path,
-    output_ocm_path: Path,
-    output_active_path: Path,
+    reference_file: Path,
+    snapshot_revision: str,
+    as_of: datetime,
+    supplemental_path: Path | None,
 ) -> dict[str, Any]:
-    json_files = glob.glob(str(raw_files_dir / "*.json"))
-    print(f"[*] Found {len(json_files)} station files in {raw_files_dir}")
-
-    op_map, conn_map, status_map = load_reference_data(raw_files_dir.parent.parent)
-
+    files = sorted(raw_files_dir.glob("*.json"))
+    if not files:
+        raise ValueError(f"No OCM JSON records in {raw_files_dir}")
+    reference = load_reference_data(reference_file)
+    inputs_hash = sha256(reference_file.read_bytes())
     stations = []
+    quarantined = []
+    unique_equipment: dict[tuple[Any, ...], dict[str, Any]] = {}
     seen_ids = set()
-
-    stat_fetched = len(json_files)
-    stat_valid_coords = 0
-    stat_has_connectors = 0
-    stat_has_power = 0
-    stat_operational = 0
-    stat_source_pricing = 0
-    stat_estimated_pricing = 0
-
-    for fpath in json_files:
-        try:
-            with open(fpath, encoding="utf-8") as fp:
-                raw_item = json.load(fp)
-        except Exception as err:
-            print(f"Warning: Failed reading {fpath}: {err}", file=sys.stderr)
+    for path in files:
+        contents = path.read_bytes()
+        inputs_hash.update(path.name.encode("utf-8") + b"\0" + contents + b"\0")
+        raw = json.loads(contents)
+        station = normalize_station(raw, *reference, as_of)
+        reason = quarantine_reason(raw, station)
+        if reason:
+            address = raw.get("AddressInfo") or {}
+            quarantined.append({
+                "sourceId": f"ocm-{raw['ID']}" if raw.get("ID") is not None else None,
+                "sourceFile": path.name,
+                "name": address.get("Title"),
+                "coordinates": {"lat": address.get("Latitude"), "lng": address.get("Longitude")},
+                "countryId": address.get("CountryID"),
+                "reason": reason,
+            })
             continue
-
-        raw_id = raw_item.get("ID")
-        if raw_id in seen_ids:
+        if station["id"] in seen_ids:
+            raise ValueError(f"Repeated OCM source ID {station['id']}")
+        seen_ids.add(station["id"])
+        key = duplicate_key(raw, station)
+        existing = unique_equipment.get(key) if key is not None else None
+        if existing:
+            existing["sourceIds"].extend(station["sourceIds"])
             continue
-        seen_ids.add(raw_id)
+        if key is not None:
+            unique_equipment[key] = station
+        stations.append(station)
 
-        normalized = normalize_station(raw_item, op_map, conn_map, status_map)
-        if not normalized:
-            continue
+    digest = inputs_hash.hexdigest()
+    if snapshot_revision == PINNED_SNAPSHOT and digest != PINNED_INPUTS_SHA256:
+        raise ValueError("Input does not match the pinned OCM export; check the files or provide their revision")
+    baseline_count = len(stations)
+    supplemental_hash = None
+    if supplemental_path:
+        supplemental_bytes = supplemental_path.read_bytes()
+        supplemental_hash = sha256(supplemental_bytes).hexdigest()
+        supplements = json.loads(supplemental_bytes)
+        add_supplemental_stations(stations, supplements)
 
-        stat_valid_coords += 1
-        if normalized["connectorTypes"]:
-            stat_has_connectors += 1
-        if normalized["fieldProvenance"]["maxPowerKw"] == "source":
-            stat_has_power += 1
-        if normalized["isOperational"]:
-            stat_operational += 1
-        if normalized["priceSource"] == "source":
-            stat_source_pricing += 1
-        else:
-            stat_estimated_pricing += 1
-
-        stations.append(normalized)
-
-    # Sort deterministically by ID
-    stations.sort(key=lambda s: s["id"])
-
-    metadata = {
-        "provider": "Open Charge Map",
-        "source": "Open Charge Map Registry & Export (India / ISO IN)",
-        "importTimestamp": datetime.now(UTC).isoformat(),
-        "totalFetched": stat_fetched,
-        "uniqueStations": len(stations),
-        "validCoordinates": stat_valid_coords,
-        "withConnectorInfo": stat_has_connectors,
-        "withSourceChargingPower": stat_has_power,
-        "markedOperational": stat_operational,
-        "withSourcePricing": stat_source_pricing,
-        "withEstimatedPricing": stat_estimated_pricing,
-        "importStrategy": "Direct snapshot extraction and normalization from Open Charge Map official registry export for country code 'IN' with reference lookup tables.",
-        "datasetVersion": "1.0.0-ocm-in-snapshot",
-        "isRealtime": False,
-        "snapshotNotice": (
-            "This dataset represents a historical snapshot of Open Charge Map data verified at the indicated timestamp "
-            "and does not guarantee real-time port occupancy or pricing at the exact moment of travel."
-        ),
-    }
-
-    full_payload = {
-        "metadata": metadata,
+    stations.sort(key=lambda station: station["id"])
+    return {
+        "metadata": {
+            "provider": "Open Charge Map with public listing supplements" if supplemental_path else "Open Charge Map",
+            "source": "Open Charge Map Registry & Export (India / ISO IN)",
+            "sourceRevision": snapshot_revision,
+            "sourceInputsSha256": digest,
+            "supplementalInputsSha256": supplemental_hash,
+            "importTimestamp": as_of.isoformat(),
+            "totalFetched": len(files),
+            "uniqueStations": len(stations),
+            "totalImported": len(stations),
+            "validCoordinates": len(stations),
+            "withConnectorInfo": sum(bool(row["connectorTypes"]) for row in stations),
+            "withSourceChargingPower": sum(row["sourcePowerKw"] is not None for row in stations),
+            "markedOperational": sum(row["isOperational"] is True for row in stations),
+            "withSourcePricing": sum(row["priceSource"] == "source" for row in stations),
+            "withEstimatedPricing": sum(row["priceSource"] == "estimated" for row in stations),
+            "ocmStations": baseline_count,
+            "supplementalStations": len(stations) - baseline_count,
+            "quarantinedRecords": len(quarantined),
+            "duplicateRecords": len(files) - len(quarantined) - baseline_count,
+            "datasetVersion": "2.0.0-ocm-in-and-corridor",
+            "isRealtime": False,
+            "snapshotNotice": "Historical OCM snapshot and dated station listings. Port availability, queue times and current tariffs are unverified.",
+        },
+        "quarantine": quarantined,
         "stations": stations,
     }
 
-    output_ocm_path.parent.mkdir(parents=True, exist_ok=True)
-    output_active_path.parent.mkdir(parents=True, exist_ok=True)
 
-    with open(output_ocm_path, "w", encoding="utf-8") as f:
-        json.dump(full_payload, f, indent=2)
-    print(f"[✓] Saved verified OCM dataset to {output_ocm_path}")
+def add_supplemental_stations(stations: list[dict[str, Any]], supplements: dict[str, Any]) -> None:
+    by_source_id = {source_id: row for row in stations for source_id in row["sourceIds"]}
+    for listing in supplements["stations"]:
+        row_id = listing["id"]
+        if row_id in by_source_id:
+            raise ValueError(f"Repeated supplemental listing ID {row_id}")
+        evidence = {
+            "sourceId": row_id,
+            "sourceUrl": listing["sourceUrl"],
+            "checkedAt": listing["checkedAt"],
+            "locationSource": listing["locationSource"],
+            "equipment": listing["equipment"],
+            "listedAccessHours": listing.get("listedAccessHours"),
+            "listingProvider": listing["listingProvider"],
+            "additionalSources": listing.get("additionalSources", []),
+        }
+        if listing.get("existingStationId"):
+            existing = by_source_id[listing["existingStationId"]]
+            existing["sourceIds"].append(row_id)
+            existing.setdefault("listingEvidence", []).append(evidence)
+            by_source_id[row_id] = existing
+            continue
+        coords = listing["coordinates"]
+        if not (6 <= coords["lat"] <= 38 and 67 <= coords["lng"] <= 98):
+            raise ValueError(f"Out-of-region supplemental listing {row_id}")
+        equipment = listing["equipment"]
+        max_power_kw = max(item["sourcePowerKw"] for item in equipment)
+        total_ports = sum(item["sourceQuantity"] for item in equipment)
+        types = list(dict.fromkeys(item["connectorType"] for item in equipment))
+        title = listing["name"]
+        station = {
+            "id": row_id,
+            "name": title,
+            "operator": listing["operator"],
+            "city": listing["city"],
+            "state": listing["state"],
+            "address": listing["address"],
+            "coordinates": coords,
+            "chargerType": "DC Fast",
+            "connectorType": types[0],
+            "connectorTypes": types,
+            "maxPowerKw": max_power_kw,
+            "sourcePowerKw": max_power_kw,
+            "totalPorts": total_ports,
+            "sourcePortCount": None,
+            "equipment": equipment,
+            "stationType": "fixed",
+            "listingEvidence": [evidence],
+            "sourceIds": [row_id],
+            "sourceUrl": listing["sourceUrl"],
+            "catalogStatus": "listed",
+            "isOperational": None,
+            "liveStatus": None,
+            "statusUpdatedAt": None,
+            "basePricePerKwh": 24.0 if max_power_kw >= 60 else 20.0,
+            "sourceBilling": None,
+            "priceSource": "estimated",
+            "areaType": "highway",
+            "dataSource": "public_station_listing",
+            "fieldProvenance": {
+                "coordinates": listing["locationSource"],
+                "name": "public_station_listing",
+                "operator": "public_station_listing",
+                "connectorTypes": "public_station_listing",
+                "equipment": "public_station_listing",
+                "maxPowerKw": "public_station_listing",
+                "totalPorts": "derived_from_listed_connectors",
+                "basePricePerKwh": "derived_estimate",
+                "isOperational": "unknown",
+            },
+        }
+        stations.append(station)
+        by_source_id[row_id] = station
 
-    with open(output_active_path, "w", encoding="utf-8") as f:
-        json.dump(full_payload, f, indent=2)
-    print(f"[✓] Configured active dataset at {output_active_path}")
 
-    return metadata
+def write_catalog(payload: dict[str, Any], path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with NamedTemporaryFile(mode="w", dir=path.parent, encoding="utf-8", delete=False) as stream:
+        temporary_path = Path(stream.name)
+        try:
+            json.dump(payload, stream, ensure_ascii=False, indent=2, allow_nan=False)
+            stream.write("\n")
+            stream.close()
+            temporary_path.chmod(0o644)
+            temporary_path.replace(path)
+        finally:
+            temporary_path.unlink(missing_ok=True)
 
 
-def main():
-    parser = argparse.ArgumentParser(description="Import and normalize Open Charge Map stations for India.")
-    parser.add_argument(
-        "--source-dir",
-        type=Path,
-        default=Path("/Users/subhamrakshit/.gemini/antigravity-ide/brain/e9f69fee-857f-4610-875a-eed0c2e1760e/scratch/ocm_repo/data/IN"),
-        help="Directory containing OCM JSON export files for India",
-    )
-    parser.add_argument(
-        "--output-ocm",
-        type=Path,
-        default=Path(__file__).resolve().parents[1] / "data" / "stations.ocm.india.json",
-        help="Output path for verified OCM dataset file",
-    )
-    parser.add_argument(
-        "--output-active",
-        type=Path,
-        default=Path(__file__).resolve().parents[1] / "data" / "stations.india.json",
-        help="Output path for active default dataset file",
-    )
-
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Build the VoltPath India catalog from a pinned OCM export.")
+    parser.add_argument("--source-dir", type=Path, required=True, help="OCM export data/IN directory")
+    parser.add_argument("--reference-data", type=Path, help="Defaults to referencedata.json beside the IN directory")
+    parser.add_argument("--source-revision", default=PINNED_SNAPSHOT)
+    parser.add_argument("--as-of", default=PINNED_AS_OF, help="Snapshot reference time with UTC offset")
+    parser.add_argument("--supplemental", type=Path, default=DATA_DIR / "corridor.bengaluru-bhubaneswar.json")
+    parser.add_argument("--ocm-only", action="store_true", help="Omit the corridor supplement")
+    parser.add_argument("--output", "--output-active", type=Path, default=DATA_DIR / "stations.india.json")
     args = parser.parse_args()
-    metadata = run_import(args.source_dir, args.output_ocm, args.output_active)
-
-    print("\n=======================================================")
-    print("           OPEN CHARGE MAP IMPORT SUMMARY              ")
-    print("=======================================================")
-    for k, v in metadata.items():
-        print(f"  {k:28}: {v}")
-    print("=======================================================")
+    as_of = datetime.fromisoformat(args.as_of)
+    if as_of.utcoffset() is None:
+        parser.error("--as-of requires a timezone offset")
+    reference = args.reference_data or args.source_dir.parent / "referencedata.json"
+    payload = build_catalog(
+        args.source_dir, reference, args.source_revision, as_of,
+        None if args.ocm_only else args.supplemental,
+    )
+    write_catalog(payload, args.output)
+    print(json.dumps(payload["metadata"], indent=2))
 
 
 if __name__ == "__main__":
