@@ -17,14 +17,21 @@ export interface Station {
   stopDuration?: string;
   SoCAtArrival?: string;
   SoCAtDeparture?: string;
+  forecast?: {
+    availablePorts?: number;
+    predictedPricePerKwh?: number;
+  };
 }
 
 export interface Route {
   id: string;
   recommendationId?: string;
+  feasible?: boolean;
+  approximateGeometry?: boolean;
   name: string;
   distance: string;
   time: string;
+  waitMinutes?: number;
   cost: string;
   chargingStops: Station[];
   path: Location[];

@@ -6,9 +6,13 @@ from datetime import datetime, timezone
 
 from services.platform.models import Coordinates, TripRequest, VehicleInput
 from services.platform.routing import recommend_route
+from services.platform.tests.offline_osrm import offline_osrm
 
 class TestGeometryFallback(unittest.TestCase):
     def setUp(self):
+        self._offline = offline_osrm()
+        self._offline.start()
+        self.addCleanup(self._offline.stop)
         self.departure = datetime.now(timezone.utc).isoformat()
         # Create a request that should produce a direct route (no charging needed)
         self.request = TripRequest(

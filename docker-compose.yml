@@ -51,6 +51,11 @@ services:
       REDIS_URL: redis://redis:6379/0
       ROUTE_CACHE_TTL_SECONDS: 180
       OSRM_URL: ${OSRM_URL:-https://router.project-osrm.org}
+      # Backend-only secret: do not add this key to the gateway or frontend services.
+      ROUTING_PROVIDER: ${ROUTING_PROVIDER:-google}
+      GOOGLE_MAPS_API_KEY: ${GOOGLE_MAPS_API_KEY:-}
+      GOOGLE_ROUTES_URL: ${GOOGLE_ROUTES_URL:-https://routes.googleapis.com/directions/v2:computeRoutes}
+      GOOGLE_ROUTES_TIMEOUT_SECONDS: ${GOOGLE_ROUTES_TIMEOUT_SECONDS:-8.0}
     depends_on:
       - data-service
       - forecasting-service

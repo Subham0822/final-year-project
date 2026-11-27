@@ -22,7 +22,7 @@ __pycache__/
 *.pyo
 *.pyd
 
-# Local environment and secrets
+# Local environment and secrets (.env, .env.local, .env.production, etc.)
 .env
 .env.*
 !.env.example

@@ -7,15 +7,18 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from typing import Any
+from urllib.parse import urlparse
 import joblib
 from pathlib import Path
 
-# Cache for route_waypoints to avoid duplicate OSRM requests
+from .providers import google_routes
+
+# Cache for route_waypoints to avoid duplicate road-provider requests
 _route_waypoints_cache = {}
 
-# Diagnostic counters for OSRM calls
+# Diagnostic counters for road-provider calls
 _osrm_diagnostics = {
     "call_count": 0,
     "cache_hits": 0,
@@ -25,11 +28,126 @@ _osrm_diagnostics = {
     "total_time": 0.0,
     "slowest_call": 0.0,
     "call_times": [],
+    "google_attempts": 0,
+    "google_successes": 0,
+    "google_errors": 0,
 }
 
+_CONFIG_ERRORS: list[str] = []
+
+
+def _read_float_env(name: str, default: float) -> float:
+    raw_value = os.getenv(name)
+    if raw_value is None or not raw_value.strip():
+        return default
+    try:
+        return float(raw_value)
+    except ValueError:
+        _CONFIG_ERRORS.append(f"{name} must be a valid number")
+        return default
+
+
 ROAD_MULTIPLIER = 1.18
+INDIA_TIME = timezone(timedelta(hours=5, minutes=30))
 OSRM_URL = os.getenv("OSRM_URL", "https://router.project-osrm.org")
 OSRM_TIMEOUT_SECONDS = float(os.getenv("OSRM_TIMEOUT_SECONDS", "5.0"))
+GOOGLE_MAPS_API_KEY = os.getenv("GOOGLE_MAPS_API_KEY", "").strip()
+GOOGLE_ROUTES_URL = os.getenv(
+    "GOOGLE_ROUTES_URL", "https://routes.googleapis.com/directions/v2:computeRoutes"
+).strip()
+GOOGLE_ROUTES_TIMEOUT_SECONDS = _read_float_env("GOOGLE_ROUTES_TIMEOUT_SECONDS", 8.0)
+ROUTING_PROVIDER = os.getenv("ROUTING_PROVIDER", "google").strip().lower()
+VALID_ROUTING_PROVIDERS = frozenset({"google", "auto", "osrm"})
+GOOGLE_ROUTES_HOST = "routes.googleapis.com"
+GOOGLE_ROUTES_PATH = "/directions/v2:computeRoutes"
+
+
+def validate_google_routing_config(
+    *,
+    provider: str | None = None,
+    api_key: str | None = None,
+    url: str | None = None,
+    timeout_seconds: float | None = None,
+) -> list[str]:
+    """Validate Google routing settings without making a network request.
+
+    Raises ValueError for invalid configuration. Returns non-fatal warnings.
+    Error and warning messages never include the API key value.
+    """
+    provider_value = (ROUTING_PROVIDER if provider is None else provider).strip().lower()
+    api_key_value = (GOOGLE_MAPS_API_KEY if api_key is None else api_key).strip()
+    url_value = (GOOGLE_ROUTES_URL if url is None else url).strip()
+    timeout_value = (
+        GOOGLE_ROUTES_TIMEOUT_SECONDS if timeout_seconds is None else timeout_seconds
+    )
+
+    errors = list(_CONFIG_ERRORS)
+    warnings: list[str] = []
+
+    if provider_value not in VALID_ROUTING_PROVIDERS:
+        errors.append(
+            "ROUTING_PROVIDER must be one of: "
+            + ", ".join(sorted(VALID_ROUTING_PROVIDERS))
+        )
+    google_selected = provider_value in {"google", "auto"}
+
+    if (
+        not isinstance(timeout_value, (int, float))
+        or isinstance(timeout_value, bool)
+        or not math.isfinite(timeout_value)
+        or timeout_value <= 0
+        or timeout_value > 60
+    ):
+        errors.append(
+            "GOOGLE_ROUTES_TIMEOUT_SECONDS must be a finite number greater than 0 "
+            "and no more than 60 seconds"
+        )
+
+    try:
+        parsed_url = urlparse(url_value)
+    except ValueError:
+        parsed_url = None
+        errors.append("GOOGLE_ROUTES_URL must be a valid URL")
+    if parsed_url is not None:
+        if parsed_url.scheme != "https":
+            errors.append("GOOGLE_ROUTES_URL must use https")
+        if parsed_url.hostname != GOOGLE_ROUTES_HOST:
+            errors.append(f"GOOGLE_ROUTES_URL host must be {GOOGLE_ROUTES_HOST}")
+        if parsed_url.path != GOOGLE_ROUTES_PATH:
+            errors.append(f"GOOGLE_ROUTES_URL path must be {GOOGLE_ROUTES_PATH}")
+        if parsed_url.username or parsed_url.password:
+            errors.append("GOOGLE_ROUTES_URL must not include embedded credentials")
+        if parsed_url.query or parsed_url.fragment:
+            errors.append("GOOGLE_ROUTES_URL must not include a query or fragment")
+
+    if google_selected:
+        if not api_key_value:
+            warnings.append(
+                "GOOGLE_MAPS_API_KEY is empty; Google Routes is disabled and OSRM "
+                "will be used"
+            )
+        else:
+            if any(character.isspace() for character in api_key_value):
+                errors.append("GOOGLE_MAPS_API_KEY must not contain whitespace")
+            if len(api_key_value) < 20:
+                warnings.append(
+                    "GOOGLE_MAPS_API_KEY looks unexpectedly short; verify the value "
+                    "in your local environment"
+                )
+            elif not api_key_value.startswith("AIza"):
+                warnings.append(
+                    "GOOGLE_MAPS_API_KEY does not use the usual AIza prefix; verify "
+                    "the value in your local environment"
+                )
+    elif api_key_value:
+        warnings.append(
+            "GOOGLE_MAPS_API_KEY is set but ROUTING_PROVIDER is not google or auto; "
+            "the key will not be used"
+        )
+
+    if errors:
+        raise ValueError("Invalid Google Routes configuration: " + "; ".join(errors))
+    return warnings
 
 
 
@@ -94,7 +212,11 @@ def traffic_multiplier(hour: int) -> float:
     return multiplier
 
 def parse_datetime(value: str) -> datetime:
-    return datetime.fromisoformat(value.replace("Z", "+00:00"))
+    """Resolve Indian trip times, including API timestamps supplied in UTC."""
+    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if parsed.tzinfo is None:
+        return parsed.replace(tzinfo=INDIA_TIME)
+    return parsed.astimezone(INDIA_TIME)
 
 
 def clamp(value: float, minimum: float, maximum: float) -> float:
@@ -129,9 +251,56 @@ def heuristic_segment(a: dict[str, float], b: dict[str, float], fallback_hour: i
     }
 
 
+def google_routing_enabled() -> bool:
+    return ROUTING_PROVIDER in {"google", "auto"} and bool(GOOGLE_MAPS_API_KEY)
+
+
+def _routing_cache_key(waypoints: list[dict[str, float]], fallback_hour: int) -> tuple[Any, ...]:
+    provider = "google" if google_routing_enabled() else "osrm"
+    return (provider, tuple((wp["lat"], wp["lng"]) for wp in waypoints), fallback_hour)
+
+
+def _record_google_call(start_time: float, success: bool) -> None:
+    call_time = time.time() - start_time
+    _osrm_diagnostics["call_count"] += 1
+    _osrm_diagnostics["network_calls"] += 1
+    _osrm_diagnostics["total_time"] += call_time
+    _osrm_diagnostics["slowest_call"] = max(_osrm_diagnostics["slowest_call"], call_time)
+    _osrm_diagnostics["call_times"].append(call_time)
+    _osrm_diagnostics["google_attempts"] += 1
+    if success:
+        _osrm_diagnostics["google_successes"] += 1
+    else:
+        _osrm_diagnostics["google_errors"] += 1
+
+
+def _try_google_route(waypoints: list[dict[str, float]]) -> dict[str, Any] | None:
+    if not google_routing_enabled():
+        return None
+
+    start_time = time.time()
+    try:
+        result = google_routes.compute_route(
+            waypoints,
+            api_key=GOOGLE_MAPS_API_KEY,
+            timeout=GOOGLE_ROUTES_TIMEOUT_SECONDS,
+            url=GOOGLE_ROUTES_URL,
+        )
+    except Exception:
+        _record_google_call(start_time, False)
+        return None
+
+    if result is None or len(result.get("geometry") or []) < 2:
+        _record_google_call(start_time, False)
+        return None
+
+    _record_google_call(start_time, True)
+    return result
+
+
 def route_segment(a: dict[str, float], b: dict[str, float], fallback_hour: int) -> dict[str, Any]:
     # Check in-memory cache first (same cache used by route_waypoints)
-    key = (tuple([(a["lat"], a["lng"]), (b["lat"], b["lng"])]), fallback_hour)
+    key = _routing_cache_key([a, b], fallback_hour)
     if key in _route_waypoints_cache:
         _osrm_diagnostics["cache_hits"] += 1
         cached = _route_waypoints_cache[key]
@@ -144,6 +313,19 @@ def route_segment(a: dict[str, float], b: dict[str, float], fallback_hour: int) 
         # Include legs information if present in cached data
         if "legs" in cached:
             result["legs"] = cached["legs"]
+        return result
+
+    google_result = _try_google_route([a, b])
+    if google_result is not None:
+        _route_waypoints_cache[key] = google_result
+        result = {
+            "distanceKm": google_result["distanceKm"],
+            "durationMinutes": google_result["durationMinutes"],
+            "geometry": google_result.get("geometry", [a, b]),
+            "source": google_result.get("source", "google"),
+        }
+        if "legs" in google_result:
+            result["legs"] = google_result["legs"]
         return result
 
     start_time = time.time()
@@ -224,12 +406,17 @@ def route_waypoints(waypoints: list[dict[str, float]], fallback_hour: int = 12) 
             "durationMinutes": 0,
             "source": "fallback",
         }
-    # Create a cache key: tuple of (lat, lng) tuples and fallback_hour
-    key = (tuple((wp["lat"], wp["lng"]) for wp in waypoints), fallback_hour)
+    # Create a cache key: provider, tuple of (lat, lng) tuples, and fallback_hour
+    key = _routing_cache_key(waypoints, fallback_hour)
     if key in _route_waypoints_cache:
         _osrm_diagnostics["cache_hits"] += 1
         return _route_waypoints_cache[key]
-    
+
+    google_result = _try_google_route(waypoints)
+    if google_result is not None:
+        _route_waypoints_cache[key] = google_result
+        return google_result
+
     start_time = time.time()
     try:
         # Format waypoints for OSRM: lng,lat pairs separated by semicolons
@@ -369,7 +556,7 @@ def encode_query(params: dict[str, Any]) -> str:
 
 
 def get_osrm_diagnostics():
-    """Get current OSRM diagnostics and reset counters."""
+    """Get current road-provider diagnostics and reset counters."""
     global _osrm_diagnostics
     diagnostics = _osrm_diagnostics.copy()
     # Reset counters for next request
@@ -382,5 +569,8 @@ def get_osrm_diagnostics():
         "total_time": 0.0,
         "slowest_call": 0.0,
         "call_times": [],
+        "google_attempts": 0,
+        "google_successes": 0,
+        "google_errors": 0,
     }
     return diagnostics

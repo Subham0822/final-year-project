@@ -29,6 +29,9 @@ interface TripContextType {
   setOrigin: (s: string) => void;
   destination: string;
   setDestination: (s: string) => void;
+  departure: string;
+  setDeparture: (value: string) => void;
+  plannedDeparture: string | null;
   vehicle: AppVehicle;
   setVehicle: (v: AppVehicle) => void;
   routes: Route[];
@@ -58,6 +61,8 @@ export const TripProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [destination, setDestinationState] = useState<string>(() =>
     sessionStorage.getItem('v_destination') || ''
   );
+  const [departure, setDeparture] = useState(() => sessionStorage.getItem('v_departure') || '');
+  const [plannedDeparture, setPlannedDeparture] = useState(() => sessionStorage.getItem('v_plannedDeparture'));
 
   const setOrigin = useCallback((next: string) => {
     setOriginState(next);
@@ -92,12 +97,14 @@ export const TripProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     sessionStorage.setItem('v_origin', origin);
     sessionStorage.setItem('v_destination', destination);
+    sessionStorage.setItem('v_departure', departure);
+    sessionStorage.setItem('v_plannedDeparture', plannedDeparture || '');
     sessionStorage.setItem('v_vehicle', JSON.stringify(vehicle));
     sessionStorage.setItem('v_routes', JSON.stringify(routes));
     sessionStorage.setItem('v_selectedRouteId', selectedRouteId || '');
     sessionStorage.setItem('v_recommendationId', recommendationId || '');
     sessionStorage.setItem('v_hasSearched', String(hasSearched));
-  }, [origin, destination, vehicle, routes, selectedRouteId, recommendationId, hasSearched]);
+  }, [origin, destination, departure, plannedDeparture, vehicle, routes, selectedRouteId, recommendationId, hasSearched]);
 
   useEffect(() => {
     api.getStations()
@@ -124,6 +131,11 @@ export const TripProvider: React.FC<{ children: React.ReactNode }> = ({ children
         throw new Error("Select a valid origin and a different destination city.");
       }
 
+      const departureTime = departure ? `${departure}+05:30` : new Date().toISOString();
+      if (Number.isNaN(Date.parse(departureTime))) {
+        throw new Error("Enter a valid departure date and time in India time.");
+      }
+
       const request: RouteRequest = {
         origin: originLoc,
         destination: destLoc,
@@ -133,7 +145,7 @@ export const TripProvider: React.FC<{ children: React.ReactNode }> = ({ children
           maxChargingPowerKw: Number(vehicle.maxChargingPowerKw),
           connectorType: vehicle.connectorType,
         },
-        departureTime: new Date().toISOString(),
+        departureTime,
         startingSoc: Number(vehicle.currentSoC),
         reserveSoc: 10,
         safetyBufferSoc: 5,
@@ -152,6 +164,7 @@ export const TripProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       flushSync(() => {
         setRoutes(result.routes);
+        setPlannedDeparture(departureTime);
         setRecommendationId(result.recommendationId);
         setSelectedRouteId(result.selectedRouteId);
         setHasSearched(true);
@@ -186,6 +199,7 @@ export const TripProvider: React.FC<{ children: React.ReactNode }> = ({ children
     <TripContext.Provider value={{
       origin, setOrigin,
       destination, setDestination,
+      departure, setDeparture, plannedDeparture,
       vehicle, setVehicle,
       routes, setRoutes,
       selectedRouteId, setSelectedRouteId,

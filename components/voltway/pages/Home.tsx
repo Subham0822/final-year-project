@@ -4,6 +4,7 @@ import { motion } from 'motion/react';
 import { 
   MapPin, 
   Battery, 
+  CalendarClock,
   Zap, 
   ChevronRight, 
   Navigation,
@@ -21,6 +22,7 @@ export const Home = () => {
   const { 
     origin, setOrigin, 
     destination, setDestination, 
+    departure, setDeparture,
     vehicle, setVehicle,
     planTrip, 
     isLoading,
@@ -122,6 +124,19 @@ export const Home = () => {
                   placeholder="Search destination…"
                   exclude={[origin]}
                 />
+              </InputGroup>
+
+              <InputGroup label="Departure (India time)" icon={<CalendarClock size={16} />} htmlFor="trip-departure">
+                <input
+                  id="trip-departure"
+                  type="datetime-local"
+                  value={departure}
+                  disabled={isLoading}
+                  onChange={(event) => setDeparture(event.target.value)}
+                  aria-describedby="trip-departure-hint"
+                  className="w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-900"
+                />
+                <p id="trip-departure-hint" className="text-xs text-slate-500">Leave blank to use the current time.</p>
               </InputGroup>
 
               {/* Current Battery Level */}
@@ -246,11 +261,11 @@ export const Home = () => {
   );
 };
 
-const InputGroup = ({ label, icon, children }: { label: string; icon: React.ReactNode; children: React.ReactNode }) => (
+const InputGroup = ({ label, icon, htmlFor, children }: { label: string; icon: React.ReactNode; htmlFor?: string; children: React.ReactNode }) => (
   <div className="space-y-1.5">
     <div className="flex items-center gap-1.5 text-slate-600">
       <span className="text-slate-400">{icon}</span>
-      <label className="text-xs font-semibold text-slate-700">{label}</label>
+      <label htmlFor={htmlFor} className="text-xs font-semibold text-slate-700">{label}</label>
     </div>
     {children}
   </div>

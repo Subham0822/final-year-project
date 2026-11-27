@@ -133,6 +133,13 @@ def tradeoff_chart(routes: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def finalize_routes(routes: list[dict[str, Any]], request: TripRequest) -> list[dict[str, Any]]:
+    if request.mode == "cheapest":
+        routes.sort(key=lambda route: (route["totalChargingCost"], route["totalTravelMinutes"]))
+    elif request.mode == "fastest":
+        routes.sort(key=lambda route: (route["totalTravelMinutes"], route["totalChargingCost"]))
+    # Keep feasible routes ahead of previews while preserving the mode's ordering.
+    routes.sort(key=lambda route: route.get("feasible", True), reverse=True)
+
     for index, route in enumerate(routes):
         route["routeCategory"] = "recommended" if index == 0 else "fastest" if index == 1 else "cheapest" if index == 2 else None
         route["routeVariant"] = route_variant(route["stops"])
@@ -153,9 +160,9 @@ def finalize_routes(routes: list[dict[str, Any]], request: TripRequest) -> list[
         ]
 
     for route in routes:
-        dominance_count = len([candidate for candidate in routes if candidate["id"] != route["id"] and dominates(candidate["objectives"], route["objectives"])])
+        dominance_count = len([candidate for candidate in routes if candidate.get("feasible", True) and candidate["id"] != route["id"] and dominates(candidate["objectives"], route["objectives"])])
         route["dominanceCount"] = dominance_count
-        route["isParetoOptimal"] = dominance_count == 0
+        route["isParetoOptimal"] = route.get("feasible", True) and dominance_count == 0
         route["paretoRank"] = dominance_count + 1
     return routes
 
@@ -368,18 +375,23 @@ def pick_fallback_station(
 
 
 def _extract_leg_infos(overall_info: dict[str, Any], waypoints: list[dict[str, float]], departure_hour: int) -> list[dict[str, Any]]:
-    """Extract per-leg distance and duration from an OSRM multi-waypoint response.
+    """Extract per-leg distance and duration from a multi-waypoint route response.
 
-    If the OSRM response includes leg data (which it does for multi-waypoint
-    queries), use those distances directly instead of making separate per-leg
-    OSRM calls.  Falls back to individual route_waypoints calls only when
-    leg data is missing or mismatched.
+    If the response includes leg data (Google Routes or OSRM multi-waypoint
+    queries both do), use those distances directly instead of making separate
+    per-leg calls.  Falls back to individual route_waypoints calls only when leg
+    data is missing or mismatched.  Leg source attribution follows the overall
+    route source so Google legs are not mislabelled as ``osrm``.
     """
     if len(waypoints) == 2:
         # Single leg — the overall info IS the leg info
         return [overall_info]
 
-    # Try to extract legs from the OSRM response
+    # Legs are only present when a road provider supplied them; anything other
+    # than Google is reported as OSRM to preserve the existing attribution.
+    leg_source = "google" if overall_info.get("source") == "google" else "osrm"
+
+    # Try to extract legs from the road-provider response
     if "legs" in overall_info and len(overall_info["legs"]) == len(waypoints) - 1:
         leg_infos = []
         for leg in overall_info["legs"]:
@@ -390,7 +402,7 @@ def _extract_leg_infos(overall_info: dict[str, Any], waypoints: list[dict[str, f
             leg_infos.append({
                 "distanceKm": leg_distance_km,
                 "durationMinutes": leg_duration_minutes,
-                "source": "osrm",
+                "source": leg_source,
             })
         return leg_infos
 
@@ -551,12 +563,8 @@ def generate_fallback_route(
             else:
                 stop["chargingMinutes"] = 0
         # Update the route's finalSoc and minimumArrivalSoc
-        if stops:
-            final_soc = round(stops[-1]["departureSoc"], 2)
-            min_arrival_soc = round(min([stop["arrivalSoc"] for stop in stops]), 2)
-        else:
-            final_soc = request.startingSoc
-            min_arrival_soc = request.startingSoc
+        final_soc = round(current_soc, 2)
+        min_arrival_soc = round(min([current_soc, *arrival_socs]), 2)
         # Update total charging and waiting minutes, and total travel minutes
         total_charging_minutes = sum(stop["chargingMinutes"] for stop in stops)
         total_wait_minutes = sum(stop["waitMinutes"] for stop in stops)
@@ -955,12 +963,8 @@ def recommend_route(
                 else:
                     stop["chargingMinutes"] = 0
             # Update the candidate's finalSoc and minimumArrivalSoc
-            if candidate["stops"]:
-                candidate["finalSoc"] = round(candidate["stops"][-1]["departureSoc"], 2)
-                candidate["minimumArrivalSoc"] = round(min([stop["arrivalSoc"] for stop in candidate["stops"]]), 2)
-            else:
-                candidate["finalSoc"] = request.startingSoc
-                candidate["minimumArrivalSoc"] = request.startingSoc
+            candidate["finalSoc"] = round(current_soc, 2)
+            candidate["minimumArrivalSoc"] = round(min([current_soc, *arrival_socs]), 2)
             # Update total charging and waiting minutes, and total travel minutes
             total_charging_minutes = sum(stop["chargingMinutes"] for stop in candidate["stops"])
             total_wait_minutes = sum(stop["waitMinutes"] for stop in candidate["stops"])

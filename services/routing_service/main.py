@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import os
 import time
 import uuid
@@ -7,16 +8,44 @@ import uuid
 from fastapi import FastAPI, HTTPException
 
 from services.platform.cache import JsonCache
-from services.platform.domain import encode_query, parse_datetime, stable_hash_payload, get_osrm_diagnostics
+from services.platform.domain import (
+    encode_query,
+    get_osrm_diagnostics,
+    parse_datetime,
+    validate_google_routing_config,
+)
 from services.platform.forecasting import forecast_station
 from services.platform.http import try_fetch_json
 from services.platform.models import ServiceHealth, TripRequest
 from services.platform.repository import load_stations
+from services.platform.response_cache import (
+    build_route_cache_key,
+    candidate_sources,
+    resolve_route_source,
+)
 from services.platform.routing import recommend_route
 
 DATA_SERVICE_URL = os.getenv("DATA_SERVICE_URL", "http://127.0.0.1:8001")
 FORECASTING_SERVICE_URL = os.getenv("FORECASTING_SERVICE_URL", "http://127.0.0.1:8002")
 ROUTE_TTL_SECONDS = int(os.getenv("ROUTE_CACHE_TTL_SECONDS", "180"))
+ROUTING_PROVIDER = os.getenv("ROUTING_PROVIDER", "google").strip().lower()
+GOOGLE_MAPS_API_KEY = os.getenv("GOOGLE_MAPS_API_KEY", "").strip()
+GOOGLE_ROUTES_URL = os.getenv(
+    "GOOGLE_ROUTES_URL", "https://routes.googleapis.com/directions/v2:computeRoutes"
+).strip()
+# Google is only "active" when a key exists and the provider can actually use it.
+GOOGLE_ROUTING_ENABLED = bool(GOOGLE_MAPS_API_KEY) and ROUTING_PROVIDER in {
+    "google",
+    "auto",
+}
+
+logger = logging.getLogger(__name__)
+
+try:
+    for warning in validate_google_routing_config():
+        logger.warning("Google Routes configuration: %s", warning)
+except ValueError as exc:
+    raise RuntimeError(str(exc)) from exc
 
 cache = JsonCache("route")
 
@@ -67,14 +96,32 @@ def health() -> ServiceHealth:
     return ServiceHealth(service="routing-service", status=status, cache=cache.status(), dependencies=dependencies)
 
 
+def _response_cache_key(payload: TripRequest, resolved_source: str) -> str:
+    return build_route_cache_key(
+        payload.model_dump(mode="json"),
+        provider=ROUTING_PROVIDER,
+        google_enabled=GOOGLE_ROUTING_ENABLED,
+        google_routes_url=GOOGLE_ROUTES_URL,
+        resolved_source=resolved_source,
+    )
+
+
+def _read_cached_response(payload: TripRequest) -> dict | None:
+    """Return a cached response only from a source valid for this config."""
+    for source in candidate_sources(GOOGLE_ROUTING_ENABLED):
+        cached = cache.get_json(_response_cache_key(payload, source))
+        if cached:
+            return cached
+    return None
+
+
 @app.post("/route/recommend")
 def route_recommend(payload: TripRequest):
     # Generate correlation ID for this request
     correlation_id = str(uuid.uuid4())
     start_time = time.time()
-    
-    request_key = stable_hash_payload(payload.model_dump(mode="json"))
-    cached = cache.get_json(request_key)
+
+    cached = _read_cached_response(payload)
     if cached:
         # For cached responses, we still want to report diagnostics
         osrm_diagnostics = get_osrm_diagnostics()
@@ -92,11 +139,11 @@ def route_recommend(payload: TripRequest):
     stations = resolve_candidate_stations(payload.vehicle.connectorType)
     forecast_resolver = build_forecast_resolver(payload.departureTime, payload.simulationScenario)
     result = recommend_route(payload, stations, forecast_resolver)
-    
+
     # Get OSRM diagnostics
     osrm_diagnostics = get_osrm_diagnostics()
     total_time = time.time() - start_time
-    
+
     # Add diagnostics to result
     if isinstance(result, dict):
         result["_diagnostics"] = {
@@ -105,6 +152,12 @@ def route_recommend(payload: TripRequest):
             "from_cache": False,
             **osrm_diagnostics
         }
-    
-    cache.set_json(request_key, result, ROUTE_TTL_SECONDS)
+
+    # Namespace by the source that actually produced this response so a Google
+    # fallback can never be served later as a Google result.
+    cache.set_json(
+        _response_cache_key(payload, resolve_route_source(result)),
+        result,
+        ROUTE_TTL_SECONDS,
+    )
     return result

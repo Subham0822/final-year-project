@@ -13,6 +13,7 @@ import {
   DollarSign
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { RouteFeasibilityNotice } from '../components/RouteFeasibilityNotice';
 import { useTrip } from '../context/TripContext';
 import { useAnalysisGeneration } from '../hooks/useAnalysisGeneration';
 import { LoadingOverlay } from '../components/LoadingIndicator';
@@ -39,7 +40,7 @@ export const Analysis = () => {
 
   const routeForAnalysis = activeRoute ?? selectedRoute;
   const { loading: analysisLoading, message, analysis } = useAnalysisGeneration(
-    routeForAnalysis,
+    routeForAnalysis?.feasible === true ? routeForAnalysis : null,
     routes
   );
 
@@ -63,6 +64,8 @@ export const Analysis = () => {
   if (!routeForAnalysis || routes.length === 0) {
     return <NoRouteSelected onReturn={() => navigate('/results')} />;
   }
+
+  if (routeForAnalysis.feasible !== true) return <RouteFeasibilityNotice route={routeForAnalysis} />;
 
   if (analysisLoading || !analysis) {
     return (

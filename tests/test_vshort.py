@@ -77,5 +77,8 @@ if __name__ == '__main__':
         print(f"Failed to load stations: {e}")
         sys.exit(1)
     
-    test_vshort_route()
+    from services.platform.tests.offline_osrm import offline_osrm
+
+    with offline_osrm():
+        test_vshort_route()
     print("\nTest completed.")

@@ -1,4 +1,4 @@
-import { Route, Station, StationForecast, RouteRequest } from "../types";
+import type { Route, Station, StationForecast, RouteRequest } from "../types";
 
 const API_BASE = "/api";
 
@@ -34,14 +34,18 @@ type BackendChargingStop = {
   arrivalSoc: number;
   departureSoc: number;
   chargingMinutes: number;
+  forecast?: Station["forecast"];
 };
 
 type BackendRouteOption = {
   id: string;
   label: string;
+  feasible?: boolean;
+  routeSource?: string;
   geometry: Array<{ lat: number; lng: number }>;
   totalDistanceKm: number;
   totalTravelMinutes: number;
+  totalWaitMinutes?: number;
   totalChargingCost: number;
   stops: BackendChargingStop[];
   fallback?: boolean;
@@ -49,6 +53,7 @@ type BackendRouteOption = {
 
 type BackendRecommendation = {
   recommendationId?: string;
+  feasible?: boolean;
   bestRoute: BackendRouteOption | null;
   alternatives: BackendRouteOption[];
   fallback?: boolean;
@@ -75,21 +80,29 @@ function formatMinutes(minutes: number) {
 
 function mapRoute(
   option: BackendRouteOption,
+  feasible: boolean | undefined,
   recommendationId?: string,
   recommendationFallback = false
 ): Route {
   return {
     id: option.id,
+    feasible,
+    approximateGeometry: option.routeSource === "heuristic",
     recommendationId,
     name: option.label,
     distance: `${Math.round(option.totalDistanceKm)} km`,
     time: formatMinutes(option.totalTravelMinutes),
+    waitMinutes: option.totalWaitMinutes,
     cost: `₹${Math.round(option.totalChargingCost)}`,
-    chargingStops: option.stops.map((stop) => ({
-      ...mapStation(stop.station),
-      stopDuration: `${Math.round(stop.chargingMinutes)}m`,
-      SoCAtArrival: `${Math.round(stop.arrivalSoc)}`,
-      SoCAtDeparture: `${Math.round(stop.departureSoc)}`
+    chargingStops: option.stops.map(({ station, chargingMinutes, arrivalSoc, departureSoc, forecast }) => ({
+      ...mapStation(station),
+      stopDuration: `${Math.round(chargingMinutes)}m`,
+      SoCAtArrival: `${Math.round(arrivalSoc)}`,
+      SoCAtDeparture: `${Math.round(departureSoc)}`,
+      forecast: forecast && {
+        availablePorts: forecast.availablePorts,
+        predictedPricePerKwh: forecast.predictedPricePerKwh,
+      },
     })),
     path: option.geometry,
     fallback: recommendationFallback || option.fallback === true,
@@ -110,9 +123,14 @@ function mapRecommendation(payload: BackendRecommendation): { routes: Route[]; r
 
   return {
     recommendationId: payload.recommendationId,
-    routes: options.map((route) =>
-      mapRoute(route, payload.recommendationId, recommendationFallback)
-    ),
+    routes: options.map((route) => {
+      // The envelope describes only the best route. Either explicit veto wins.
+      let feasible = route.feasible;
+      if (route.id === payload.bestRoute?.id) {
+        feasible = payload.feasible === false ? false : feasible ?? payload.feasible;
+      }
+      return mapRoute(route, feasible, payload.recommendationId, recommendationFallback);
+    }),
   };
 }
 
