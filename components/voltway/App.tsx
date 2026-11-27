@@ -12,6 +12,8 @@ import { RouteDetails } from './pages/RouteDetails';
 import { Analysis } from './pages/Analysis';
 import { ServiceStatus } from './pages/ServiceStatus';
 
+import { OutcomeAnalytics } from './pages/OutcomeAnalytics';
+
 const Header = () => {
   const location = useLocation();
   const getPageTitle = () => {
@@ -19,6 +21,7 @@ const Header = () => {
     if (path === '/') return 'Trip Planner';
     if (path === '/results') return 'Route Options';
     if (path.startsWith('/route/')) return 'Route Details';
+    if (path === '/outcomes') return 'Trip Outcomes';
     if (path === '/analysis') return 'Trip Insights';
     if (path === '/status' || path === '/services' || path === '/health') return 'Service Health & Startup Monitor';
     return 'Dashboard';
@@ -58,6 +61,7 @@ const AnimatedRoutes = () => {
           <Route path="/" element={<Home />} />
           <Route path="/results" element={<Results />} />
           <Route path="/route/:id" element={<RouteDetails />} />
+          <Route path="/outcomes" element={<OutcomeAnalytics />} />
           <Route path="/analysis" element={<Analysis />} />
           <Route path="/status" element={<ServiceStatus />} />
           <Route path="/services" element={<ServiceStatus />} />

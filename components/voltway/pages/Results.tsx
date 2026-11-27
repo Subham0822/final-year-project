@@ -56,6 +56,9 @@ function MapController({ route }: { route: Route | null }) {
   return null;
 }
 
+const emptyFeedback = { actualTravelMinutes: '', actualChargingCost: '', actualWaitMinutes: '',
+  actualDistanceKm: '', actualChargingStops: '', notes: '', satisfactionScore: '', completed: false };
+
 export const Results = () => {
   const {
     routes,
@@ -73,12 +76,7 @@ export const Results = () => {
   const navigate = useNavigate();
   const [isRendered, setIsRendered] = useState(false);
   const [isMapReady, setIsMapReady] = useState(false);
-  const [feedback, setFeedback] = useState({
-    actualTravelMinutes: '',
-    actualChargingCost: '',
-    satisfactionScore: '',
-    completed: false,
-  });
+  const [feedback, setFeedback] = useState(emptyFeedback);
   const [feedbackSubmitting, setFeedbackSubmitting] = useState(false);
   const [feedbackSuccess, setFeedbackSuccess] = useState(false);
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
@@ -130,10 +128,14 @@ export const Results = () => {
         completed: feedback.completed,
         satisfactionScore: feedback.satisfactionScore ? Number(feedback.satisfactionScore) : undefined,
         actualTravelMinutes: feedback.actualTravelMinutes ? Number(feedback.actualTravelMinutes) : undefined,
+        actualWaitMinutes: feedback.actualWaitMinutes === '' ? undefined : Number(feedback.actualWaitMinutes),
+        actualDistanceKm: feedback.actualDistanceKm === '' ? undefined : Number(feedback.actualDistanceKm),
+        actualChargingStops: feedback.actualChargingStops === '' ? undefined : Number(feedback.actualChargingStops),
+        notes: feedback.notes.trim() || undefined,
         actualChargingCost: feedback.actualChargingCost ? Number(feedback.actualChargingCost) : undefined,
       });
       setFeedbackSuccess(true);
-      setFeedback({ actualTravelMinutes: '', actualChargingCost: '', satisfactionScore: '', completed: false });
+      setFeedback(emptyFeedback);
     } catch (err: any) {
       setFeedbackError(err?.message || 'Failed to submit feedback. Please try again.');
     } finally {
@@ -188,6 +190,7 @@ export const Results = () => {
                 return (
                   <div key={r.id} className="rounded-xl border border-red-200 p-4 text-sm space-y-2">
                     <p className="font-semibold">{routeStatus(r)} · {r.distance}</p>
+                    <p>{r.blockingGap?.detail}</p>
                     <button className="underline" onClick={() => handleSelectRoute(r.id)}>Preview on map</button>
                   </div>
                 );
@@ -215,6 +218,7 @@ export const Results = () => {
                           {r.name}
                         </h3>
                       </div>
+                      {r.roadSource && <p className="text-xs text-slate-500">Road source · {r.roadSource.toUpperCase()}</p>}
                       {r.fallback && (
                         <span className="inline-block mt-1 text-[10px] font-semibold bg-amber-50 text-amber-700 px-2 py-0.5 rounded border border-amber-200">
                           Alternative Route
@@ -224,7 +228,7 @@ export const Results = () => {
 
                     <div className="flex items-center gap-1 text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-1 rounded-lg border border-emerald-200">
                       <ShieldCheck size={13} className="text-emerald-600" />
-                      <span>{analysis.confidenceScore}%</span>
+                      <span>Heuristic {analysis.confidenceScore}/100</span>
                     </div>
                   </div>
 
@@ -335,7 +339,7 @@ export const Results = () => {
                 />
               </div>
               <div className="mb-4">
-                <label className="block text-sm font-medium text-slate-700 mb-2">Actual Charging/Trip Cost (₹)</label>
+                <label className="block text-sm font-medium text-slate-700 mb-2">Actual Charging Cost (₹)</label>
                 <input
                   type="number"
                   min="0"
@@ -346,6 +350,18 @@ export const Results = () => {
                   disabled={feedbackSubmitting}
                 />
               </div>
+              {([['actualWaitMinutes', 'Queue time (minutes)'], ['actualDistanceKm', 'Distance driven (km)'],
+                ['actualChargingStops', 'Charging stops used']] as const).map(([key, label]) => (
+                <label key={key} className="block mb-4 text-sm font-medium">{label}
+                  <input type="number" min="0" step={key === 'actualChargingStops' ? 1 : 'any'}
+                    className="block w-full p-2 border rounded-md" disabled={feedbackSubmitting} value={feedback[key]}
+                    onChange={e => setFeedback(prev => ({ ...prev, [key]: e.target.value }))} />
+                </label>
+              ))}
+              <label className="block mb-4 text-sm font-medium">Trip notes (optional)
+                <textarea className="block w-full p-2 border rounded-md" disabled={feedbackSubmitting} value={feedback.notes}
+                  onChange={e => setFeedback(prev => ({ ...prev, notes: e.target.value }))} />
+              </label>
               <div className="mb-4">
                 <label className="block text-sm font-medium text-slate-700 mb-2">Satisfaction (1-5)</label>
                 <input

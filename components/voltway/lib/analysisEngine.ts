@@ -57,10 +57,10 @@ export function analyzeRoutes(selectedRoute: Route, allRoutes: Route[]): RouteAn
   let currentRisk: "Low" | "Medium" | "High" = "Low";
   const lowSOCThreshold = 18;
   const risks: string[] = [];
-  let lowestArrivalSOC = 100;
+  let lowestArrivalSOC = selectedRoute.finalSoc ?? 100;
   
   for (const stop of selectedRoute.chargingStops) {
-    const soc = parseInt(stop.SoCAtArrival || "100");
+    const soc = Number(stop.SoCAtArrival ?? 100);
     if (soc < lowestArrivalSOC) lowestArrivalSOC = soc;
     
     if (soc < 12) {
@@ -74,6 +74,11 @@ export function analyzeRoutes(selectedRoute: Route, allRoutes: Route[]): RouteAn
     if (soc < lowSOCThreshold) {
       risks.push(`${stop.name} (${soc}%)`);
     }
+  }
+
+  if (selectedRoute.finalSoc != null && selectedRoute.finalSoc < lowSOCThreshold) {
+    risks.push("Destination");
+    currentRisk = lowestArrivalSOC < 12 ? "High" : "Medium";
   }
 
   // 2.1 Confidence Score Calculation
@@ -121,14 +126,14 @@ export function analyzeRoutes(selectedRoute: Route, allRoutes: Route[]): RouteAn
     insights.push({
       type: "risk",
       title: "Lowest Battery: " + lowestArrivalSOC + "%",
-      description: `Battery drops to ${lowestArrivalSOC}% at ${risks[0].split(' ')[0]}. This is ${lowestArrivalSOC < 15 ? 'near minimum reserve' : 'within manageable'} limits. Driving at moderate speeds helps maintain range.`,
+      description: `Battery drops to ${lowestArrivalSOC}% on the selected route. This is ${lowestArrivalSOC < 15 ? 'near minimum reserve' : 'within manageable'} limits. Driving at moderate speeds helps maintain range.`,
       severity: (currentRisk as string) === "High" ? "high" : "medium"
     });
   } else if (lowestArrivalSOC !== 100) {
     insights.push({
       type: "efficiency",
       title: "Safe Range Margin",
-      description: `The lowest battery state during this journey is ${lowestArrivalSOC}%, maintaining a comfortable buffer above the 15% recommended safety reserve.`,
+      description: `The lowest battery state during this journey is ${lowestArrivalSOC}%, based on the planned leg energy.`,
       severity: "low"
     });
   }
@@ -147,9 +152,9 @@ export function analyzeRoutes(selectedRoute: Route, allRoutes: Route[]): RouteAn
   if (selectedTime === fastestTime && selectedCost === cheapestCost) {
     tradeoffSummary = "Fastest & Most Economical: Optimal combination of travel time and charging cost.";
   } else if (selectedTime === fastestTime) {
-    tradeoffSummary = `Speed-prioritized: Arrives ${slowestTime - selectedTime}m faster, but estimated charging is $${costPenalty.toFixed(2)} higher.`;
+    tradeoffSummary = `Speed-prioritized: Arrives ${slowestTime - selectedTime}m faster, but estimated charging is ₹${costPenalty.toFixed(2)} higher.`;
   } else if (selectedCost === cheapestCost) {
-    tradeoffSummary = `Cost-prioritized: Saves $${costSaving.toFixed(2)} in charging costs, with ${timePenalty}m added travel time.`;
+    tradeoffSummary = `Cost-prioritized: Saves ₹${costSaving.toFixed(2)} in charging costs, with ${timePenalty}m added travel time.`;
   } else {
     tradeoffSummary = "Balanced: Well-proportioned balance between travel time and charging cost.";
   }
@@ -159,7 +164,7 @@ export function analyzeRoutes(selectedRoute: Route, allRoutes: Route[]): RouteAn
   if (selectedTime === fastestTime) {
     summary = `This route saves ${slowestTime - selectedTime} minutes compared to slower options by utilizing fast-charging stations along major corridors.`;
   } else if (selectedCost === cheapestCost) {
-    summary = `This is your most cost-effective route, saving $${costSaving.toFixed(2)} in charging fees while maintaining a predictable ${selectedRoute.time} arrival window.`;
+    summary = `This is your most cost-effective route, saving ₹${costSaving.toFixed(2)} in charging fees while maintaining a predictable ${selectedRoute.time} arrival window.`;
   } else {
     const timeRef = selectedTime - fastestTime;
     summary = `A balanced route that maintains a ${lowestArrivalSOC}% minimum battery buffer while remaining within ${timeRef} minutes of the fastest option.`;

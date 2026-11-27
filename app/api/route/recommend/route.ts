@@ -6,7 +6,7 @@ export const runtime = "nodejs";
 
 function isTripRequest(payload: Partial<TripRequest>): payload is TripRequest {
   return Boolean(
-    payload.origin &&
+    payload && payload.origin &&
       payload.destination &&
       payload.departureTime &&
       payload.vehicle &&

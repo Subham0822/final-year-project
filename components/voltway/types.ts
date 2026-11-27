@@ -13,7 +13,8 @@ export interface Station {
   location: Location;
   connectorType: string;
   speedKW: number;
-  status: 'available' | 'busy' | 'offline';
+  status: 'available' | 'busy' | 'offline' | 'unknown';
+  waitMinutes?: number;
   stopDuration?: string;
   SoCAtArrival?: string;
   SoCAtDeparture?: string;
@@ -27,6 +28,11 @@ export interface Route {
   id: string;
   recommendationId?: string;
   feasible?: boolean;
+  plan?: RouteRequest;
+  roadLegs?: { distanceKm: number; durationMinutes: number; energyKwh: number }[];
+  finalSoc?: number | null;
+  roadSource?: string;
+  blockingGap?: { code: string; detail: string };
   approximateGeometry?: boolean;
   name: string;
   distance: string;

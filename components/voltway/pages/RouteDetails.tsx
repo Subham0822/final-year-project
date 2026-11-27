@@ -40,8 +40,10 @@ export const RouteDetails = () => {
 
   const route = routes.find(r => r.id === id);
 
-  const [simSOC, setSimSOC] = React.useState(80);
+  const [simSOC, setSimSOC] = React.useState(route?.plan?.startingSoc ?? 0);
   const [simEfficiency, setSimEfficiency] = React.useState(1.0); // 1.0 = baseline
+
+  React.useEffect(() => { setSimSOC(route?.plan?.startingSoc ?? 0); setSimEfficiency(1); }, [route]);
 
   const simulation = React.useMemo(() => {
     if (route?.feasible !== true) return null;
@@ -70,45 +72,28 @@ export const RouteDetails = () => {
     );
   }
 
-  // Generate chart data for SOC over distance
-  const totalDist = parseFloat(route.distance.replace(/[^0-9.]/g, "")) || 400;
-  const chartData = [
-    { distance: 0, soc: 80, name: 'Origin' },
-  ];
-
-  // Distribute stops across distance roughly
-  route.chargingStops.forEach((stop, i) => {
-    const stopDist = Math.round((totalDist / (route.chargingStops.length + 1)) * (i + 1));
-    chartData.push({ distance: stopDist - 5, soc: parseInt(stop.SoCAtArrival || "20"), name: stop.name + ' (Arrival)' });
-    chartData.push({ distance: stopDist, soc: parseInt(stop.SoCAtDeparture || "80"), name: stop.name + ' (Departure)' });
-  });
-  chartData.push({ distance: totalDist, soc: 15, name: 'Destination' });
-
-  // Time breakdown data
-  const driveMinutes = (parseInt(route.time.match(/(\d+)h/)?.[1] || "0") * 60) + parseInt(route.time.match(/(\d+)m/)?.[1] || "30");
-  const chargeMinutes = route.chargingStops.reduce((acc, stop) => acc + (parseInt(stop.stopDuration?.match(/(\d+)/)?.[0] || "0")), 0);
-  const totalMinutes = driveMinutes + chargeMinutes;
-
-  const timeBreakdown = [
-    { name: 'Driving', value: driveMinutes, color: '#2563eb' },
-    { name: 'Charging', value: chargeMinutes, color: '#f59e0b' }
-  ];
-
-  // Logic for the timeline
-  const timelineSegments = [];
-  const segmentCount = route.chargingStops.length + 1;
-  const driveSegmentMinutes = driveMinutes / segmentCount;
-
-  for (let i = 0; i < segmentCount; i++) {
-     timelineSegments.push({ type: 'drive', duration: Math.round(driveSegmentMinutes), label: 'Driving' });
-     if (i < route.chargingStops.length) {
-        timelineSegments.push({ 
-           type: 'charge', 
-           duration: parseInt(route.chargingStops[i].stopDuration?.match(/(\d+)/)?.[0] || '20'), 
-           label: route.chargingStops[i].name 
-        });
-     }
+  const chartData = [{ distance: 0, soc: route.roadLegs ? route.plan?.startingSoc : undefined, name: 'Origin' }];
+  const timelineSegments: { type: string; duration: number; label: string }[] = [];
+  let distance = 0;
+  for (const [i, leg] of (route.roadLegs ?? []).entries()) {
+    distance += leg.distanceKm;
+    timelineSegments.push({ type: 'drive', duration: leg.durationMinutes, label: 'Driving' });
+    const stop = route.chargingStops[i];
+    if (stop) {
+      chartData.push({ distance, soc: Number(Number(stop.SoCAtArrival).toFixed(2)), name: stop.name + ' arrival' },
+        { distance, soc: Number(Number(stop.SoCAtDeparture).toFixed(2)), name: stop.name + ' departure' });
+      timelineSegments.push({ type: 'wait', duration: stop.waitMinutes ?? 0, label: 'Queue' },
+        { type: 'charge', duration: parseFloat(stop.stopDuration ?? '0'), label: stop.name });
+    }
   }
+  chartData.push({ distance, soc: route.finalSoc ?? undefined, name: 'Destination' });
+  const totalMinutes = timelineSegments.reduce((sum, seg) => sum + seg.duration, 0);
+  const timeBreakdown = [
+    { name: 'Driving', type: 'drive', color: '#2563eb' },
+    { name: 'Charging', type: 'charge', color: '#f59e0b' },
+    { name: 'Queue', type: 'wait', color: '#64748b' },
+  ].map(item => ({ ...item, value: timelineSegments.filter(seg => seg.type === item.type)
+    .reduce((sum, seg) => sum + seg.duration, 0) }));
 
   return (
     <div className="min-h-screen pb-16 px-6 md:px-10 max-w-6xl mx-auto space-y-8 pt-6">
@@ -149,7 +134,7 @@ export const RouteDetails = () => {
                 </div>
                 <div className="flex items-center gap-1.5 font-bold text-emerald-700">
                   <ShieldCheck size={14} className="text-emerald-600" />
-                  <span>{analysis.confidenceScore}%</span>
+                  <span>{analysis.confidenceScore}/100</span>
                 </div>
               </div>
               <div className="h-6 w-px bg-slate-200" />
@@ -168,14 +153,9 @@ export const RouteDetails = () => {
                    <p className="text-xs text-slate-500 font-normal">Estimated driving segments and charging stop sequence</p>
                 </div>
                 <div className="flex items-center gap-4 text-xs font-medium">
-                   <div className="flex items-center gap-1.5">
-                      <div className="w-2.5 h-2.5 rounded-sm bg-blue-600" />
-                      <span className="text-slate-600">Driving ({driveMinutes}m)</span>
-                   </div>
-                   <div className="flex items-center gap-1.5">
-                      <div className="w-2.5 h-2.5 rounded-sm bg-amber-500" />
-                      <span className="text-slate-600">Charging ({chargeMinutes}m)</span>
-                   </div>
+                  {timeBreakdown.map(item => <span key={item.type} className="text-slate-600">
+                    {item.name} ({Math.round(item.value)}m)
+                  </span>)}
                 </div>
              </div>
 
@@ -186,11 +166,11 @@ export const RouteDetails = () => {
                     initial={{ width: 0 }}
                     animate={{ width: `${(seg.duration / totalMinutes) * 100}%` }}
                     transition={{ duration: 0.8, delay: i * 0.05, ease: "easeOut" }}
-                    className={`h-full relative group cursor-help transition-all border-r border-white/20 ${seg.type === 'drive' ? 'bg-blue-600' : 'bg-amber-500'}`}
+                    className={`h-full relative group cursor-help transition-all border-r border-white/20 ${seg.type === 'drive' ? 'bg-blue-600' : seg.type === 'wait' ? 'bg-slate-500' : 'bg-amber-500'}`}
                    >
                       <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity bg-black/20 backdrop-blur-[1px]">
                          <span className="text-xs font-semibold text-white whitespace-nowrap bg-slate-900 px-2.5 py-1 rounded-md shadow-md">
-                            {seg.label} • {seg.duration}m
+                            {seg.label} • {Math.round(seg.duration)}m
                          </span>
                       </div>
                    </motion.div>
@@ -213,7 +193,7 @@ export const RouteDetails = () => {
 
              <div className="h-[260px] w-full">
                 <ResponsiveContainer width="100%" height="100%">
-                   <AreaChart data={chartData}>
+                   <AreaChart data={route.roadLegs ? chartData : []}>
                       <defs>
                          <linearGradient id="colorSoc" x1="0" y1="0" x2="0" y2="1">
                             <stop offset="5%" stopColor="#2563eb" stopOpacity={0.25}/>
@@ -222,7 +202,7 @@ export const RouteDetails = () => {
                       </defs>
                       <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
                       <XAxis 
-                        dataKey="distance" 
+                        dataKey="distance" type="number" domain={[0, "dataMax"]}
                         axisLine={false} 
                         tickLine={false} 
                         tick={{fontSize: 11, fontWeight: 500, fill: '#64748b'}} 
@@ -284,13 +264,13 @@ export const RouteDetails = () => {
                     </div>
                     <div className="space-y-0.5">
                       <h4 className="text-base font-bold text-slate-900 leading-tight">{stop.name}</h4>
-                      <span className="text-xs text-slate-500 font-medium">Fast Charger • CCS-2</span>
+                      <span className="text-xs text-slate-500 font-medium">{stop.connectorType}</span>
                     </div>
                   </div>
                   <div className="grid grid-cols-3 gap-6 text-xs w-full md:w-auto pt-3 md:pt-0 border-t md:border-t-0 border-slate-100">
                     <Metric label="Charging Time" value={stop.stopDuration || "20m"} icon={<Clock size={14} />} />
-                    <Metric label="Battery Level" value={`${stop.SoCAtArrival}% → ${stop.SoCAtDeparture}%`} icon={<Battery size={14} />} />
-                    <Metric label="Power Output" value={`${stop.speedKW || 250} kW`} icon={<Zap size={14} />} />
+                    <Metric label="Battery Level" value={`${Number(stop.SoCAtArrival).toFixed(1)}% → ${Number(stop.SoCAtDeparture).toFixed(1)}%`} icon={<Battery size={14} />} />
+                    <Metric label="Power Output" value={`${stop.speedKW} kW`} icon={<Zap size={14} />} />
                   </div>
                 </div>
               ))}
@@ -312,7 +292,7 @@ export const RouteDetails = () => {
           <div className="p-6 rounded-2xl bg-slate-900 text-white space-y-6 shadow-sm">
             <div className="space-y-0.5 pb-3 border-b border-slate-800">
               <h3 className="text-base font-display font-bold text-white">Time Breakdown</h3>
-              <p className="text-xs text-slate-400 font-normal">Driving vs Charging duration</p>
+              <p className="text-xs text-slate-400 font-normal">Driving, charging and queue time</p>
             </div>
             
             <div className="h-[180px] w-full">
@@ -346,7 +326,7 @@ export const RouteDetails = () => {
                      <span className={`text-xs font-semibold ${item.name === 'Driving' ? 'text-blue-400' : 'text-amber-400'}`}>
                         {item.name}
                      </span>
-                     <p className="text-base font-bold text-white">{item.value} mins</p>
+                     <p className="text-base font-bold text-white">{Math.round(item.value)} mins</p>
                   </div>
                ))}
             </div>
@@ -372,14 +352,14 @@ export const RouteDetails = () => {
             <Send size={16} />
           </button>
 
-          {/* What-if Simulator Panel */}
+          {!simulation ? <p>Replan this trip to load its simulation inputs.</p> : (
           <div className="p-6 rounded-2xl bg-white border border-slate-200 space-y-6 shadow-sm">
              <div className="space-y-0.5 pb-3 border-b border-slate-100">
                 <div className="flex items-center gap-2">
                    <Sliders size={16} className="text-blue-600" />
                    <h3 className="text-base font-display font-bold text-slate-900">Trip Simulator</h3>
                 </div>
-                <p className="text-xs text-slate-500 font-normal">Test variations in starting charge and driving speed</p>
+                <p className="text-xs text-slate-500 font-normal">Vary starting charge and energy use with the planned stops, waits and tariffs held fixed.</p>
              </div>
 
              <div className="space-y-5">
@@ -390,7 +370,7 @@ export const RouteDetails = () => {
                    </div>
                    <input 
                     type="range"
-                    min="20" 
+                    min="0"
                     max="100"
                     value={simSOC}
                     onChange={(e) => setSimSOC(parseInt(e.target.value))}
@@ -400,7 +380,7 @@ export const RouteDetails = () => {
 
                 <div className="space-y-2">
                    <div className="flex justify-between items-center text-xs">
-                      <span className="font-semibold text-slate-700">Driving Efficiency Factor</span>
+                      <span className="font-semibold text-slate-700">Energy consumption multiplier</span>
                       <span className="font-bold text-slate-900">{simEfficiency.toFixed(1)}x</span>
                    </div>
                    <input 
@@ -430,7 +410,7 @@ export const RouteDetails = () => {
                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
                       <span className="text-xs text-slate-500 font-medium block mb-1">Cost Delta</span>
                       <span className={`text-base font-bold ${simulation?.costDelta && simulation.costDelta > 0 ? 'text-amber-600' : 'text-emerald-600'}`}>
-                         {simulation?.costDelta && simulation.costDelta > 0 ? '+$' : '-$'}{Math.abs(simulation?.costDelta || 0).toFixed(2)}
+                         {simulation.costDelta < 0 ? '−₹' : simulation.costDelta > 0 ? '+₹' : '₹'}{Math.abs(simulation?.costDelta || 0).toFixed(2)}
                       </span>
                    </div>
                 </div>
@@ -447,7 +427,7 @@ export const RouteDetails = () => {
                    </div>
                 </div>
              </div>
-          </div>
+          </div>)}
         </div>
       </div>
     </div>

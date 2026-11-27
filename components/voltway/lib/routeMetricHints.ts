@@ -20,9 +20,9 @@ export const ROUTE_METRICS = {
     tooltip: 'Approximate cost based on energy delivered at each stop.',
   },
   confidence: {
-    label: 'Confidence',
+    label: 'Heuristic score',
     hint: 'Route reliability score.',
-    tooltip: 'Higher scores reflect safer battery margins and dependable stations.',
+    tooltip: 'Rule-based estimate from planned battery margins and charger characteristics.',
   },
   chargingDependency: {
     label: 'Charging Dependency',

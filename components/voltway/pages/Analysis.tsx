@@ -222,11 +222,11 @@ export const Analysis = () => {
                 <div className="flex items-center gap-2">
                   <Shield size={16} className="text-emerald-600" />
                   <div>
-                    <span className="text-xs font-semibold text-slate-800 block">Route Confidence</span>
+                    <span className="text-xs font-semibold text-slate-800 block">Heuristic route score</span>
                     <span className="text-[10px] text-slate-500">Reliability factor</span>
                   </div>
                 </div>
-                <span className="text-base font-bold text-emerald-700">{confidenceScore}%</span>
+                <span className="text-base font-bold text-emerald-700">{confidenceScore}/100</span>
               </div>
 
               {/* Risk Level */}
@@ -251,11 +251,11 @@ export const Analysis = () => {
             </div>
           </div>
 
-          {/* Confidence Factors */}
+          {/* Score factors */}
           <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-2">
             <div className="flex items-center gap-2 text-slate-900">
               <ShieldCheck size={16} className="text-emerald-600" />
-              <h4 className="text-xs font-bold uppercase tracking-wide text-slate-700">Confidence Factors</h4>
+              <h4 className="text-xs font-bold uppercase tracking-wide text-slate-700">Score factors</h4>
             </div>
             <p className="text-xs text-slate-600 leading-relaxed font-normal">
               {confidenceReason}

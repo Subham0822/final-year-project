@@ -51,7 +51,7 @@ export const RouteSummaryCard: React.FC<RouteSummaryCardProps> = ({
           <h3 className="text-base font-bold text-slate-900 mt-0.5">{route.name}</h3>
         </div>
         <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200">
-          {confidenceScore}% Confidence
+          Heuristic score {confidenceScore}/100
         </span>
       </div>
 

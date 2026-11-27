@@ -29,6 +29,7 @@ export const Sidebar = () => {
         </div>
         <SidebarItem to="/" icon={<Navigation size={18} />} label="Trip Planner" />
         <SidebarItem to="/results" icon={<MapIcon size={18} />} label="Route Options" />
+        <SidebarItem to="/outcomes" icon={<BarChart3 size={18} />} label="Trip Outcomes" />
         <SidebarItem to="/analysis" icon={<BarChart3 size={18} />} label="Trip Insights" />
       </div>
 

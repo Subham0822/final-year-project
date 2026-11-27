@@ -56,3 +56,15 @@ test("route cards receive the wait and the station estimates used by the planner
     availablePorts: 2, predictedPricePerKwh: 23.21
   });
 });
+
+test("simulator uses planned reserve, start, destination, power and INR price", async () => {
+  const { simulateRoute } = await import("../components/voltway/lib/simulator.ts");
+  const plan = { startingSoc: 90, reserveSoc: 12, vehicle: { batteryCapacityKwh: 75, maxChargingPowerKw: 50 } };
+  const route = { plan, finalSoc: 18, chargingStops: [{ SoCAtArrival: "30", SoCAtDeparture: "70",
+    speedKW: 100, forecast: { predictedPricePerKwh: 20 } }] };
+  assert.deepEqual(simulateRoute(route, 90, 1), { timeDelta: 0, costDelta: 0, lowestSOC: 18, isFeasible: true });
+  assert.equal(simulateRoute(route, 80, 1).costDelta, 150);
+  assert.equal(simulateRoute(route, 80, 1).timeDelta, 10);
+  assert.equal(simulateRoute({ ...route, chargingStops: [] }, 80, 1).isFeasible, false);
+  assert.equal(simulateRoute({ chargingStops: [] }, 90, 1), null);
+});
