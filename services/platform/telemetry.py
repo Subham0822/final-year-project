@@ -1,60 +1,74 @@
 from __future__ import annotations
 
 import json
+import math
+import os
 import sqlite3
 import uuid
+from contextlib import closing, contextmanager
+from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
+
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 
 def _storage_file() -> Path:
-    storage_dir = Path.cwd() / ".voltpath"
+    storage_dir = Path(os.environ.get("VOLTPATH_TELEMETRY_DIR", ".voltpath"))
     storage_dir.mkdir(parents=True, exist_ok=True)
     return storage_dir / "telemetry.sqlite"
 
 
-def _connect() -> sqlite3.Connection:
-    connection = sqlite3.connect(_storage_file())
-    connection.row_factory = sqlite3.Row
-    connection.execute("PRAGMA journal_mode = WAL")
-    connection.executescript(
-        """
-        CREATE TABLE IF NOT EXISTS recommendations (
-          id TEXT PRIMARY KEY,
-          created_at TEXT NOT NULL,
-          mode TEXT NOT NULL,
-          payload_json TEXT NOT NULL,
-          response_json TEXT NOT NULL
-        );
+@contextmanager
+def _connect() -> Iterator[sqlite3.Connection]:
+    with closing(sqlite3.connect(_storage_file())) as connection, connection:
+        connection.row_factory = sqlite3.Row
+        connection.execute("PRAGMA journal_mode = WAL")
+        connection.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS outcome_observations (
+              recommendation_id TEXT NOT NULL,
+              route_id TEXT NOT NULL,
+              observation_json TEXT NOT NULL,
+              PRIMARY KEY(recommendation_id, route_id)
+            );
 
-        CREATE TABLE IF NOT EXISTS route_selections (
-          id TEXT PRIMARY KEY,
-          recommendation_id TEXT NOT NULL,
-          route_id TEXT NOT NULL,
-          route_label TEXT NOT NULL,
-          selection_source TEXT NOT NULL,
-          created_at TEXT NOT NULL
-        );
+            CREATE TABLE IF NOT EXISTS recommendations (
+              id TEXT PRIMARY KEY,
+              created_at TEXT NOT NULL,
+              mode TEXT NOT NULL,
+              payload_json TEXT NOT NULL,
+              response_json TEXT NOT NULL
+            );
 
-        CREATE TABLE IF NOT EXISTS route_feedback (
-          id TEXT PRIMARY KEY,
-          recommendation_id TEXT NOT NULL,
-          route_id TEXT NOT NULL,
-          submitted_at TEXT NOT NULL,
-          completed INTEGER NOT NULL,
-          satisfaction_score INTEGER,
-          actual_travel_minutes REAL,
-          actual_charging_cost REAL,
-          actual_wait_minutes REAL,
-          actual_distance_km REAL,
-          actual_charging_stops REAL,
-          notes TEXT,
-          UNIQUE(recommendation_id, route_id)
-        );
-        """
-    )
-    return connection
+            CREATE TABLE IF NOT EXISTS route_selections (
+              id TEXT PRIMARY KEY,
+              recommendation_id TEXT NOT NULL,
+              route_id TEXT NOT NULL,
+              route_label TEXT NOT NULL,
+              selection_source TEXT NOT NULL,
+              created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS route_feedback (
+              id TEXT PRIMARY KEY,
+              recommendation_id TEXT NOT NULL,
+              route_id TEXT NOT NULL,
+              submitted_at TEXT NOT NULL,
+              completed INTEGER NOT NULL,
+              satisfaction_score INTEGER,
+              actual_travel_minutes REAL,
+              actual_charging_cost REAL,
+              actual_wait_minutes REAL,
+              actual_distance_km REAL,
+              actual_charging_stops REAL,
+              notes TEXT,
+              UNIQUE(recommendation_id, route_id)
+            );
+            """
+        )
+        yield connection
 
 
 def _now_iso() -> str:
@@ -68,7 +82,7 @@ def _new_id() -> str:
 def _routes(response: dict[str, Any]) -> list[dict[str, Any]]:
     best_route = response.get("bestRoute")
     alternatives = response.get("alternatives") or []
-    return ([best_route] if best_route else []) + list(alternatives)
+    return ([best_route] if best_route else []) + list(alternatives) + list(response.get("paretoRoutes") or [])
 
 
 def log_recommendation(payload: dict[str, Any], response: dict[str, Any]) -> str:
@@ -114,8 +128,86 @@ def log_selection(recommendation_id: str, route_id: str, selection_source: str) 
         )
 
 
+class LegActual(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+    legIndex: int = Field(ge=0, strict=True)
+    arrivedAt: AwareDatetime | None = None
+    departedAt: AwareDatetime | None = None
+    arrivalSoc: float | None = Field(None, ge=0, le=100, strict=True)
+    departureSoc: float | None = Field(None, ge=0, le=100, strict=True)
+    batteryUsedKwh: float | None = Field(None, ge=0, strict=True)
+    waitMinutes: float | None = Field(None, ge=0, strict=True)
+    billedKwh: float | None = Field(None, ge=0, strict=True)
+    billedInr: float | None = Field(None, ge=0, strict=True)
+
+
+class Observation(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    consent: Literal[True]
+    source: Literal["measured", "synthetic"]
+    country: str = Field(pattern=r"^[A-Z]{2}$")
+    actualLegs: list[LegActual] = Field(default_factory=list)
+
+
+def _planned_legs(route, payload):
+    stops = route.get("stops") or []
+    legs = route.get("legs") or route.get("segments")
+    if not legs:
+        endpoints = [payload.get("origin"), *[s.get("station") for s in stops],
+                     payload.get("destination")]
+        legs = [{"from": start, "to": end} for start, end in zip(endpoints, endpoints[1:])]
+    normalized = []
+    for index, leg in enumerate(legs):
+        result = dict(leg)
+        result.setdefault("energyKwh", leg.get("totalEnergyKwh"))
+        result.setdefault("arrivalSoc", leg.get("socEnd"))
+        if len(legs) == len(stops) + 1:
+            stop = stops[index] if index < len(stops) else {}
+            if result["arrivalSoc"] is None:
+                result["arrivalSoc"] = stop.get("arrivalSoc") if stop else route.get("finalSoc")
+            for key in ("waitMinutes", "chargingCost"):
+                result.setdefault(key, stop.get(key))
+        normalized.append(result)
+    return normalized
+
+
+def _number(value):
+    return type(value) in (int, float) and math.isfinite(value) and value >= 0
+
+
 def log_feedback(payload: dict[str, Any]) -> None:
     with _connect() as connection:
+        ids = (payload["recommendationId"], payload["routeId"])
+        if not all(isinstance(item, str) for item in ids):
+            raise ValueError("Expected recommendation and route IDs as strings")
+        record = connection.execute(
+            "SELECT payload_json, response_json FROM recommendations WHERE id = ?", (ids[0],)
+        ).fetchone()
+        routes = _routes(json.loads(record["response_json"])) if record else []
+        route = next((r for r in routes if r.get("id") == ids[1]), None)
+        if route is None:
+            raise LookupError("Recommendation route not found")
+        for key in ("actualTravelMinutes", "actualChargingCost", "actualWaitMinutes",
+                    "actualDistanceKm", "actualChargingStops"):
+            if payload.get(key) is not None and not _number(payload[key]):
+                raise ValueError(f"{key} requires a finite nonnegative number")
+        # Outcome submissions replace the entire report, including its provenance.
+        connection.execute("DELETE FROM outcome_observations WHERE recommendation_id=? AND route_id=?", ids)
+        if payload.get("observation") is not None:
+            raw = payload["observation"]
+            if not isinstance(raw, dict) or raw.get("consent") is not True:
+                raise ValueError("Explicit observation consent required")
+            observation = Observation.model_validate(raw)
+            leg_count = len(_planned_legs(route, json.loads(record["payload_json"])))
+            indices = [leg.legIndex for leg in observation.actualLegs]
+            if len(set(indices)) != len(indices) or any(index >= leg_count for index in indices):
+                raise ValueError("Each leg index must identify a distinct planned leg")
+            for leg in observation.actualLegs:
+                if leg.arrivedAt and leg.departedAt and leg.arrivedAt < leg.departedAt:
+                    raise ValueError("Leg arrival precedes its departure")
+            connection.execute("INSERT INTO outcome_observations VALUES (?, ?, ?)",
+                               (*ids, observation.model_dump_json()))
         connection.execute(
             """
             INSERT INTO route_feedback (
@@ -151,128 +243,102 @@ def log_feedback(payload: dict[str, Any]) -> None:
         )
 
 
+def _samples(connection):
+    rows = connection.execute("""
+        SELECT f.*, r.created_at, r.mode, r.payload_json, r.response_json, o.observation_json
+        FROM route_feedback f JOIN recommendations r ON r.id=f.recommendation_id
+        LEFT JOIN outcome_observations o USING (recommendation_id, route_id)
+        ORDER BY f.submitted_at DESC, f.id
+    """)
+    for row in rows:
+        payload = json.loads(row["payload_json"])
+        route = next((r for r in _routes(json.loads(row["response_json"]))
+                      if r.get("id") == row["route_id"]), None)
+        if route is None:
+            continue
+        yield {
+            "recommendationId": row["recommendation_id"], "routeId": row["route_id"],
+            "routeLabel": route.get("label"), "mode": row["mode"],
+            "plannedAt": row["created_at"], "submittedAt": row["submitted_at"],
+            **{key: payload.get(key) for key in ("origin", "destination", "vehicle", "startingSoc",
+                                                "reserveSoc", "departureTime", "simulationScenario")},
+            "plannedRoute": route, "plannedLegs": _planned_legs(route, payload),
+            "predictedTravelMinutes": route.get("totalTravelMinutes"),
+            "predictedChargingCost": route.get("totalChargingCost"),
+            "predictedWaitMinutes": route.get("totalWaitMinutes"),
+            "actualTravelMinutes": row["actual_travel_minutes"],
+            "actualChargingCost": row["actual_charging_cost"],
+            "actualWaitMinutes": row["actual_wait_minutes"],
+            "actualDistanceKm": row["actual_distance_km"],
+            "actualChargingStops": row["actual_charging_stops"],
+            "completed": bool(row["completed"]), "satisfactionScore": row["satisfaction_score"],
+            "notes": row["notes"],
+            "observation": json.loads(row["observation_json"]) if row["observation_json"] else None,
+        }
+
+
+def measured_trip(sample):
+    obs = sample.get("observation") or {}
+    return (sample["completed"] and obs.get("consent") is True
+            and obs.get("source") == "measured" and obs.get("country") == "IN"
+            and sample.get("simulationScenario") in (None, "baseline"))
+
+
 def analytics_summary() -> dict[str, Any]:
     with _connect() as connection:
-        recommendations = connection.execute(
-            "SELECT id, mode, payload_json, response_json FROM recommendations ORDER BY created_at DESC"
-        ).fetchall()
-        selections = connection.execute(
-            "SELECT route_label, selection_source FROM route_selections ORDER BY created_at DESC"
-        ).fetchall()
-        feedback = connection.execute("SELECT * FROM route_feedback ORDER BY submitted_at DESC").fetchall()
+        connection.execute("BEGIN")
+        samples = list(_samples(connection))
+        modes = connection.execute("SELECT mode, COUNT(*) FROM recommendations GROUP BY mode").fetchall()
+        choices = connection.execute("SELECT route_label, COUNT(*) FROM route_selections GROUP BY route_label").fetchall()
+        feedback_count = connection.execute("SELECT COUNT(*) FROM route_feedback").fetchone()[0]
 
-    route_counts: dict[str, int] = {}
-    for row in selections:
-        route_counts[row["route_label"]] = route_counts.get(row["route_label"], 0) + 1
+    eligible = [sample for sample in samples if measured_trip(sample)]
+    accuracy = {}
+    counts = {}
+    matched_ids = set()
+    for key in ("TravelMinutes", "ChargingCost", "WaitMinutes"):
+        errors = []
+        for sample in eligible:
+            actual, predicted = sample["actual" + key], sample["predicted" + key]
+            if _number(actual) and _number(predicted):
+                errors.append(abs(actual - predicted))
+                matched_ids.add((sample["recommendationId"], sample["routeId"]))
+        name = key[0].lower() + key[1:]
+        accuracy[name + "Mae"] = round(sum(errors) / len(errors), 2) if errors else None
+        counts[name] = len(errors)
 
-    mode_counts: dict[str, int] = {}
-    for row in recommendations:
-        mode_counts[row["mode"]] = mode_counts.get(row["mode"], 0) + 1
+    leg_fields = {
+        "arrivalSoc": ("arrivalSoc", "arrivalSoc"), "batteryUsedKwh": ("energyKwh", "batteryUsedKwh"),
+        "waitMinutes": ("waitMinutes", "waitMinutes"), "chargingCostInr": ("chargingCost", "billedInr"),
+    }
+    leg_errors = {key: [] for key in leg_fields}
+    for sample in eligible:
+        for actual in sample["observation"]["actualLegs"]:
+            planned = sample["plannedLegs"][actual["legIndex"]]
+            for key, (plan_key, actual_key) in leg_fields.items():
+                estimate, value = planned.get(plan_key), actual.get(actual_key)
+                if _number(estimate) and _number(value):
+                    leg_errors[key].append(abs(estimate - value))
 
-    route_lookup: dict[str, dict[str, Any]] = {}
-    for row in recommendations:
-        response = json.loads(row["response_json"])
-        for route in _routes(response):
-            if route:
-                route_lookup[f"{row['id']}:{route.get('id')}"] = route
-
-    recent_outcomes = []
-    for row in feedback[:6]:
-        route = route_lookup.get(f"{row['recommendation_id']}:{row['route_id']}")
-        recent_outcomes.append(
-            {
-                "recommendationId": row["recommendation_id"],
-                "routeId": row["route_id"],
-                "routeLabel": route.get("label", "Unknown route") if route else "Unknown route",
-                "submittedAt": row["submitted_at"],
-                "completed": bool(row["completed"]),
-                "satisfactionScore": row["satisfaction_score"],
-                "predictedTravelMinutes": route.get("totalTravelMinutes", 0) if route else 0,
-                "actualTravelMinutes": row["actual_travel_minutes"],
-                "predictedChargingCost": route.get("totalChargingCost", 0) if route else 0,
-                "actualChargingCost": row["actual_charging_cost"],
-                "predictedWaitMinutes": route.get("totalWaitMinutes", 0) if route else 0,
-                "actualWaitMinutes": row["actual_wait_minutes"],
-                "mode": "balanced",
-                "notes": row["notes"],
-            }
-        )
-
-    def _mae(rows: list[dict[str, Any]], actual_key: str, predicted_key: str) -> float:
-        pairs = [row for row in rows if row[actual_key] is not None]
-        if not pairs:
-            return 0
-        return round(sum(abs(float(row[actual_key]) - float(row[predicted_key])) for row in pairs) / len(pairs), 1)
-
-    coverage = 0 if not recommendations else round((len(feedback) / len(recommendations)) * 100, 1)
+    recommendations = sum(count for _, count in modes)
+    coverage = len({s["recommendationId"] for s in samples})
+    recent_fields = ("recommendationId", "routeId", "routeLabel", "mode", "submittedAt", "completed",
+                     "satisfactionScore", "notes", "predictedTravelMinutes", "actualTravelMinutes",
+                     "predictedChargingCost", "actualChargingCost", "predictedWaitMinutes", "actualWaitMinutes")
     return {
-        "totals": {
-            "recommendations": len(recommendations),
-            "selections": len(selections),
-            "feedbackEntries": len(feedback),
-            "retrainingSamples": len(
-                [
-                    row
-                    for row in feedback
-                    if row["actual_travel_minutes"] is not None
-                    or row["actual_charging_cost"] is not None
-                    or row["actual_wait_minutes"] is not None
-                ]
-            ),
-            "feedbackCoverage": coverage,
-        },
-        "routeChoiceBreakdown": [
-            {"routeLabel": route_label, "selections": selections_count}
-            for route_label, selections_count in route_counts.items()
-        ],
-        "modeBreakdown": [{"mode": mode, "count": count} for mode, count in mode_counts.items()],
-        "predictionAccuracy": {
-            "travelMinutesMae": _mae(recent_outcomes, "actualTravelMinutes", "predictedTravelMinutes"),
-            "chargingCostMae": _mae(recent_outcomes, "actualChargingCost", "predictedChargingCost"),
-            "waitMinutesMae": _mae(recent_outcomes, "actualWaitMinutes", "predictedWaitMinutes"),
-        },
-        "recentOutcomes": recent_outcomes,
+        "totals": {"recommendations": recommendations, "selections": sum(n for _, n in choices),
+                   "feedbackEntries": feedback_count, "retrainingSamples": len(matched_ids),
+                   "feedbackCoverage": round(100 * coverage / recommendations, 1) if recommendations else 0},
+        "routeChoiceBreakdown": [{"routeLabel": label, "selections": n} for label, n in choices],
+        "modeBreakdown": [{"mode": mode, "count": n} for mode, n in modes],
+        "predictionAccuracy": accuracy, "matchedOutcomeCounts": counts,
+        "legAccuracy": {key: {"matchedLegs": len(errors), "mae": round(sum(errors) / len(errors), 2) if errors else None}
+                        for key, errors in leg_errors.items()},
+        "recentOutcomes": [{k: s[k] for k in recent_fields} for s in samples[:6]],
         "trainingExportUrl": "/api/analytics/training-data",
     }
 
 
 def training_dataset() -> list[dict[str, Any]]:
     with _connect() as connection:
-        recommendations = connection.execute(
-            "SELECT id, mode, payload_json, response_json FROM recommendations ORDER BY created_at DESC"
-        ).fetchall()
-        feedback = connection.execute("SELECT * FROM route_feedback ORDER BY submitted_at DESC").fetchall()
-
-    recommendation_lookup = {row["id"]: row for row in recommendations}
-    samples = []
-    for row in feedback:
-        recommendation = recommendation_lookup.get(row["recommendation_id"])
-        if recommendation is None:
-            continue
-        payload = json.loads(recommendation["payload_json"])
-        response = json.loads(recommendation["response_json"])
-        route = next((entry for entry in _routes(response) if entry and entry.get("id") == row["route_id"]), None)
-        if route is None:
-            continue
-        samples.append(
-            {
-                "recommendationId": recommendation["id"],
-                "routeId": route["id"],
-                "mode": recommendation["mode"],
-                "origin": payload.get("origin"),
-                "destination": payload.get("destination"),
-                "vehicle": payload.get("vehicle"),
-                "startingSoc": payload.get("startingSoc"),
-                "reserveSoc": payload.get("reserveSoc"),
-                "predictedTravelMinutes": route.get("totalTravelMinutes"),
-                "predictedChargingCost": route.get("totalChargingCost"),
-                "predictedWaitMinutes": route.get("totalWaitMinutes"),
-                "actualTravelMinutes": row["actual_travel_minutes"],
-                "actualChargingCost": row["actual_charging_cost"],
-                "actualWaitMinutes": row["actual_wait_minutes"],
-                "completed": bool(row["completed"]),
-                "satisfactionScore": row["satisfaction_score"],
-                "notes": row["notes"],
-            }
-        )
-    return samples
+        return list(_samples(connection))

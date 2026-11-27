@@ -202,7 +202,12 @@ def feedback_selection(payload: dict[str, Any]):
 def feedback_outcome(payload: dict[str, Any]):
     if not payload.get("recommendationId") or not payload.get("routeId") or not isinstance(payload.get("completed"), bool):
         raise HTTPException(status_code=400, detail="Missing feedback payload fields")
-    log_feedback(payload)
+    try:
+        log_feedback(payload)
+    except LookupError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
     return api_success({"ok": True})
 
 

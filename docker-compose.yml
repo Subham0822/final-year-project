@@ -10,6 +10,9 @@ services:
       DATA_SERVICE_URL: http://data-service:8001
       FORECASTING_SERVICE_URL: http://forecasting-service:8002
       ROUTING_SERVICE_URL: http://routing-service:8003
+      VOLTPATH_TELEMETRY_DIR: /var/lib/voltpath
+    volumes:
+      - gateway_telemetry:/var/lib/voltpath
     depends_on:
       - data-service
       - forecasting-service
@@ -82,3 +85,4 @@ services:
 
 volumes:
   postgres_data:
+  gateway_telemetry:
