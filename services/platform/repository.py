@@ -40,16 +40,33 @@ class Station:
     sourcePricePerKwh: float | None = None
     priceSource: str = "estimated"
     fieldProvenance: dict[str, str] | None = None
+    sourceIds: list[str] | None = None
+    sourceUrl: str | None = None
+    sourceDataProviderId: int | None = None
+    sourceAccessTypeId: int | None = None
+    sourceVerifiedAt: str | None = None
+    sourcePowerKw: float | None = None
+    sourcePortCount: int | None = None
+    sourceBilling: dict[str, Any] | None = None
+    equipment: list[dict[str, Any]] | None = None
+    stationType: str | None = None
+    catalogStatus: str | None = None
+    listingEvidence: list[dict[str, Any]] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
 
 def _station_file() -> Path:
+    data_dir = Path(__file__).resolve().parents[2] / "data"
+    default_path = data_dir / "stations.india.json"
     custom_path = os.getenv("STATION_DATASET_PATH")
-    if custom_path:
-        return Path(custom_path).resolve()
-    return Path(__file__).resolve().parents[2] / "data" / "stations.india.json"
+    if not custom_path:
+        return default_path
+    path = Path(custom_path).resolve()
+    if not path.exists() and path == data_dir / "stations.ocm.india.json":
+        return default_path
+    return path
 
 
 @lru_cache(maxsize=1)
@@ -97,7 +114,11 @@ def station_supports_connector(station: Station, connector_type: str | None) -> 
 
 
 def get_station(station_id: str) -> Station | None:
-    return next((station for station in load_stations() if station.id == station_id), None)
+    return next(
+        (station for station in load_stations()
+         if station.id == station_id or station_id in (station.sourceIds or ())),
+        None,
+    )
 
 
 def list_stations(connector_type: str | None = None) -> list[dict[str, Any]]:

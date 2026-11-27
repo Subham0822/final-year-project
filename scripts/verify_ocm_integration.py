@@ -107,7 +107,7 @@ def run_corridor_test(
 def main():
     data_dir = backend_dir / "data"
     synthetic_file = data_dir / "stations.synthetic.json"
-    ocm_file = data_dir / "stations.ocm.india.json"
+    ocm_file = data_dir / "stations.india.json"
 
     print("==================================================================")
     print("      VOLTPATH AI - REAL OCM DATASET VERIFICATION & BENCHMARK      ")
@@ -132,11 +132,11 @@ def main():
     jaipur_synth = run_corridor_test("Delhi -> Jaipur", 28.6139, 77.2090, 26.9124, 75.7873, 50.0, synthetic_file)
     jaipur_ocm = run_corridor_test("Delhi -> Jaipur", 28.6139, 77.2090, 26.9124, 75.7873, 50.0, ocm_file)
 
-    print(f"  Synthetic (69 stations): Feasible={jaipur_synth['feasible']}, Stops={jaipur_synth['stopCount']}, Dist={jaipur_synth['totalDistanceKm']} km")
+    print(f"  Synthetic ({jaipur_synth['stationCount']} stations): Feasible={jaipur_synth['feasible']}, Stops={jaipur_synth['stopCount']}, Dist={jaipur_synth['totalDistanceKm']} km")
     for s in jaipur_synth['stops']:
         print(f"     * {s['name']} ({s['operator']}) | {s['maxPowerKw']} kW | Arr: {s['arrivalSoc']}% -> Dep: {s['departureSoc']}% | Price: INR {s['basePricePerKwh']}/kWh ({s['priceSource']})")
 
-    print(f"  Real OCM (1872 stations): Feasible={jaipur_ocm['feasible']}, Stops={jaipur_ocm['stopCount']}, Dist={jaipur_ocm['totalDistanceKm']} km")
+    print(f"  Catalog ({jaipur_ocm['stationCount']} stations): Feasible={jaipur_ocm['feasible']}, Stops={jaipur_ocm['stopCount']}, Dist={jaipur_ocm['totalDistanceKm']} km")
     for s in jaipur_ocm['stops']:
         print(f"     * {s['name']} ({s['operator']}) | {s['maxPowerKw']} kW | Arr: {s['arrivalSoc']}% -> Dep: {s['departureSoc']}% | Price: INR {s['basePricePerKwh']}/kWh ({s['priceSource']})")
 
@@ -145,11 +145,11 @@ def main():
     ahmedabad_synth = run_corridor_test("Delhi -> Ahmedabad", 28.6139, 77.2090, 23.0225, 72.5714, 85.0, synthetic_file)
     ahmedabad_ocm = run_corridor_test("Delhi -> Ahmedabad", 28.6139, 77.2090, 23.0225, 72.5714, 85.0, ocm_file)
 
-    print(f"  Synthetic (69 stations): Feasible={ahmedabad_synth['feasible']}, Stops={ahmedabad_synth['stopCount']}, Dist={ahmedabad_synth['totalDistanceKm']} km")
+    print(f"  Synthetic ({ahmedabad_synth['stationCount']} stations): Feasible={ahmedabad_synth['feasible']}, Stops={ahmedabad_synth['stopCount']}, Dist={ahmedabad_synth['totalDistanceKm']} km")
     for s in ahmedabad_synth['stops']:
         print(f"     * {s['name']} ({s['operator']}) | {s['maxPowerKw']} kW | Arr: {s['arrivalSoc']}% -> Dep: {s['departureSoc']}% | Price: INR {s['basePricePerKwh']}/kWh ({s['priceSource']})")
 
-    print(f"  Real OCM (1872 stations): Feasible={ahmedabad_ocm['feasible']}, Stops={ahmedabad_ocm['stopCount']}, Dist={ahmedabad_ocm['totalDistanceKm']} km")
+    print(f"  Catalog ({ahmedabad_ocm['stationCount']} stations): Feasible={ahmedabad_ocm['feasible']}, Stops={ahmedabad_ocm['stopCount']}, Dist={ahmedabad_ocm['totalDistanceKm']} km")
     for s in ahmedabad_ocm['stops']:
         print(f"     * {s['name']} ({s['operator']}) | {s['maxPowerKw']} kW | Arr: {s['arrivalSoc']}% -> Dep: {s['departureSoc']}% | Price: INR {s['basePricePerKwh']}/kWh ({s['priceSource']})")
 

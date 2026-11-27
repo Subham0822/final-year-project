@@ -1,0 +1,847 @@
+{
+  "version": "2026-11-28.1",
+  "description": "Dated public station listings for the Bengaluru–Bhubaneswar CCS2 corridor. Connector quantities count listed plugs. Published charger power may be shared. The listing timestamp describes evidence review only.",
+  "stations": [
+    {
+      "id": "zeon-kolar-highway-star",
+      "name": "Highway Star",
+      "city": "Kolar",
+      "state": "Karnataka",
+      "coordinates": {
+        "lat": 13.1388375,
+        "lng": 78.2093594
+      },
+      "address": "Highway Star, Bengaluru–Tirupati Highway, Vadagur",
+      "equipment": [
+        {
+          "connectorType": "CCS2",
+          "sourcePowerKw": 120,
+          "sourceQuantity": 4
+        }
+      ],
+      "operator": "Zeon Charging",
+      "listingProvider": "Zeon Charging",
+      "sourceUrl": "https://zeoncharging.com/ev-charging-kolar-highway-star-46q5-gpq-vadagur-karnataka-india-563103",
+      "locationSource": "zeon_listing_directions",
+      "checkedAt": "2026-11-27T19:02:36Z",
+      "listedAccessHours": "24 hours",
+      "existingStationId": "ocm-308879"
+    },
+    {
+      "id": "zeon-tirupati-ekante-bliss",
+      "name": "Ekante Bliss",
+      "city": "Tirupati",
+      "state": "Andhra Pradesh",
+      "coordinates": {
+        "lat": 13.625774742121521,
+        "lng": 79.43231715459633
+      },
+      "address": "Renigunta Road, Tirupati 517501",
+      "equipment": [
+        {
+          "connectorType": "CCS2",
+          "sourcePowerKw": 24,
+          "sourceQuantity": 2
+        }
+      ],
+      "operator": "Zeon Charging",
+      "listingProvider": "Zeon Charging",
+      "sourceUrl": "https://zeoncharging.com/ev-charging-tirupati-ekante-bliss-renigunta-road-517501",
+      "locationSource": "zeon_listing_directions",
+      "checkedAt": "2026-11-27T19:02:36Z",
+      "listedAccessHours": "24 hours"
+    },
+    {
+      "id": "statiq-6764",
+      "name": "Statiq Marasa Sarovar Tirupati Station",
+      "city": "Tirupati",
+      "state": "Andhra Pradesh",
+      "coordinates": {
+        "lat": 13.656372,
+        "lng": 79.435998
+      },
+      "address": "Right side of the entrance driveway, 12th Cross, Karakambadi Rd, near AGS Company, Upadhyaya Nagar, Tirupati, Andhra Pradesh, 517507, India",
+      "equipment": [
+        {
+          "connectorType": "CCS2",
+          "sourcePowerKw": 120,
+          "sourceQuantity": 2
+        },
+        {
+          "connectorType": "Type 2",
+          "sourcePowerKw": 22,
+          "sourceQuantity": 1
+        }
+      ],
+      "operator": "Statiq",
+      "listingProvider": "Statiq",
+      "sourceUrl": "https://www.statiq.in/Marasa-Sarovar-Tirupati-Charging-Station-ev-charging-station-id-6764",
+      "locationSource": "statiq_listing_coordinates",
+      "checkedAt": "2026-11-27T19:02:36Z",
+      "listedAccessHours": "24 hours"
+    },
+    {
+      "id": "statiq-8337",
+      "name": "Hyundai Sampoorna Bhavan",
+      "city": "Chillakur (Nellore)",
+      "state": "Andhra Pradesh",
+      "coordinates": {
+        "lat": 14.077779,
+        "lng": 79.888895
+      },
+      "address": "Plot no 148-1A,NH5 ROAD,BUDANAM,CHILLAKUR MANDAL,NELLORE,SRI POTTI SRIRAMULU NELLORE ,ANDHRA PRADESH, Nellore, Andhra Pradesh, 524410, India",
+      "equipment": [
+        {
+          "connectorType": "CCS2",
+          "sourcePowerKw": 180,
+          "sourceQuantity": 2
+        },
+        {
+          "connectorType": "CCS2",
+          "sourcePowerKw": 60,
+          "sourceQuantity": 1
+        }
+      ],
+      "operator": "Hyundai / Statiq listing",
+      "listingProvider": "Statiq",
+      "sourceUrl": "https://www.statiq.in/Hyundai-Sampoorna-Bhavan-Charging-Station-ev-charging-station-id-8337",
+      "locationSource": "statiq_listing_coordinates",
+      "checkedAt": "2026-11-27T19:02:36Z",
+      "listedAccessHours": "24 hours"
+    },
+    {
+      "id": "statiq-8800",
+      "name": "Kavali Police Fuel Station",
+      "city": "Kavali (Nellore)",
+      "state": "Andhra Pradesh",
+      "coordinates": {
+        "lat": 14.912063,
+        "lng": 79.980796
+      },
+      "address": "SRI POTTI SRIRAMULU, Nellore, Andhra Pradesh, 524201, India",
+      "equipment": [
+        {
+          "connectorType": "CCS2",
+          "sourcePowerKw": 120,
+          "sourceQuantity": 2
+        }
+      ],
+      "operator": "Statiq listing",
+      "listingProvider": "Statiq",
+      "sourceUrl": "https://www.statiq.in/KAVALI-POLICE-FUEL-STATION-ev-charging-station-id-8800",
+      "locationSource": "statiq_listing_coordinates",
+      "checkedAt": "2026-11-27T19:02:36Z",
+      "listedAccessHours": "24 hours"
+    },
+    {
+      "id": "zeon-ongole-guntur-chennai-hwy",
+      "name": "Zeon Charging, Guntur–Chennai Highway",
+      "city": "Ongole",
+      "state": "Andhra Pradesh",
+      "coordinates": {
+        "lat": 15.464456431642164,
+        "lng": 80.04808384392803
+      },
+      "address": "Guntur–Chennai Highway, Ongole 523272",
+      "equipment": [
+        {
+          "connectorType": "CCS2",
+          "sourcePowerKw": 120,
+          "sourceQuantity": 2
+        }
+      ],
+      "operator": "Zeon Charging",
+      "listingProvider": "Zeon Charging",
+      "sourceUrl": "https://zeoncharging.com/ev-charging-ongole-zeon-charging-guntur-chennai-hwy-ongole-523272",
+      "locationSource": "zeon_listing_directions",
+      "checkedAt": "2026-11-27T19:02:36Z",
+      "listedAccessHours": "24 hours"
+    },
+    {
+      "id": "statiq-12187",
+      "name": "Krishna Volvo Vijayawada (Public)",
+      "city": "Vijayawada",
+      "state": "Andhra Pradesh",
+      "coordinates": {
+        "lat": 16.510724,
+        "lng": 80.729307
+      },
+      "address": "Door No - 66/1, Airport Road, Opp to Sri Chaitanya Colleges, Main Road Nidamanuru, Door No - 66/1, Airport Road, Opp to Sri Chaitanya Colleges, Main Road Nidamanuru, Vijayawada, Andhra Pradesh, 521104, Vijayawada, Andhra Pradesh, 521104, India",
+      "equipment": [
+        {
+          "connectorType": "CCS2",
+          "sourcePowerKw": 120,
+          "sourceQuantity": 2
+        }
+      ],
+      "operator": "Statiq listing",
+      "listingProvider": "Statiq",
+      "sourceUrl": "https://www.statiq.in/Krishna-Volvo-Vijayawada-%28Public%29-ev-charging-station-id-12187",
+      "locationSource": "statiq_listing_coordinates",
+      "checkedAt": "2026-11-27T19:02:36Z",
+      "listedAccessHours": "24 hours"
+    },
+    {
+      "id": "statiq-8786",
+      "name": "GSR Vana Durga Filling Station",
+      "city": "Vijayawada",
+      "state": "Andhra Pradesh",
+      "coordinates": {
+        "lat": 16.538783,
+        "lng": 80.589259
+      },
+      "address": "NTR, Vijayawada, Andhra Pradesh, 521225, India",
+      "equipment": [
+        {
+          "connectorType": "CCS2",
+          "sourcePowerKw": 120,
+          "sourceQuantity": 2
+        }
+      ],
+      "operator": "Statiq listing",
+      "listingProvider": "Statiq",
+      "sourceUrl": "https://www.statiq.in/GSR-VANA-DURGA-FILLING-ST-ev-charging-station-id-8786",
+      "locationSource": "statiq_listing_coordinates",
+      "checkedAt": "2026-11-27T19:02:36Z",
+      "listedAccessHours": "24 hours"
+    },
+    {
+      "id": "statiq-10728",
+      "name": "Motilal Rupchand",
+      "city": "Kovvur (East Godavari)",
+      "state": "Andhra Pradesh",
+      "coordinates": {
+        "lat": 17.022984,
+        "lng": 81.724373
+      },
+      "address": "EAST GODAVARI, East Godavari Dist., Andhra Pradesh, 534350, India",
+      "equipment": [
+        {
+          "connectorType": "CCS2",
+          "sourcePowerKw": 60,
+          "sourceQuantity": 2
+        }
+      ],
+      "operator": "Statiq listing",
+      "listingProvider": "Statiq",
+      "sourceUrl": "https://www.statiq.in/MOTILAL-RUPCHAND-ev-charging-station-id-10728",
+      "locationSource": "statiq_listing_coordinates",
+      "checkedAt": "2026-11-27T19:02:36Z",
+      "listedAccessHours": "24 hours"
+    },
+    {
+      "id": "statiq-12744",
+      "name": "Nalam Appalaraju",
+      "city": "Rajahmundry",
+      "state": "Andhra Pradesh",
+      "coordinates": {
+        "lat": 17.012129,
+        "lng": 81.782255
+      },
+      "address": "Gandhipuram-1, Rajahmundry, Andhra Pradesh, 533103, India",
+      "equipment": [
+        {
+          "connectorType": "CCS2",
+          "sourcePowerKw": 30,
+          "sourceQuantity": 1
+        }
+      ],
+      "operator": "HPCL / Axonify",
+      "listingProvider": "Statiq",
+      "sourceUrl": "https://www.statiq.in/HPCL-Nalam-appalaraju-ev-charging-station-id-12744",
+      "locationSource": "statiq_listing_coordinates",
+      "checkedAt": "2026-11-27T19:02:36Z",
+      "listedAccessHours": "24 hours",
+      "additionalSources": [
+        {
+          "sourceUrl": "https://www.hindustanpetroleum.com/pages/ev-charging",
+          "reference": "HPCL SAP 41051862",
+          "checkedAt": "2026-11-27T19:02:36Z"
+        }
+      ]
+    },
+    {
+      "id": "statiq-11094",
+      "name": "DSR Energy Station",
+      "city": "Yelamanchili (Anakapalli)",
+      "state": "Andhra Pradesh",
+      "coordinates": {
+        "lat": 17.54561,
+        "lng": 82.8377
+      },
+      "address": "yeraavaram, Yelaminchili , Anakapalli, Andhrapradesh - 531055, Visakhapatnam, Andhra Pradesh, 531055, India",
+      "equipment": [
+        {
+          "connectorType": "CCS2",
+          "sourcePowerKw": 120,
+          "sourceQuantity": 2
+        }
+      ],
+      "operator": "Statiq listing",
+      "listingProvider": "Statiq",
+      "sourceUrl": "https://www.statiq.in/DSR-ENERGY-STATION-ev-charging-station-id-11094",
+      "locationSource": "statiq_listing_coordinates",
+      "checkedAt": "2026-11-27T19:02:36Z",
+      "listedAccessHours": "24 hours"
+    },
+    {
+      "id": "statiq-10750",
+      "name": "Vizag Automobiles Service Station",
+      "city": "Visakhapatnam",
+      "state": "Andhra Pradesh",
+      "coordinates": {
+        "lat": 17.832658,
+        "lng": 83.358173
+      },
+      "address": "VISAKHAPATNAM, Visakhapatnam, Andhra Pradesh, 530040, India",
+      "equipment": [
+        {
+          "connectorType": "CCS2",
+          "sourcePowerKw": 120,
+          "sourceQuantity": 2
+        }
+      ],
+      "operator": "Statiq listing",
+      "listingProvider": "Statiq",
+      "sourceUrl": "https://www.statiq.in/VIZAG-AUTOMOBILES-SERVICE-STATION-ev-charging-station-id-10750",
+      "locationSource": "statiq_listing_coordinates",
+      "checkedAt": "2026-11-27T19:02:36Z",
+      "listedAccessHours": "24 hours"
+    },
+    {
+      "id": "statiq-8946",
+      "name": "Lakshmi Hyundai",
+      "city": "Visakhapatnam",
+      "state": "Andhra Pradesh",
+      "coordinates": {
+        "lat": 17.684057,
+        "lng": 83.191151
+      },
+      "address": "AP | Visakhapatnam | Lakshmi Hyundai, Visakhapatnam, Andhra Pradesh, 530026, India",
+      "equipment": [
+        {
+          "connectorType": "CCS2",
+          "sourcePowerKw": 120,
+          "sourceQuantity": 2
+        }
+      ],
+      "operator": "Statiq listing",
+      "listingProvider": "Statiq",
+      "sourceUrl": "https://www.statiq.in/AP-%7C-Visakhapatnam-%7C-Lakshmi-Hyundai-ev-charging-station-id-8946",
+      "locationSource": "statiq_listing_coordinates",
+      "checkedAt": "2026-11-27T19:02:36Z",
+      "listedAccessHours": "24 hours"
+    },
+    {
+      "id": "statiq-12206",
+      "name": "BP Ghar Kannevalasa",
+      "city": "Srikakulam",
+      "state": "Andhra Pradesh",
+      "coordinates": {
+        "lat": 18.534513,
+        "lng": 84.166377
+      },
+      "address": "123, KANNEVALASA, KOTABOMMALI MANDAL, KANNEVALASA, SRIKAKULAM, 532195, Srikakulam, Andhra Pradesh, 532195, India",
+      "equipment": [
+        {
+          "connectorType": "CCS2",
+          "sourcePowerKw": 120,
+          "sourceQuantity": 2
+        }
+      ],
+      "operator": "BPCL / Statiq listing",
+      "listingProvider": "Statiq",
+      "sourceUrl": "https://www.statiq.in/bp-ghar-kannevalasa-ev-charging-station-id-12206",
+      "locationSource": "statiq_listing_coordinates",
+      "checkedAt": "2026-11-27T19:02:36Z",
+      "listedAccessHours": "24 hours"
+    },
+    {
+      "id": "statiq-12217",
+      "name": "Shanti Filling Station",
+      "city": "Ichchapuram",
+      "state": "Andhra Pradesh",
+      "coordinates": {
+        "lat": 19.029866,
+        "lng": 84.619084
+      },
+      "address": "123, JADUPUDI, KANCHILI MANDAL, ICHAPURAM, SRIKAKULAM, 532290, Vizag, Andhra Pradesh, 532290, India",
+      "equipment": [
+        {
+          "connectorType": "CCS2",
+          "sourcePowerKw": 120,
+          "sourceQuantity": 2
+        }
+      ],
+      "operator": "Statiq listing",
+      "listingProvider": "Statiq",
+      "sourceUrl": "https://www.statiq.in/shanti-filling-station-ev-charging-station-id-12217",
+      "locationSource": "statiq_listing_coordinates",
+      "checkedAt": "2026-11-27T19:02:36Z",
+      "listedAccessHours": "24 hours"
+    },
+    {
+      "id": "statiq-7126",
+      "name": "Bhagabati Highway Service Station",
+      "city": "Khordha",
+      "state": "Odisha",
+      "coordinates": {
+        "lat": 20.223621,
+        "lng": 85.726762
+      },
+      "address": "KHURDA, Khurda, Odisha, 752055, India",
+      "equipment": [
+        {
+          "connectorType": "CCS2",
+          "sourcePowerKw": 30,
+          "sourceQuantity": 1
+        }
+      ],
+      "operator": "BPCL / Statiq listing",
+      "listingProvider": "Statiq",
+      "sourceUrl": "https://www.statiq.in/2002422-BHAGABATI-HIGHWAY-SERVICE-STATION-ev-charging-station-id-7126",
+      "locationSource": "statiq_listing_coordinates",
+      "checkedAt": "2026-11-27T19:02:36Z",
+      "listedAccessHours": "24 hours",
+      "existingStationId": "ocm-479253"
+    },
+    {
+      "id": "statiq-2054",
+      "name": "Statiq Nexus Esplanade Station",
+      "city": "Bhubaneswar",
+      "state": "Odisha",
+      "coordinates": {
+        "lat": 20.2915,
+        "lng": 85.856018
+      },
+      "address": "Unit No. 32, 721, Puri - Cuttack Road, Bhubaneswar, Odisha, 751010, India",
+      "equipment": [
+        {
+          "connectorType": "CCS2",
+          "sourcePowerKw": 60,
+          "sourceQuantity": 1
+        },
+        {
+          "connectorType": "CCS2",
+          "sourcePowerKw": 60,
+          "sourceQuantity": 1
+        }
+      ],
+      "operator": "Statiq",
+      "listingProvider": "Statiq",
+      "sourceUrl": "https://www.statiq.in/nexus-esplanade-charging-station-ev-charging-station-id-2054",
+      "locationSource": "statiq_listing_coordinates",
+      "checkedAt": "2026-11-27T19:02:36Z",
+      "listedAccessHours": "10:00–21:00 local time",
+      "existingStationId": "ocm-479276"
+    },
+    {
+      "id": "statiq-18111",
+      "name": "Statiq X TATA.ev Murugan Idli Station",
+      "operator": "Statiq / TATA.ev",
+      "city": "Kolar",
+      "state": "Karnataka",
+      "address": "No. 16/1, Kalahastipura, Kolar 563103",
+      "coordinates": {
+        "lat": 13.136732,
+        "lng": 78.192969
+      },
+      "equipment": [
+        {
+          "connectorType": "CCS2",
+          "sourcePowerKw": 240,
+          "sourceQuantity": 2
+        },
+        {
+          "connectorType": "CCS2",
+          "sourcePowerKw": 240,
+          "sourceQuantity": 2
+        }
+      ],
+      "listingProvider": "Statiq",
+      "sourceUrl": "https://www.statiq.in/statiq-x-tata-ev-murugan-idli-station-ev-charging-station-id-18111",
+      "checkedAt": "2026-11-27T19:06:02Z",
+      "listedAccessHours": "24 hours",
+      "locationSource": "statiq_listing_coordinates"
+    },
+    {
+      "id": "statiq-4164",
+      "name": "Tata Power at Dion Automotives",
+      "operator": "Tata Power",
+      "city": "Brahmapur",
+      "state": "Odisha",
+      "address": "AH45, Ankuli, Brahmapur, Odisha 760010",
+      "coordinates": {
+        "lat": 19.298988,
+        "lng": 84.831762
+      },
+      "equipment": [
+        {
+          "connectorType": "CCS2",
+          "sourcePowerKw": 25,
+          "sourceQuantity": 1
+        },
+        {
+          "connectorType": "CHAdeMO",
+          "sourcePowerKw": 25,
+          "sourceQuantity": 1
+        }
+      ],
+      "listingProvider": "Statiq",
+      "sourceUrl": "https://www.statiq.in/tata-power-tml-dion-automotives-25kw-ev-charging-station-id-4164",
+      "locationSource": "bee_registry_coordinates",
+      "checkedAt": "2026-11-27T19:06:02Z",
+      "listedAccessHours": "24 hours (listed)",
+      "additionalSources": [
+        {
+          "sourceUrl": "https://www.beeindia.gov.in/WriteReadData/RTF1984/RTF-PDF-e1b78a871e013df5_1776149188.pdf",
+          "reference": "BEE Odisha / Ganjam / Brahmapur, Tata Power Ankuli outlet; 25 kW combo unit. Statiq's charger panel shows a placeholder 0 kW.",
+          "checkedAt": "2026-11-27T19:06:02Z"
+        }
+      ],
+      "coLocatedStationIds": [
+        "ocm-479107"
+      ]
+    },
+    {
+      "id": "statiq-4176",
+      "name": "Tata Power at DN Regalia",
+      "operator": "Tata Power",
+      "city": "Bhubaneswar",
+      "state": "Odisha",
+      "address": "DN Regalia, Patrapada, Bhubaneswar, Odisha 751019",
+      "coordinates": {
+        "lat": 20.240903,
+        "lng": 85.758056
+      },
+      "equipment": [
+        {
+          "connectorType": "CCS2",
+          "sourcePowerKw": 25,
+          "sourceQuantity": 1
+        },
+        {
+          "connectorType": "Type 2",
+          "sourcePowerKw": null,
+          "sourceQuantity": 2
+        }
+      ],
+      "listingProvider": "Statiq",
+      "sourceUrl": "https://www.statiq.in/Tata-Power--DN-Regalia-Mall-%2825kw%29-ev-charging-station-id-4176",
+      "locationSource": "bee_registry_coordinates",
+      "checkedAt": "2026-11-27T19:06:02Z",
+      "listedAccessHours": "24 hours (listed)",
+      "additionalSources": [
+        {
+          "sourceUrl": "https://www.beeindia.gov.in/WriteReadData/RTF1984/RTF-PDF-e1b78a871e013df5_1776149188.pdf",
+          "reference": "BEE Odisha / Khordha / Bhubaneswar, Tata Power DN Regalia Mall; 25 kW CCS-II. Statiq's charger panel shows a placeholder 0 kW.",
+          "checkedAt": "2026-11-27T19:06:02Z"
+        }
+      ],
+      "existingStationId": "ocm-479261"
+    }
+  ],
+  "route": [
+    {
+      "id": "bengaluru-centre",
+      "coordinates": {
+        "lat": 12.9716,
+        "lng": 77.5946
+      }
+    },
+    "zeon-kolar-highway-star",
+    "statiq-6764",
+    "statiq-8337",
+    "statiq-8800",
+    "zeon-ongole-guntur-chennai-hwy",
+    "statiq-12187",
+    "statiq-10728",
+    "statiq-11094",
+    "statiq-10750",
+    "statiq-12206",
+    "statiq-12217",
+    "statiq-4164",
+    "statiq-7126",
+    "statiq-2054",
+    {
+      "id": "bhubaneswar-centre",
+      "coordinates": {
+        "lat": 20.2961,
+        "lng": 85.8245
+      }
+    }
+  ],
+  "backupCandidates": {
+    "statiq-6764": [
+      "zeon-tirupati-ekante-bliss"
+    ],
+    "statiq-8337": [
+      "statiq-8800"
+    ],
+    "statiq-12187": [
+      "statiq-8786"
+    ],
+    "statiq-10728": [
+      "statiq-12744"
+    ],
+    "statiq-11094": [
+      "statiq-8946"
+    ],
+    "statiq-10750": [
+      "statiq-8946"
+    ],
+    "statiq-12206": [
+      "statiq-12217"
+    ],
+    "zeon-kolar-highway-star": [
+      "statiq-18111"
+    ],
+    "zeon-ongole-guntur-chennai-hwy": [
+      "statiq-8800"
+    ],
+    "statiq-4164": [],
+    "statiq-7126": [
+      "statiq-4176"
+    ],
+    "statiq-2054": [
+      "statiq-4176"
+    ]
+  },
+  "routingEvidence": {
+    "provider": "FOSSGIS OSRM car routing / OpenStreetMap",
+    "recordedAt": "2026-11-27T19:07:09Z",
+    "routeUrl": "https://routing.openstreetmap.de/routed-car/route/v1/driving/77.594600,12.971600;78.209359,13.138837;79.435998,13.656372;79.888895,14.077779;79.980796,14.912063;80.048084,15.464456;80.729307,16.510724;81.724373,17.022984;82.837700,17.545610;83.358173,17.832658;84.166377,18.534513;84.619084,19.029866;84.831762,19.298988;85.726762,20.223621;85.856018,20.291500;85.824500,20.296100?overview=false&steps=false&alternatives=false",
+    "totalDrivingKm": 1504.1,
+    "legs": [
+      {
+        "from": "bengaluru-centre",
+        "to": "zeon-kolar-highway-star",
+        "km": 75
+      },
+      {
+        "from": "zeon-kolar-highway-star",
+        "to": "statiq-6764",
+        "km": 173.5
+      },
+      {
+        "from": "statiq-6764",
+        "to": "statiq-8337",
+        "km": 90.2
+      },
+      {
+        "from": "statiq-8337",
+        "to": "statiq-8800",
+        "km": 105.2
+      },
+      {
+        "from": "statiq-8800",
+        "to": "zeon-ongole-guntur-chennai-hwy",
+        "km": 66.6
+      },
+      {
+        "from": "zeon-ongole-guntur-chennai-hwy",
+        "to": "statiq-12187",
+        "km": 170.1
+      },
+      {
+        "from": "statiq-12187",
+        "to": "statiq-10728",
+        "km": 137.5
+      },
+      {
+        "from": "statiq-10728",
+        "to": "statiq-11094",
+        "km": 151.4
+      },
+      {
+        "from": "statiq-11094",
+        "to": "statiq-10750",
+        "km": 91.9
+      },
+      {
+        "from": "statiq-10750",
+        "to": "statiq-12206",
+        "km": 135.4
+      },
+      {
+        "from": "statiq-12206",
+        "to": "statiq-12217",
+        "km": 85.4
+      },
+      {
+        "from": "statiq-12217",
+        "to": "statiq-4164",
+        "km": 44
+      },
+      {
+        "from": "statiq-4164",
+        "to": "statiq-7126",
+        "km": 153.3
+      },
+      {
+        "from": "statiq-7126",
+        "to": "statiq-2054",
+        "km": 20.7
+      },
+      {
+        "from": "statiq-2054",
+        "to": "bhubaneswar-centre",
+        "km": 4.1
+      }
+    ],
+    "stationSnapDistancesM": {
+      "bengaluru-centre": 29.4,
+      "zeon-kolar-highway-star": 12.8,
+      "statiq-6764": 32.4,
+      "statiq-8337": 147.8,
+      "statiq-8800": 30.3,
+      "zeon-ongole-guntur-chennai-hwy": 31.1,
+      "statiq-12187": 6.2,
+      "statiq-10728": 4.6,
+      "statiq-11094": 39.1,
+      "statiq-10750": 32.8,
+      "statiq-12206": 0.8,
+      "statiq-12217": 14.1,
+      "statiq-4164": 45.7,
+      "statiq-7126": 4,
+      "statiq-2054": 47.5,
+      "bhubaneswar-centre": 5.1
+    },
+    "backupTableUrl": "https://routing.openstreetmap.de/routed-car/table/v1/driving/77.594600,12.971600;78.209359,13.138837;79.435998,13.656372;79.888895,14.077779;79.980796,14.912063;80.048084,15.464456;80.729307,16.510724;81.724373,17.022984;82.837700,17.545610;83.358173,17.832658;84.166377,18.534513;84.619084,19.029866;84.831762,19.298988;85.726762,20.223621;85.856018,20.291500;85.824500,20.296100;79.432317,13.625775;80.589259,16.538783;81.782255,17.012129;83.191151,17.684057;78.192969,13.136732;85.758056,20.240903?annotations=distance",
+    "backupLegs": [
+      {
+        "replaces": "statiq-6764",
+        "alternative": "zeon-tirupati-ekante-bliss",
+        "from": "zeon-kolar-highway-star",
+        "to": "statiq-8337",
+        "sharesAdjacentStop": false,
+        "fromKm": 169.8,
+        "toKm": 86.3
+      },
+      {
+        "replaces": "statiq-8337",
+        "alternative": "statiq-8800",
+        "from": "statiq-6764",
+        "to": "zeon-ongole-guntur-chennai-hwy",
+        "sharesAdjacentStop": true,
+        "fromKm": 194.3,
+        "toKm": 66.6
+      },
+      {
+        "replaces": "statiq-12187",
+        "alternative": "statiq-8786",
+        "from": "zeon-ongole-guntur-chennai-hwy",
+        "to": "statiq-10728",
+        "sharesAdjacentStop": false,
+        "fromKm": 160.7,
+        "toKm": 157.4
+      },
+      {
+        "replaces": "statiq-10728",
+        "alternative": "statiq-12744",
+        "from": "statiq-12187",
+        "to": "statiq-11094",
+        "sharesAdjacentStop": false,
+        "fromKm": 148,
+        "toKm": 142.9
+      },
+      {
+        "replaces": "statiq-11094",
+        "alternative": "statiq-8946",
+        "from": "statiq-10728",
+        "to": "statiq-10750",
+        "sharesAdjacentStop": false,
+        "fromKm": 194.4,
+        "toKm": 32.9
+      },
+      {
+        "replaces": "statiq-10750",
+        "alternative": "statiq-8946",
+        "from": "statiq-11094",
+        "to": "statiq-12206",
+        "sharesAdjacentStop": false,
+        "fromKm": 49.1,
+        "toKm": 169.2
+      },
+      {
+        "replaces": "statiq-12206",
+        "alternative": "statiq-12217",
+        "from": "statiq-10750",
+        "to": "statiq-4164",
+        "sharesAdjacentStop": true,
+        "fromKm": 206.5,
+        "toKm": 44
+      },
+      {
+        "replaces": "zeon-kolar-highway-star",
+        "alternative": "statiq-18111",
+        "from": "bengaluru-centre",
+        "to": "statiq-6764",
+        "sharesAdjacentStop": false,
+        "fromKm": 73.2,
+        "toKm": 175.3
+      },
+      {
+        "replaces": "zeon-ongole-guntur-chennai-hwy",
+        "alternative": "statiq-8800",
+        "from": "statiq-8337",
+        "to": "statiq-12187",
+        "sharesAdjacentStop": true,
+        "fromKm": 104.3,
+        "toKm": 236.7
+      },
+      {
+        "replaces": "statiq-7126",
+        "alternative": "statiq-4176",
+        "from": "statiq-4164",
+        "to": "statiq-2054",
+        "sharesAdjacentStop": false,
+        "fromKm": 159.8,
+        "toKm": 15
+      },
+      {
+        "replaces": "statiq-2054",
+        "alternative": "statiq-4176",
+        "from": "statiq-7126",
+        "to": "bhubaneswar-centre",
+        "sharesAdjacentStop": false,
+        "fromKm": 9.7,
+        "toKm": 10.2
+      }
+    ],
+    "gapIfBrahmapurUnavailable": {
+      "from": "statiq-12217",
+      "to": "statiq-7126",
+      "km": 193,
+      "routeUrl": "https://routing.openstreetmap.de/routed-car/route/v1/driving/77.594600,12.971600;78.209359,13.138837;79.435998,13.656372;79.888895,14.077779;79.980796,14.912063;80.048084,15.464456;80.729307,16.510724;81.724373,17.022984;82.837700,17.545610;83.358173,17.832658;84.166377,18.534513;84.619084,19.029866;85.726762,20.223621;85.856018,20.291500;85.824500,20.296100?overview=false&steps=false&alternatives=false",
+      "note": "The checked sources did not establish another distinct public CCS2 site between these waypoints. Current access to Dion Automotives still requires a same-day check."
+    }
+  },
+  "excludedListings": [
+    {
+      "id": "statiq-7130",
+      "reason": "The locator page returned a location but no charger or connector details.",
+      "sourceUrl": "https://www.statiq.in/2002584-MAA-ADISHAKTI-FILLING-STATION-ev-charging-station-id-7130"
+    },
+    {
+      "id": "statiq-7120",
+      "reason": "The panel displayed its sole CCS2 connector as faulted when checked.",
+      "sourceUrl": "https://www.statiq.in/2002031-BP-ONGOLE-ev-charging-station-id-7120"
+    },
+    {
+      "id": "statiq-12559",
+      "reason": "The panel displayed both CCS2 connectors as faulted when checked.",
+      "sourceUrl": "https://www.statiq.in/ID%28s1z46v%29Sri-dattathreya-filling-station-ev-charging-station-id-12559"
+    },
+    {
+      "id": "statiq-12108",
+      "reason": "The panel displayed both CCS2 connectors as faulted when checked.",
+      "sourceUrl": "https://www.statiq.in/AP-%7C-Vizag-%7C-Mango-Hyundai-ev-charging-station-id-12108"
+    },
+    {
+      "id": "statiq-6950",
+      "reason": "The locator panel listed two Type 2 AC connectors.",
+      "sourceUrl": "https://www.statiq.in/Vijayawada-Club-ev-charging-station-id-6950"
+    }
+  ]
+}
