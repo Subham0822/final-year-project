@@ -1,232 +1,90 @@
 # VoltPath AI
 
-VoltPath AI is a topic-focused EV routing application that recommends routes using:
+VoltPath AI is a final-year project prototype for planning intercity EV trips in India. It ranks routes using road distance, departure time, vehicle and battery constraints, compatible charging locations, and estimated charging costs and waits. The viva is a progress checkpoint. See the [acceptance plan and evidence](docs/acceptance.md) for the checks completed and the criteria still open.
 
-- distance
-- time of day
-- charging-station location and reachability
-- forecasted charging availability
-- dynamic charging prices
+## What the checkpoint supports
 
-The project is split into:
+- Direct, one-stop and two-stop candidates in the primary planner. A separate fallback planner can attempt longer charging chains. Route feasibility depends on the vehicle, the planned legs and the catalog coverage.
+- Balanced, fastest and cheapest ranking, with a map and battery and charging estimates.
+- Google Routes when configured, with OSRM and heuristic fallback. Provider road geometry and approximate geometry can both appear, independently of whether the battery model finds a route feasible.
+- Time-of-day estimates based on arrival time, demand profiles and a historical traffic-volume model or its heuristic fallback.
 
-- a `Next.js` frontend and thin API adapter layer
-- a Python microservice backend behind an API gateway
-- live Open Charge Map integration with seeded fallback data
-- PostgreSQL/PostGIS schema for geo-ready persistence
+## Data and estimates
 
-## Core features
+| Output | Evidence at the checkpoint |
+| --- | --- |
+| Charger location and connector | The data service reads a local JSON catalog. The bundled Open Charge Map India snapshot was imported on 25 August 2026 and contains 1,872 station records. |
+| Reported operational status | The snapshot marks 1,851 stations operational. Those entries reflect the registry snapshot. Current operator status, opening hours and compatible-port occupancy require separate verification. |
+| Price | The import classified 1,090 base-price entries as source-derived and 782 as estimated. The forecast applies a simulated time-of-day adjustment even when the base price came from the registry. A current tariff requires a timestamped operator source with clear currency and units. |
+| Available ports, wait and forecast price | The current forecasting path derives these from profiles and assumptions. It returns `isSimulated: true`. The forecast timestamp represents projected arrival. Forecast confidence is a model score. |
+| Road distance and time | Google Routes or OSRM may provide road geometry, distance and time. Heuristic fallback values are approximate. Historical traffic modeling and simulator scenarios do not observe conditions during the trip. |
+| Trip outcomes | The gateway writes recommendations, selections and submitted outcomes to local SQLite. Reported outcomes may support later evaluation when they can be matched to the original predictions. The checkpoint Compose file does not mount the gateway's SQLite directory. |
 
-- route planning between Indian cities
-- EV-specific trip inputs: SOC, reserve SOC, battery capacity, efficiency, charging power
-- ranked route recommendations
-- direct, one-stop, and two-stop route generation
-- live corridor-based charging-station discovery
-- connector compatibility filtering across route planning and nearby-station lookup
-- real-time operational status ingestion when the upstream provider exposes it
-- derived reliability scoring based on verification freshness, operational status, and port redundancy
-- time-sensitive availability and price forecasting
-- ML-backed availability classification/regression and price regression
-- Google Routes API when configured, with OSRM and heuristic fallback
-- profile-driven station forecasting using hour, weekday, reliability, and corridor behavior
-- explainable scoring for distance, time, price, and availability
-- map-based route and charging-stop visualization
+The legacy code in `services/ai/` and the Open Charge Map import script are separate from the running station-data path. The active data service uses `data/stations.india.json` or a file explicitly configured with `STATION_DATASET_PATH`.
 
-## Project structure
+## Run the app locally
 
-```text
-app/                        Next.js app router pages and API routes
-components/                 React UI and map components
-lib/                        shared TypeScript routing logic and gateway adapters
-data/                       seeded station dataset
-services/api_gateway/       frontend-facing API gateway
-services/data_service/      station catalog and geo lookup service
-services/forecasting_service/ charging forecast service with Redis caching
-services/routing_service/   route orchestration service
-services/platform/          shared Python domain logic
-services/ai/                legacy single-service AI module
-infra/                      PostGIS schema
+Install the frontend dependencies from the repository root with `npm ci`. Run `npm run dev` for the Next.js frontend, which usually serves on port 3000. It needs the Python API gateway at `http://127.0.0.1:8000` by default. Set the server-side `API_GATEWAY_URL` if your gateway uses another address.
+
+Choose one way to run the backend:
+
+### Docker Compose
+
+```sh
+docker compose up --build api-gateway
 ```
 
-## Scalable backend architecture
+Compose starts the gateway and its dependencies, including Redis. The database service is optional for this checkpoint. Its PostGIS schema is available for future integration, and the active station catalog and telemetry use JSON and SQLite respectively. Docker Desktop supplies the Docker engine.
 
-The backend is now split into independently deployable services:
+### Python in terminals
 
-- `api-gateway`: single entry point used by the frontend
-- `data-service`: serves station catalog and nearby-station queries
-- `forecasting-service`: predicts charger availability, wait time, and price
-- `routing-service`: composes data and forecast responses into route recommendations
+Create a virtual environment and install the Python dependencies:
 
-Production-oriented upgrades included in this refactor:
-
-- API gateway pattern for frontend traffic
-- Redis-backed caching for forecast and route responses
-- service-level health endpoints for readiness checks
-- Dockerized backend orchestration for local and deployment parity
-
-## Run the frontend
-
-1. Install dependencies:
-
-```bash
-npm install
-```
-
-2. Start Next.js:
-
-```bash
-npm run dev
-```
-
-The frontend calls the API gateway when it is running. If the gateway is unavailable, the Next.js API routes still fall back to the local TypeScript routing engine so the app remains usable in development.
-
-To enable more realistic road distances and travel times, set:
-
-```bash
-OSRM_URL=https://router.project-osrm.org
-```
-
-To enable live charging-station data from Open Charge Map, optionally set:
-
-```bash
-OPEN_CHARGE_MAP_API_KEY=your_api_key
-OPEN_CHARGE_MAP_COUNTRY_CODE=IN
-```
-
-If OSRM is unavailable, the app falls back automatically to the local heuristic route model.
-If the live station feed is unavailable, the app falls back automatically to the bundled seed dataset.
-
-## Run the backend microservices
-
-1. Create a virtual environment if you want:
-
-```bash
+```sh
 python3 -m venv .venv
 source .venv/bin/activate
+python -m pip install -r services/requirements.txt
 ```
 
-2. Install Python dependencies:
+Run one command per terminal from the repository root with the environment active:
 
-```bash
-python3 -m pip install -r services/requirements.txt
-```
-
-3. Start the backend services in separate terminals:
-
-```bash
+```sh
 uvicorn services.data_service.main:app --reload --port 8001
 uvicorn services.forecasting_service.main:app --reload --port 8002
 uvicorn services.routing_service.main:app --reload --port 8003
 uvicorn services.api_gateway.main:app --reload --port 8000
 ```
 
-The API gateway exposes:
+Redis can be supplied separately. The services continue with Redis caching disabled when Redis is unavailable. The full Compose stack and these terminals use the same ports, so running both together can cause address conflicts.
 
-- `POST /route/recommend`
-- `GET /stations/nearby`
-- `GET /forecast/station/{id}`
+### Optional Google Routes setup
 
-Each backend service also exposes its own `/health` endpoint for readiness checks and infrastructure monitoring.
+For Compose, copy `.env.example` to the ignored `.env` file and set `ROUTING_PROVIDER=google` and the backend-only `GOOGLE_MAPS_API_KEY` there. For the terminal setup, export the key and provider in the routing service's terminal before starting it. The other services and Next.js do not need the key. Use `ROUTING_PROVIDER=osrm` or leave the key empty to use the OSRM/heuristic path. Keep provider credentials in the local runtime configuration. The routing service also accepts `GOOGLE_ROUTES_URL`, `GOOGLE_ROUTES_TIMEOUT_SECONDS`, `OSRM_URL` and `OSRM_TIMEOUT_SECONDS`. See `.env.example` for the checkpoint defaults and variable names.
 
-### Configure Google Routes locally
+## Health checks and tests
 
-Google Routes is backend-only and is used only by `routing-service`. The Next.js client must never receive this key.
+- Gateway health is at `http://127.0.0.1:8000/health` and the frontend adapter health is at `http://localhost:3000/api/health`. Check the reported dependency statuses.
+- The gateway serves `POST /route/recommend`, `GET /stations/nearby` and `GET /forecast/station/{id}`. See the [gateway API schema](docs/openapi.gateway.json) for request shapes.
+- From the repository root, run the platform and frontend regression suites:
 
-1. Create your local environment file. It is ignored by Git:
-
-```bash
-cp .env.example .env
+```sh
+env -u GOOGLE_MAPS_API_KEY -u OPEN_CHARGE_MAP_API_KEY \
+  REDIS_URL=redis://127.0.0.1:1/0 OSRM_URL=http://127.0.0.1:1 \
+  python3 -m unittest discover -s services/platform/tests
+node --experimental-strip-types --test tests/route-feasibility.test.mjs
 ```
 
-2. Set these values in `.env`:
+The Node test command was checked with Node 22.11.0. The platform checks exercise mocks and local fixtures and require no live account.
 
-```env
-ROUTING_PROVIDER=google
-GOOGLE_MAPS_API_KEY=your_google_routes_api_key
-GOOGLE_ROUTES_URL=https://routes.googleapis.com/directions/v2:computeRoutes
-GOOGLE_ROUTES_TIMEOUT_SECONDS=8.0
-```
+## Project layout
 
-Leave `GOOGLE_MAPS_API_KEY` empty to disable Google and use the OSRM/heuristic fallback.
-
-3. Recommended: start the Docker Compose stack:
-
-```bash
-docker compose up --build
-```
-
-Docker Compose injects `GOOGLE_MAPS_API_KEY` only into the `routing-service` container. The `api-gateway`, `data-service`, and `forecasting-service` containers do not receive it.
-
-4. For non-Docker development, do not source `.env` in a shell that also starts Next.js if you need strict process isolation. Start the routing service in its own terminal with the key exported only there:
-
-```bash
-export ROUTING_PROVIDER=google
-export GOOGLE_MAPS_API_KEY='your_google_routes_api_key'
-uvicorn services.routing_service.main:app --reload --port 8003
-```
-
-Next.js only exposes variables prefixed with `NEXT_PUBLIC_`. Do not rename this key to `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY`, and do not reference it from `app/`, `components/`, or `lib/`.
-
-5. Configure the Google Cloud key with these restrictions:
-
-- enable the Routes API for the Google Cloud project
-- restrict the key to the Routes API only
-- use server IP restrictions, not browser HTTP-referrer restrictions
-- verify the key value locally; the application does not validate it with a network request
-
-The routing service validates `ROUTING_PROVIDER`, the HTTPS Routes URL, the timeout range, and basic API-key formatting at startup. Invalid configuration fails fast, and validation messages never include the API-key value.
-
-## Run tests
-
-```bash
-python3 -m unittest discover services/ai/tests
-```
-
-## Database and cache
-
-The repo includes:
-
-- `docker-compose.yml` for PostgreSQL/PostGIS, Redis, and all backend services
-- `infra/schema.sql` with a starter geo-aware schema
-
-Start infrastructure with:
-
-```bash
-docker compose up -d api-gateway data-service forecasting-service routing-service postgres redis
-```
-
-Set the frontend gateway URL with:
-
-```bash
-API_GATEWAY_URL=http://127.0.0.1:8000
-```
-
-## Recommended next upgrades
-
-- replace simulated telemetry with real charger utilization and tariff history
-- connect data-service to PostgreSQL/PostGIS instead of the seeded JSON file
-- use live routing geometry from OSRM, Mapbox Directions, or OpenRouteService
-- feed logged predictions back into periodic retraining and actual-vs-predicted evaluation
-
-## Repository standards
-
-This repository includes:
-
-- `LICENSE` (MIT)
-- `CODE_OF_CONDUCT.md`
-- `CONTRIBUTING.md`
-- `SECURITY.md`
-- GitHub issue and pull request templates in `.github/`
-
-## Publish to GitHub
-
-If you are starting from a local folder:
-
-```bash
-git init
-git add .
-git commit -m "Initial commit"
-git branch -M main
-git remote add origin <your-github-repo-url>
-git push -u origin main
-```
+| Path | Purpose |
+| --- | --- |
+| `app/`, `components/`, `lib/` | Next.js UI, shared types and API adapters |
+| `data/` | Bundled station snapshot |
+| `services/api_gateway/` | Frontend-facing API and telemetry |
+| `services/data_service/` | Station catalog and lookup |
+| `services/forecasting_service/` | Profile-based charging estimates |
+| `services/routing_service/`, `services/platform/` | Route orchestration and shared domain logic |
+| `services/ai/` | Legacy single-service engine and historical traffic-model code |
+| `infra/` | Starter PostgreSQL/PostGIS schema |
