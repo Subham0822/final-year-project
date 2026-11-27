@@ -1,28 +1,29 @@
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 
 class Coordinates(BaseModel):
-    lat: float
-    lng: float
+    lat: float = Field(ge=-90, le=90)
+    lng: float = Field(ge=-180, le=180)
     label: str | None = None
 
 
 class VehicleInput(BaseModel):
-    batteryCapacityKwh: float = Field(gt=0)
-    efficiencyKmPerKwh: float = Field(gt=0)
-    maxChargingPowerKw: float = Field(gt=0)
-    connectorType: str
+    batteryCapacityKwh: float = Field(gt=0, allow_inf_nan=False)
+    efficiencyKmPerKwh: float = Field(gt=0, allow_inf_nan=False)
+    maxChargingPowerKw: float = Field(gt=0, allow_inf_nan=False)
+    connectorType: str = Field(pattern=r"\S")
 
 
 class OptimizationPreferences(BaseModel):
-    time: float = Field(default=32, ge=0)
-    cost: float = Field(default=24, ge=0)
-    batteryUsage: float = Field(default=24, ge=0)
-    waitTime: float = Field(default=20, ge=0)
+    time: float = Field(default=32, ge=0, allow_inf_nan=False)
+    cost: float = Field(default=24, ge=0, allow_inf_nan=False)
+    batteryUsage: float = Field(default=24, ge=0, allow_inf_nan=False)
+    waitTime: float = Field(default=20, ge=0, allow_inf_nan=False)
 
 
 class LiveContext(BaseModel):
@@ -42,6 +43,14 @@ class TripRequest(BaseModel):
     preferences: OptimizationPreferences | None = None
     simulationScenario: Literal["baseline", "peak_traffic", "high_station_demand", "price_surge"] = "baseline"
     liveContext: LiveContext | None = None
+
+    @field_validator("departureTime")
+    @classmethod
+    def valid_departure(cls, value: str) -> str:
+        if "T" not in value and " " not in value:
+            raise ValueError("departureTime requires date and time")
+        datetime.fromisoformat(value.replace("Z", "+00:00"))
+        return value
 
     @model_validator(mode='after')
     def check_starting_soc_greater_than_reserve(self) -> 'TripRequest':

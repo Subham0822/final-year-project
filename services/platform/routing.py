@@ -4,15 +4,15 @@ import math
 from datetime import UTC, datetime, timedelta
 from typing import Any, Callable
 
-from .domain import average_speed, clamp, heuristic_segment, parse_datetime, road_distance_km, route_segment, route_waypoints
+from .domain import average_speed, clamp, haversine_distance_km, heuristic_segment, parse_datetime, road_distance_km, route_segment, route_waypoints
 from .models import TripRequest
 
 FALLBACK_EXPLANATION = (
     "Generated using fallback routing because complete charging coverage was unavailable."
 )
-MAX_FALLBACK_STOPS = 18
-MAX_FIRST_LEG_CANDIDATES = 10
-MAX_SECOND_LEG_CANDIDATES = 8
+MAX_ROAD_CHECKS = 36
+MAX_STOPS = 18
+MAX_EXPANSIONS = 128
 
 
 def _sanitize_for_json(obj: Any) -> Any:
@@ -71,9 +71,8 @@ def route_variant(stops: list[dict[str, Any]]) -> str:
 
 
 def route_objectives(route: dict[str, Any], request: TripRequest) -> dict[str, float]:
-    drive_energy_kwh = route["totalDistanceKm"] / request.vehicle.efficiencyKmPerKwh
-    charge_energy_kwh = sum(stop["chargedEnergyKwh"] for stop in route["stops"])
-    battery_usage_kwh = round(max(drive_energy_kwh, charge_energy_kwh or drive_energy_kwh), 2)
+    drive_energy_kwh = route.get("drivingEnergyKwh", route["totalDistanceKm"] / request.vehicle.efficiencyKmPerKwh)
+    battery_usage_kwh = round(drive_energy_kwh, 2)
     battery_usage_percent = round(min(100, (battery_usage_kwh / request.vehicle.batteryCapacityKwh) * 100), 1)
     return {
         "timeMinutes": route["totalTravelMinutes"],
@@ -137,6 +136,16 @@ def finalize_routes(routes: list[dict[str, Any]], request: TripRequest) -> list[
         routes.sort(key=lambda route: (route["totalChargingCost"], route["totalTravelMinutes"]))
     elif request.mode == "fastest":
         routes.sort(key=lambda route: (route["totalTravelMinutes"], route["totalChargingCost"]))
+    else:
+        prefs = optimization_preferences(request)
+        metrics = [route_objectives(route, request) for route in routes]
+        for route, values in zip(routes, metrics):
+            penalty = 0.0
+            for key, objective in (("time", "timeMinutes"), ("cost", "cost"), ("batteryUsage", "batteryUsageKwh"), ("waitTime", "waitTimeMinutes")):
+                column = [item[objective] for item in metrics]
+                penalty += prefs[key] * normalize_score(values[objective], min(column), max(column))
+            route["score"] = round(100 - penalty, 2)
+        routes.sort(key=lambda route: -route["score"])
     # Keep feasible routes ahead of previews while preserving the mode's ordering.
     routes.sort(key=lambda route: route.get("feasible", True), reverse=True)
 
@@ -209,19 +218,31 @@ def build_stop(
     next_leg_distance_km: float,
     forecast: dict[str, Any],
 ) -> dict[str, Any] | None:
-    full_range = full_range_km(request)
-    arrival_soc = round(current_soc - (segment_distance_km / full_range) * 100, 2)
-    if arrival_soc <= request.reserveSoc:
-        return None
+    span = full_range_km(request)
+    arrival = current_soc - segment_distance_km / span * 100
+    stop = charge_for_leg(request, station, arrival, next_leg_distance_km / span * 100, forecast)
+    if stop:
+        stop.update(arrivalSoc=round(arrival, 2), departureSoc=round(stop["departureSoc"], 2))
+    return stop
 
-    if not station_matches_connector(station, request.vehicle.connectorType) or forecast["availablePorts"] <= 0:
-        return None
 
-    required_departure_soc = clamp(
-        request.reserveSoc + (next_leg_distance_km / full_range) * 100 + 12,
-        request.reserveSoc + 8,
-        92,
-    )
+def eligible(station, connector):
+    status = str(station.get("liveStatus") or "").lower()
+    return (station_matches_connector(station, connector)
+            and station.get("isOperational") is not False
+            and station.get("liveStatusTypeId") not in {30, 100, 150, 200}
+            and not any(word in status for word in ("closed", "planned", "unavailable", "not operational", "decommission", "offline"))
+            and station.get("availablePorts") != 0
+            and (station.get("totalPorts") or 0) > 0
+            and (station.get("maxPowerKw") or 0) > 0)
+
+
+def charge_for_leg(request, station, arrival_soc, required_soc, forecast):
+    if (arrival_soc < request.reserveSoc - 1e-9 or required_soc + request.reserveSoc > 100 + 1e-9
+            or not eligible(station, request.vehicle.connectorType)
+            or not forecast or (forecast.get("availablePorts") or 0) <= 0):
+        return None
+    required_departure_soc = max(arrival_soc, min(100, request.reserveSoc + required_soc + 12))
     charged_energy = max(0, (required_departure_soc - arrival_soc) / 100 * request.vehicle.batteryCapacityKwh)
     charging_power = min(request.vehicle.maxChargingPowerKw, station["maxPowerKw"])
     charging_minutes = round((charged_energy / charging_power) * 60 * 1.12) if charged_energy > 0 else 0
@@ -230,148 +251,13 @@ def build_stop(
     return {
         "station": station,
         "arrivalSoc": arrival_soc,
-        "departureSoc": round(required_departure_soc, 2),
+        "departureSoc": required_departure_soc,
         "chargedEnergyKwh": round(charged_energy, 2),
         "chargingMinutes": charging_minutes,
         "chargingCost": charging_cost,
         "waitMinutes": forecast["predictedWaitMinutes"],
         "forecast": forecast,
     }
-
-
-def default_forecast(station: dict[str, Any]) -> dict[str, Any]:
-    ports = int(station.get("totalPorts", 4) or 4)
-    reliability = float(station.get("reliabilityScore", 0.8))
-    base_price = float(station.get("basePricePerKwh", 20))
-    return {
-        "stationId": station["id"],
-        "availablePorts": max(1, ports // 2),
-        "availabilityRatio": round(clamp(reliability, 0.55, 0.95), 2),
-        "predictedWaitMinutes": 12,
-        "currentPricePerKwh": base_price,
-        "predictedPricePerKwh": round(base_price * float(station.get("priceSensitivity", 1)), 2),
-        "trafficMultiplier": 1.0,
-        "timestamp": datetime.now(UTC).isoformat(),
-        "confidence": 0.7,
-        "demandIndex": 0.5,
-    }
-
-
-def resolve_stop_forecast(
-    station: dict[str, Any],
-    offset_minutes: float,
-    forecast_resolver: Callable[[str, float], dict[str, Any] | None],
-) -> dict[str, Any]:
-    forecast = forecast_resolver(station["id"], offset_minutes)
-    if forecast and forecast.get("availablePorts", 0) > 0:
-        return forecast
-    return default_forecast(station)
-
-
-def limit_corridor_stations(
-    origin: dict[str, float],
-    destination: dict[str, float],
-    stations: list[dict[str, Any]],
-    *,
-    connector_type: str,
-    max_range_km: float,
-    limit: int,
-    min_progress: float = 0.0,
-) -> list[dict[str, Any]]:
-    eligible = [
-        station
-        for station in stations
-        if station_matches_connector(station, connector_type)
-        and road_distance_km(origin, station["coordinates"]) <= max_range_km
-        and path_progress(origin, destination, station["coordinates"]) >= min_progress
-    ]
-    eligible.sort(
-        key=lambda station: (
-            path_progress(origin, destination, station["coordinates"]),
-            road_distance_km(origin, station["coordinates"]),
-        )
-    )
-    return eligible[:limit]
-
-
-def path_progress(origin: dict[str, float], destination: dict[str, float], point: dict[str, float]) -> float:
-    """Fraction of straight-line origin→destination at which point lies (0–1)."""
-    dlat = destination["lat"] - origin["lat"]
-    dlng = destination["lng"] - origin["lng"]
-    length_sq = dlat * dlat + dlng * dlng
-    if length_sq < 1e-12:
-        return 1.0
-    return clamp(
-        ((point["lat"] - origin["lat"]) * dlat + (point["lng"] - origin["lng"]) * dlng) / length_sq,
-        0.0,
-        1.0,
-    )
-
-
-def straight_line_geometry(waypoints: list[dict[str, float]], segments_per_leg: int = 10) -> list[dict[str, float]]:
-    if not waypoints:
-        return []
-    if len(waypoints) == 1:
-        return [waypoints[0]]
-
-    geometry: list[dict[str, float]] = []
-    for start, end in zip(waypoints, waypoints[1:]):
-        for step in range(segments_per_leg):
-            if step == 0 and geometry:
-                continue
-            ratio = step / segments_per_leg
-            geometry.append(
-                {
-                    "lat": round(start["lat"] + (end["lat"] - start["lat"]) * ratio, 6),
-                    "lng": round(start["lng"] + (end["lng"] - start["lng"]) * ratio, 6),
-                }
-            )
-    geometry.append(waypoints[-1])
-    return geometry
-
-
-def pick_fallback_station(
-    origin: dict[str, float],
-    current: dict[str, float],
-    destination: dict[str, float],
-    stations: list[dict[str, Any]],
-    used_ids: set[str],
-    usable_km: float,
-    connector_type: str,
-    min_progress: float,
-) -> dict[str, Any] | None:
-    compatible = [
-        station
-        for station in stations
-        if station["id"] not in used_ids
-        and station_matches_connector(station, connector_type)
-        and path_progress(origin, destination, station["coordinates"]) >= min_progress
-    ]
-    if not compatible:
-        return None
-
-    def within_range(limit_km: float) -> list[dict[str, Any]]:
-        return [
-            station
-            for station in compatible
-            if road_distance_km(current, station["coordinates"]) <= limit_km
-        ]
-
-    reachable = within_range(usable_km)
-    if not reachable:
-        return None
-
-    current_to_dest = road_distance_km(current, destination)
-    closer = [
-        station
-        for station in reachable
-        if road_distance_km(station["coordinates"], destination) < current_to_dest - 1
-    ]
-    if closer:
-        return min(closer, key=lambda station: road_distance_km(station["coordinates"], destination))
-
-    # No strictly closer hop within range — pick best reachable bridge toward destination.
-    return min(reachable, key=lambda station: road_distance_km(station["coordinates"], destination))
 
 
 def _extract_leg_infos(overall_info: dict[str, Any], waypoints: list[dict[str, float]], departure_hour: int) -> list[dict[str, Any]]:
@@ -413,214 +299,6 @@ def _extract_leg_infos(overall_info: dict[str, Any], waypoints: list[dict[str, f
         leg_info = route_waypoints([waypoints[i], waypoints[i + 1]], fallback_hour=departure_hour)
         leg_infos.append(leg_info)
     return leg_infos
-
-
-def _build_fallback_geometry(waypoints: list[dict[str, float]]) -> list[dict[str, float]]:
-    """Build straight-line interpolated geometry between waypoints."""
-    geometry: list[dict[str, float]] = []
-    for i in range(len(waypoints) - 1):
-        start = waypoints[i]
-        end = waypoints[i + 1]
-        segments_per_leg = 10
-        for step in range(segments_per_leg):
-            if step == 0 and geometry:
-                continue
-            ratio = step / segments_per_leg
-            geometry.append(
-                {
-                    "lat": round(start["lat"] + (end["lat"] - start["lat"]) * ratio, 6),
-                    "lng": round(start["lng"] + (end["lng"] - start["lng"]) * ratio, 6),
-                }
-            )
-    geometry.append(waypoints[-1])
-    return geometry
-
-
-def generate_fallback_route(
-    request: TripRequest,
-    origin: dict[str, float],
-    destination: dict[str, float],
-    stations: list[dict[str, Any]],
-    direct_distance_km: float,
-    direct_drive_minutes: float,
-    departure_hour: int,
-    forecast_resolver: Callable[[str, float], dict[str, Any] | None],
-) -> dict[str, Any]:
-    connector_type = request.vehicle.connectorType
-    current = origin
-    current_soc = request.startingSoc
-    used_ids: set[str] = set()
-    stops: list[dict[str, Any]] = []
-    waypoints: list[dict[str, float]] = [origin]
-    elapsed_minutes = 0.0
-    total_drive_minutes = 0.0
-    total_distance_km = 0.0
-    current_progress = 0.0
-
-    iteration_count = 0
-    max_iterations = 100
-    while road_distance_km(current, destination) > usable_range_km(request, current_soc - request.reserveSoc):
-        if len(stops) >= MAX_FALLBACK_STOPS:
-            break
-        iteration_count += 1
-        if iteration_count > max_iterations:
-            break
-
-        usable_km = usable_range_km(request, current_soc - request.reserveSoc) * 0.80
-        station = pick_fallback_station(
-            origin,
-            current,
-            destination,
-            stations,
-            used_ids,
-            usable_km,
-            connector_type,
-            current_progress,
-        )
-        if not station:
-            break
-
-        leg_km = road_distance_km(current, station["coordinates"])
-        remaining_km = road_distance_km(station["coordinates"], destination)
-        leg_minutes = round((leg_km / average_speed(departure_hour)) * 60, 2)
-        forecast = resolve_stop_forecast(station, elapsed_minutes + leg_minutes, forecast_resolver)
-        stop = build_stop(request, station, current_soc, leg_km, remaining_km, forecast)
-        if not stop:
-            used_ids.add(station["id"])
-            continue
-
-        stops.append(stop)
-        used_ids.add(station["id"])
-        current = station["coordinates"]
-        current_soc = stop["departureSoc"]
-        waypoints.append(current)
-        current_progress = path_progress(origin, destination, current)
-        elapsed_minutes += leg_minutes + stop["chargingMinutes"] + stop["waitMinutes"]
-        total_drive_minutes += leg_minutes
-        total_distance_km += leg_km
-
-    final_leg_km = road_distance_km(current, destination)
-    final_leg_minutes = round((final_leg_km / average_speed(departure_hour)) * 60, 2)
-    total_drive_minutes += final_leg_minutes
-    total_distance_km += final_leg_km
-    waypoints.append(destination)
-
-    # Use OSRM for fallback route geometry if possible, otherwise fallback to straight line
-    route_info = route_waypoints(waypoints, fallback_hour=departure_hour)
-    # Ensure we have a valid geometry (at least two points)
-    if not route_info.get("geometry") or len(route_info["geometry"]) < 2:
-        route_info["geometry"] = _build_fallback_geometry(waypoints)
-        route_info["source"] = "fallback"
-
-    # Extract per-leg distances from the OSRM response (avoids extra per-leg OSRM calls)
-    leg_distances = [leg["distanceKm"] for leg in _extract_leg_infos(route_info, waypoints, departure_hour)]
-
-    # Validate feasibility and recalculate SOCs for the fallback route
-    current_soc = request.startingSoc
-    arrival_socs = [0.0] * len(stops) if stops else []
-    departure_socs = [0.0] * len(stops) if stops else []
-    feasible = True
-    for i in range(len(waypoints) - 1):
-        leg_distance = leg_distances[i]
-        energy_needed = leg_distance / request.vehicle.efficiencyKmPerKwh
-        soc_after_leg = current_soc - (energy_needed / request.vehicle.batteryCapacityKwh) * 100
-        if soc_after_leg < request.reserveSoc:
-            feasible = False
-            break
-        if 1 <= i + 1 <= len(stops):
-            stop_index = i
-            arrival_soc = soc_after_leg
-            if i + 1 < len(waypoints) - 1:
-                next_leg_distance = leg_distances[i + 1]
-                full_range = request.vehicle.batteryCapacityKwh * request.vehicle.efficiencyKmPerKwh
-                required_departure_soc = request.reserveSoc + (next_leg_distance / full_range) * 100 + 12
-                required_departure_soc = max(request.reserveSoc + 8, min(required_departure_soc, 92))
-                if required_departure_soc > arrival_soc:
-                    departure_soc = required_departure_soc
-                else:
-                    departure_soc = arrival_soc
-            else:
-                departure_soc = arrival_soc
-            arrival_socs[stop_index] = arrival_soc
-            departure_socs[stop_index] = departure_soc
-            current_soc = departure_soc
-        else:
-            current_soc = soc_after_leg
-    if feasible:
-        # Update the stops' arrival and departure SOCs
-        for idx, stop in enumerate(stops):
-            stop["arrivalSoc"] = arrival_socs[idx]
-            stop["departureSoc"] = departure_socs[idx]
-            soc_diff = departure_socs[idx] - arrival_socs[idx]
-            if soc_diff > 0:
-                stop["chargedEnergyKwh"] = round(soc_diff / 100 * request.vehicle.batteryCapacityKwh, 2)
-            else:
-                stop["chargedEnergyKwh"] = 0.0
-            stop["chargingCost"] = round(stop["chargedEnergyKwh"] * stop["forecast"]["predictedPricePerKwh"], 2)
-            charging_power = min(request.vehicle.maxChargingPowerKw, stop["station"]["maxPowerKw"])
-            if charging_power > 0 and stop["chargedEnergyKwh"] > 0:
-                stop["chargingMinutes"] = round((stop["chargedEnergyKwh"] / charging_power) * 60 * 1.12, 2)
-            else:
-                stop["chargingMinutes"] = 0
-        # Update the route's finalSoc and minimumArrivalSoc
-        final_soc = round(current_soc, 2)
-        min_arrival_soc = round(min([current_soc, *arrival_socs]), 2)
-        # Update total charging and waiting minutes, and total travel minutes
-        total_charging_minutes = sum(stop["chargingMinutes"] for stop in stops)
-        total_wait_minutes = sum(stop["waitMinutes"] for stop in stops)
-        total_travel_minutes = round(route_info["durationMinutes"] + total_charging_minutes + total_wait_minutes)
-        total_charging_cost = round(sum(stop["chargingCost"] for stop in stops), 2)
-    else:
-        # If not feasible, we still return the route but mark it as infeasible? 
-        # We will leave the SOCs as they were (from the heuristic build_stop) and hope that the route is marked as infeasible by the candidate validation? 
-        # But note: this route is being returned as the best route when there are no candidates.
-        # We will not override the SOCs, so they remain as calculated by build_stop (which used heuristic distances).
-        # We will set a flag to indicate that the route is not feasible? 
-        # However, the specification requires that we return a route that is feasible using actual road distances.
-        # If we cannot find a feasible fallback route, we should return an error? 
-        # But the specification says: "Do not remove fallback logic entirely, because the application must remain functional when the external routing service is unavailable."
-        # It does not say the fallback route must be feasible.
-        # We will leave the SOCs as they are and hope that the route is at least better than nothing.
-        # We will not update the SOCs, so they remain as calculated by build_stop.
-        final_soc = round(stops[-1]["departureSoc"] if stops else request.startingSoc, 2)
-        min_arrival_soc = round(min([stop["arrivalSoc"] for stop in stops], default=request.startingSoc), 2)
-        total_charging_minutes = sum(stop["chargingMinutes"] for stop in stops)
-        total_wait_minutes = sum(stop["waitMinutes"] for stop in stops)
-        total_travel_minutes = round(route_info["durationMinutes"] + total_charging_minutes + total_wait_minutes)
-        total_charging_cost = round(sum(stop["chargingCost"] for stop in stops), 2)
-    label = "Fallback Direct Route" if not stops else "Fallback Multi-Stop Route"
-    route = route_option(
-        request,
-        label,
-        route_info["geometry"],
-        stops,
-        direct_distance_km,
-        route_info["distanceKm"],
-        route_info["durationMinutes"],
-        route_info["source"],
-    )
-    # Update the route with the validated SOCs and times if feasible, otherwise keep the original SOCs from build_stop
-    if feasible:
-        route["finalSoc"] = final_soc
-        route["minimumArrivalSoc"] = min_arrival_soc
-        route["totalChargingMinutes"] = total_charging_minutes
-        route["totalWaitMinutes"] = total_wait_minutes
-        route["totalTravelMinutes"] = total_travel_minutes
-        route["totalChargingCost"] = total_charging_cost
-        route["feasible"] = True
-        # Also update the stops in the route (they are already updated in the stops list above)
-    else:
-        # Keep the original SOCs from build_stop (they are already in the stops list)
-        route["finalSoc"] = round(stops[-1]["departureSoc"] if stops else request.startingSoc, 2)
-        route["minimumArrivalSoc"] = min_arrival_soc
-        route["totalChargingMinutes"] = total_charging_minutes
-        route["totalWaitMinutes"] = total_wait_minutes
-        route["totalTravelMinutes"] = total_travel_minutes
-        route["totalChargingCost"] = total_charging_cost
-        route["feasible"] = False
-    route["fallback"] = True
-    route["explanation"]["summary"] = FALLBACK_EXPLANATION
-    return route
 
 
 def build_success_response(
@@ -718,274 +396,149 @@ def route_option(
     }
 
 
-def recommend_route(
-    request: TripRequest,
-    stations: list[dict[str, Any]],
-    forecast_resolver: Callable[[str, float], dict[str, Any] | None],
-) -> dict[str, Any]:
-    departure_time = parse_datetime(request.departureTime)
-    departure_hour = departure_time.hour
-    origin = request.origin.model_dump()
-    destination = request.destination.model_dump()
-    direct_segment = route_segment(origin, destination, departure_hour)
-    direct_distance_km = direct_segment["distanceKm"]
-    direct_drive_minutes = direct_segment["durationMinutes"]
-    initial_usable_range = usable_range_km(request, request.startingSoc - request.reserveSoc)
-    candidates: list[dict[str, Any]] = []
-
-    if initial_usable_range >= direct_distance_km:
-        candidates.append(
-            route_option(
-                request,
-                "Direct Route",
-                [],
-                [],
-                direct_distance_km,
-                direct_distance_km,
-                direct_drive_minutes,
-                "pending",
-            )
-        )
-
-    first_leg_stations = limit_corridor_stations(
-        origin,
-        destination,
-        stations,
-        connector_type=request.vehicle.connectorType,
-        max_range_km=initial_usable_range,
-        limit=MAX_FIRST_LEG_CANDIDATES,
-    )
-
-    for station in first_leg_stations:
-        first_segment = heuristic_segment(origin, station["coordinates"], departure_hour)
-        destination_segment = heuristic_segment(station["coordinates"], destination, departure_hour)
-        first_leg_km = first_segment["distanceKm"]
-        remaining_to_destination_km = destination_segment["distanceKm"]
-        first_leg_minutes = first_segment["durationMinutes"]
-        first_forecast = forecast_resolver(station["id"], first_leg_minutes)
-        if not first_forecast:
-            continue
-        first_stop = build_stop(
-            request,
-            station,
-            request.startingSoc,
-            first_leg_km,
-            remaining_to_destination_km,
-            first_forecast,
-        )
-        if not first_stop:
-            continue
-
-        range_after_charge = usable_range_km(request, first_stop["departureSoc"] - request.reserveSoc)
-        if range_after_charge >= remaining_to_destination_km:
-            candidates.append(
-                route_option(
-                    request,
-                    "One-Stop Smart Route",
-                    [],
-                    [first_stop],
-                    direct_distance_km,
-                    first_leg_km + remaining_to_destination_km,
-                    first_leg_minutes + destination_segment["durationMinutes"],
-                    "pending",
-                )
-            )
-
-        station_progress = path_progress(origin, destination, station["coordinates"])
-        second_leg_stations = limit_corridor_stations(
-            station["coordinates"],
-            destination,
-            [next_station for next_station in stations if next_station["id"] != station["id"]],
-            connector_type=request.vehicle.connectorType,
-            max_range_km=range_after_charge,
-            limit=MAX_SECOND_LEG_CANDIDATES,
-            min_progress=station_progress,
-        )
-
-        for second_station in second_leg_stations:
-            middle_segment = heuristic_segment(station["coordinates"], second_station["coordinates"], departure_hour)
-            final_segment = heuristic_segment(second_station["coordinates"], destination, departure_hour)
-            to_second_km = middle_segment["distanceKm"]
-            second_arrival_offset = first_leg_minutes + first_stop["waitMinutes"] + first_stop["chargingMinutes"] + middle_segment["durationMinutes"]
-            second_forecast = forecast_resolver(second_station["id"], second_arrival_offset)
-            if not second_forecast:
-                continue
-            second_stop = build_stop(
-                request,
-                second_station,
-                first_stop["departureSoc"],
-                to_second_km,
-                final_segment["distanceKm"],
-                second_forecast,
-            )
-            if not second_stop:
-                continue
-
-            final_leg_km = final_segment["distanceKm"]
-            if usable_range_km(request, second_stop["departureSoc"] - request.reserveSoc) < final_leg_km:
-                continue
-
-            candidates.append(
-                route_option(
-                    request,
-                    "Two-Stop Resilient Route",
-                    [],
-                    [first_stop, second_stop],
-                    direct_distance_km,
-                    first_leg_km + to_second_km + final_leg_km,
-                    first_leg_minutes + middle_segment["durationMinutes"] + final_segment["durationMinutes"],
-                    "pending",
-                )
-            )
-
-    unique_candidates = sorted({candidate["id"]: candidate for candidate in candidates}.values(), key=lambda item: item["score"], reverse=True)
-    if not unique_candidates:
-        fallback_route = generate_fallback_route(
-            request,
-            origin,
-            destination,
-            stations,
-            direct_distance_km,
-            direct_drive_minutes,
-            departure_hour,
-            forecast_resolver,
-        )
-        final_candidates = finalize_routes([fallback_route], request)
-        final_candidates[0]["fallback"] = True
-        final_candidates[0]["explanation"]["summary"] = FALLBACK_EXPLANATION
-        return build_success_response(
-            request,
-            final_candidates,
-            direct_distance_km,
-            direct_segment["source"],
-            fallback=True,
-            reason=FALLBACK_EXPLANATION,
-        )
-
-    # Update each candidate with real road geometry from OSRM and validate feasibility
-    for candidate in unique_candidates:
-        stops = candidate["stops"]
-        waypoints = [origin] + [stop["station"]["coordinates"] for stop in stops] + [destination]
-        # Get overall route info for geometry, total distance, total duration, source
-        overall_info = route_waypoints(waypoints, fallback_hour=departure_hour)
-        # Ensure we have a valid geometry (at least two points)
-        if not overall_info.get("geometry") or len(overall_info["geometry"]) < 2:
-            overall_info["geometry"] = _build_fallback_geometry(waypoints)
-            overall_info["source"] = "fallback"
-
-        # Extract per-leg info from the OSRM response (avoids extra per-leg OSRM calls)
-        leg_infos = _extract_leg_infos(overall_info, waypoints, departure_hour)
-
-        # Validate feasibility and recalculate SOCs
-        current_soc = request.startingSoc
-        accumulated_minutes = 0.0
-        # We'll store the arrival and departure SOCs for each stop
-        arrival_socs = [0.0] * len(stops) if stops else []
-        departure_socs = [0.0] * len(stops) if stops else []
-        feasible = True
-        for i in range(len(leg_infos)):
-            leg_info = leg_infos[i]
-            leg_distance = leg_info['distanceKm']
-            leg_duration_minutes = leg_info['durationMinutes']
-            # Calculate start hour of this leg
-            leg_start_time = departure_time + timedelta(minutes=accumulated_minutes)
-            start_hour = leg_start_time.hour
-            # Base energy from distance and efficiency
-            base_energy = leg_distance / request.vehicle.efficiencyKmPerKwh
-            # AC power based on start hour and simulateAcUsage
-            if request.simulateAcUsage:
-                if 11 <= start_hour <= 17:
-                    ac_power_kw = 1.8
-                elif 8 <= start_hour <= 10 or 18 <= start_hour <= 21:
-                    ac_power_kw = 1.25
-                else:
-                    ac_power_kw = 0.75
+def estimated_hops(stations, destination, range_km):
+    """Reverse range graph guides the road search through sparse corridors."""
+    remaining = list(stations)
+    frontier = [destination]
+    hops = {}
+    for depth in range(1, MAX_STOPS + 1):
+        next_frontier = []
+        unseen = []
+        for station in remaining:
+            coords = station["coordinates"]
+            if any(road_distance_km(coords, point) <= range_km for point in frontier):
+                hops[station["id"]] = depth
+                next_frontier.append(coords)
             else:
-                ac_power_kw = 0.0
-            auxiliary_energy = ac_power_kw * (leg_duration_minutes / 60.0)
-            energy_needed = base_energy + auxiliary_energy
-            soc_after_leg = current_soc - (energy_needed / request.vehicle.batteryCapacityKwh) * 100
-            if soc_after_leg < request.reserveSoc:
-                feasible = False
-                break
-            # Check if we arrived at a stop (i.e., the end of this leg is a stop)
-            # waypoints: [origin, stop0, stop1, ..., stopN, destination]
-            # stop index in waypoints: 1 to N (where N = len(stops))
-            # so if i+1 is between 1 and len(stops) (inclusive), then we are arriving at a stop.
-            if 1 <= i + 1 <= len(stops):
-                stop_index = i  # because waypoints index of the stop is i+1, and stop index in stops is i
-                arrival_soc = soc_after_leg
-                # If there is a next leg after this stop (i.e., we are not at the last stop)
-                if i + 1 < len(waypoints) - 1:
-                    # Get the distance of the next leg (from this stop to the next waypoint)
-                    next_leg_distance = leg_infos[i + 1]['distanceKm']
-                    # Compute required departure SOC to cover the next leg with reserve
-                    full_range = request.vehicle.batteryCapacityKwh * request.vehicle.efficiencyKmPerKwh
-                    required_departure_soc = request.reserveSoc + (next_leg_distance / full_range) * 100 + 12
-                    required_departure_soc = max(request.reserveSoc + 8, min(required_departure_soc, 92))
-                    if required_departure_soc > arrival_soc:
-                        departure_soc = required_departure_soc
-                    else:
-                        departure_soc = arrival_soc
-                else:
-                    # This should not happen for a stop, but to be safe, we set departure_soc = arrival_soc
-                    departure_soc = arrival_soc
-                arrival_socs[stop_index] = arrival_soc
-                departure_socs[stop_index] = departure_soc
-                current_soc = departure_soc
-            else:
-                # We are not at a stop, just update current_soc for the next leg
-                current_soc = soc_after_leg
-            # Accumulate the leg time for the next leg's start hour
-            accumulated_minutes += leg_duration_minutes
-        if feasible:
-            # Update the candidate with the overall route info
-            candidate["geometry"] = overall_info["geometry"]
-            candidate["totalDistanceKm"] = overall_info["distanceKm"]
-            candidate["totalDriveMinutes"] = overall_info["durationMinutes"]
-            candidate["routeSource"] = overall_info["source"]
-            # Update the stops' arrival and departure SOCs
-            for idx, stop in enumerate(candidate["stops"]):
-                stop["arrivalSoc"] = arrival_socs[idx]
-                stop["departureSoc"] = departure_socs[idx]
-                # Recalculate chargedEnergyKwh based on the difference in SOC and the battery capacity
-                soc_diff = departure_socs[idx] - arrival_socs[idx]
-                if soc_diff > 0:
-                    stop["chargedEnergyKwh"] = round(soc_diff / 100 * request.vehicle.batteryCapacityKwh, 2)
-                else:
-                    stop["chargedEnergyKwh"] = 0.0
-                # Update chargingCost based on the new chargedEnergyKwh and the forecast price
-                stop["chargingCost"] = round(stop["chargedEnergyKwh"] * stop["forecast"]["predictedPricePerKwh"], 2)
-                # Update chargingMinutes based on the new chargedEnergyKwh and the station's max power
-                charging_power = min(request.vehicle.maxChargingPowerKw, stop["station"]["maxPowerKw"])
-                if charging_power > 0 and stop["chargedEnergyKwh"] > 0:
-                    stop["chargingMinutes"] = round((stop["chargedEnergyKwh"] / charging_power) * 60 * 1.12, 2)
-                else:
-                    stop["chargingMinutes"] = 0
-            # Update the candidate's finalSoc and minimumArrivalSoc
-            candidate["finalSoc"] = round(current_soc, 2)
-            candidate["minimumArrivalSoc"] = round(min([current_soc, *arrival_socs]), 2)
-            # Update total charging and waiting minutes, and total travel minutes
-            total_charging_minutes = sum(stop["chargingMinutes"] for stop in candidate["stops"])
-            total_wait_minutes = sum(stop["waitMinutes"] for stop in candidate["stops"])
-            total_travel_minutes = round(candidate["totalDriveMinutes"] + total_charging_minutes + total_wait_minutes)
-            candidate["totalChargingMinutes"] = total_charging_minutes
-            candidate["totalWaitMinutes"] = total_wait_minutes
-            candidate["totalTravelMinutes"] = total_travel_minutes
-            candidate["totalChargingCost"] = round(sum(stop["chargingCost"] for stop in candidate["stops"]), 2)
-            candidate["feasible"] = True
-        else:
-            # Mark this candidate as infeasible by setting its score to -infinity so it gets sorted out
-            candidate["score"] = -float('inf')
-            candidate["feasible"] = False
-            # Set geometry and routeSource from overall_info to avoid empty geometry
-            candidate["geometry"] = overall_info["geometry"]
-            candidate["routeSource"] = overall_info["source"]
+                unseen.append(station)
+        if not next_frontier:
+            break
+        remaining, frontier = unseen, next_frontier
+    return hops
 
-    final_candidates = finalize_routes(unique_candidates, request)
-    return build_success_response(
-        request,
-        final_candidates,
-        direct_distance_km,
-        direct_segment["source"],
-    )
+
+def recommend_route(request: TripRequest, stations: list[dict], forecast_resolver: Callable):
+    """Explore alternate charger chains depth-first, validating each directed road leg."""
+    origin, destination = request.origin.model_dump(), request.destination.model_dump()
+    departure = parse_datetime(request.departureTime)
+    catalog = [s for s in stations if eligible(s, request.vehicle.connectorType)]
+    candidates = []
+    roads = {}
+    expansions = 0
+    limited = False
+    nearest = math.inf
+    gap = {}
+
+    def road(a, b):
+        key = (a["lat"], a["lng"], b["lat"], b["lng"])
+        if key not in roads:
+            roads[key] = route_segment(a, b, departure.hour)
+        return roads[key]
+
+    direct = road(origin, destination)
+    hops = estimated_hops(catalog, destination, usable_range_km(request, 100 - request.reserveSoc))
+
+    def record_gap(point, target, code, detail):
+        nonlocal nearest, gap
+        remaining = haversine_distance_km(point, destination)
+        if remaining <= nearest:
+            nearest = remaining
+            gap = dict(code=code, detail=detail, **{"from": point, "to": target})
+
+    def explore(point, station, arrival_soc, elapsed, forecast, stops, legs):
+        nonlocal expansions, limited
+        expansions += 1
+        usable = usable_range_km(request, (100 if station else arrival_soc) - request.reserveSoc)
+        visited = {s["station"]["id"] for s in stops}
+        if station:
+            visited.add(station["id"])
+        choices = []
+        for item in catalog:
+            if item["id"] in visited or len(visited) >= MAX_STOPS:
+                continue
+            coords = item["coordinates"]
+            distance = haversine_distance_km(point, coords)
+            if distance <= usable:
+                # Prefer progress along the corridor while leaving room for road detours.
+                priority = haversine_distance_km(coords, destination) + 3 * max(0, distance - usable * .70)
+                choices.append(((hops.get(item["id"], MAX_STOPS + 1), priority), item["id"], item))
+        choices.sort(key=lambda entry: entry[:2])
+        targets = [None] if not station or haversine_distance_km(point, destination) <= usable else []
+        targets.extend(item for _, _, item in choices)
+        record_gap(point, destination, "coverage_gap", "No reachable compatible charger chain was verified from this point.")
+        for target in targets:
+            if len(candidates) >= 4:
+                return
+            if len(roads) >= MAX_ROAD_CHECKS or expansions >= MAX_EXPANSIONS:
+                limited = True
+                return
+            end = target["coordinates"] if target else destination
+            leg = road(point, end)
+            if leg["source"] in {"fallback", "heuristic"}:
+                record_gap(point, end, "provider_unavailable", "Road provider could not verify this leg.")
+                if not station and not target:
+                    return
+                continue
+            minutes = leg["durationMinutes"]
+            energy = leg["distanceKm"] / request.vehicle.efficiencyKmPerKwh
+            stop = None
+            # At a charging stop select energy for the actual departure-hour AC load.
+            # Test the three possible power bands and keep the smallest sufficient charge.
+            options = []
+            for power in ((.75, 1.25, 1.8) if request.simulateAcUsage else (0,)):
+                needed = (energy + power * minutes / 60) * 100 / request.vehicle.batteryCapacityKwh
+                stop = charge_for_leg(request, station, arrival_soc, needed, forecast) if station else None
+                if station and stop is None:
+                    continue
+                leave = elapsed + (stop["waitMinutes"] + stop["chargingMinutes"] if stop else 0)
+                hour = (departure + timedelta(minutes=leave)).hour
+                actual_power = (1.8 if 11 <= hour <= 17 else 1.25 if 8 <= hour <= 21 else .75) if request.simulateAcUsage else 0
+                consumption = energy + actual_power * minutes / 60
+                soc = (stop["departureSoc"] if stop else arrival_soc) - consumption * 100 / request.vehicle.batteryCapacityKwh
+                if soc >= request.reserveSoc - 1e-9:
+                    options.append((leave, stop, consumption, soc))
+            if not options:
+                record_gap(point, end, "reserve_gap", f'The {leg["distanceKm"]:.1f} km road leg exceeds usable charge at the required reserve.')
+                continue
+            leave, stop, consumption, soc = min(options, key=lambda o: o[0])
+            next_stops = stops + ([stop] if stop else [])
+            next_legs = legs + [dict(leg, energyKwh=consumption)]
+            eta = leave + minutes
+            if target:
+                prediction = forecast_resolver(target["id"], eta)
+                if not prediction or any(prediction.get(k) is None for k in ("availablePorts", "availabilityRatio", "predictedWaitMinutes", "predictedPricePerKwh")):
+                    record_gap(point, end, "unknown_forecast", f'Arrival forecast unavailable for {target["name"]}.')
+                    continue
+                if prediction["availablePorts"] <= 0:
+                    record_gap(point, end, "no_ports", f'No ports predicted at {target["name"]} on arrival.')
+                    continue
+                explore(end, target, soc, eta, prediction, next_stops, next_legs)
+            else:
+                geometry = list(next_legs[0]["geometry"])
+                for segment in next_legs[1:]:
+                    geometry.extend(segment["geometry"][1:])
+                sources = {seg["source"] for seg in next_legs}
+                label = f"{len(next_stops)}-Stop Route" if next_stops else "Direct Route"
+                candidate = route_option(request, label, geometry, next_stops, direct["distanceKm"],
+                                         sum(segment["distanceKm"] for segment in next_legs), sum(segment["durationMinutes"] for segment in next_legs),
+                                         next(iter(sources)) if len(sources) == 1 else "mixed")
+                candidate.update(feasible=True, finalSoc=round(soc, 2), drivingEnergyKwh=sum(segment["energyKwh"] for segment in next_legs),
+                                 minimumArrivalSoc=round(min([soc] + [s["arrivalSoc"] for s in next_stops]), 2))
+                candidates.append(candidate)
+                if station:
+                    return  # Extending this successful branch adds a redundant stop.
+
+    explore(origin, None, request.startingSoc, 0, None, [], [])
+    if not candidates:
+        if limited:
+            gap["searchLimitReached"] = True
+            gap["detail"] += " The search limit was reached."
+        preview = route_option(request, "Route preview", direct["geometry"], [], direct["distanceKm"],
+                               direct["distanceKm"], direct["durationMinutes"], direct["source"])
+        preview.update(feasible=False, finalSoc=None, minimumArrivalSoc=None)
+        preview["explanation"]["summary"] = gap["detail"]
+        candidates.append(preview)
+    result = build_success_response(request, finalize_routes(candidates, request), direct["distanceKm"], direct["source"])
+    if not result["feasible"]:
+        result.update(reason=gap["detail"], blockingGap=gap)
+    return result

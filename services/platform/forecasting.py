@@ -92,7 +92,7 @@ def forecast_station(station: Station, departure: datetime, arrival_minutes: flo
         "confidence": round(confidence, 2),
         "demandIndex": round(demand_index, 2),
         "isSimulated": True,
-        "forecastSource": "model_forecast",
+        "forecastSource": "heuristic_simulation",
         "priceSource": price_source_used,
         "dataFreshness": "static_source_plus_simulation",
     }

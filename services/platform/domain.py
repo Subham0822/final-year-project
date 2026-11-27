@@ -370,7 +370,7 @@ def route_segment(a: dict[str, float], b: dict[str, float], fallback_hour: int) 
         # Store in shared cache so route_waypoints can reuse it
         _route_waypoints_cache[key] = result
         return result
-    except urllib.error.URLError as error:
+    except (urllib.error.URLError, TimeoutError) as error:
         call_time = time.time() - start_time
         if isinstance(error, TimeoutError):
             _osrm_diagnostics["timeouts"] += 1
@@ -465,7 +465,7 @@ def route_waypoints(waypoints: list[dict[str, float]], fallback_hour: int = 12) 
         _osrm_diagnostics["call_times"].append(call_time)
         
         return result
-    except urllib.error.URLError as error:
+    except (urllib.error.URLError, TimeoutError) as error:
         call_time = time.time() - start_time
         if isinstance(error, TimeoutError):
             _osrm_diagnostics["timeouts"] += 1
