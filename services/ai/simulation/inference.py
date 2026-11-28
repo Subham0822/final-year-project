@@ -1,18 +1,31 @@
 """Load trusted local simulation bundles and predict without training imports."""
 
+from datetime import datetime
 import hashlib
 import io
 import json
 from pathlib import Path
+import re
+from threading import Lock
 from types import MappingProxyType
 
 import joblib
 import numpy as np
+from threadpoolctl import ThreadpoolController
 
 from .contracts import (
     ARRIVAL_SOC, AVAILABILITY, BOOL_FIELDS, BUNDLE_VERSION, DRIVE, ENERGY, INTEGER_FIELDS,
     PORT_TARGETS, RELEASE, SCHEMA, SOURCE, SOURCE_FILES, TARGETS, finite_number,
 )
+
+
+_CREATED_AT = re.compile(
+    r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}"
+    r"(?:\.[0-9]+)?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])"
+)
+# BLAS limits can be process-wide. Keep scoped controller changes from racing
+# other serving predictions, including calls through different bundles.
+_NATIVE_PREDICT_LOCK = Lock()
 
 
 def _require(condition, message):
@@ -31,8 +44,13 @@ def _validate_metadata(metadata):
              and metadata["schema"] == SCHEMA and metadata["source"] == SOURCE
              and metadata["simulation_only"] is True and metadata["reference_release"] == RELEASE,
              "Unsupported simulation bundle version or provenance")
-    _require(isinstance(metadata["created_at"], str) and bool(metadata["created_at"]),
-             "Bundle creation timestamp is missing")
+    created_at = metadata.get("created_at")
+    try:
+        if not isinstance(created_at, str) or not _CREATED_AT.fullmatch(created_at):
+            raise ValueError
+        datetime.fromisoformat(created_at)
+    except ValueError as exc:
+        raise ValueError("created_at must be a valid timezone-aware ISO timestamp") from exc
     hashes = metadata["hashes"]
     _require(hashes["datasets"] == SOURCE_FILES and _check_hash(hashes["models.joblib"])
              and _check_hash(hashes["selection.json"]), "Bundle provenance hashes are invalid")
@@ -107,6 +125,7 @@ class SimulationPredictor:
     def __init__(self, metadata, models):
         self._metadata = metadata
         self._models = MappingProxyType(models)
+        self._threadpools = ThreadpoolController()
         self._legs = {}
         support = metadata["support"]
         for leg in support["directed_legs"]:
@@ -171,8 +190,13 @@ class SimulationPredictor:
                 scale = x[:, 1]
             elif spec.transform == "nominal_pack_kwh":
                 scale = x[:, 0] * self._metadata["nominal_wh_per_km"] / 1000
-            values = _predict_numeric(self._models.get(model_target), model_target, actual_inputs,
-                                      scale, self._metadata["targets"][model_target]["baseline_value"])
+            estimator = self._models.get(model_target)
+            baseline = self._metadata["targets"][model_target]["baseline_value"]
+            if estimator is None:
+                values = _predict_numeric(None, model_target, actual_inputs, scale, baseline)
+            else:
+                with _NATIVE_PREDICT_LOCK, self._threadpools.limit(limits=1):
+                    values = _predict_numeric(estimator, model_target, actual_inputs, scale, baseline)
             if target == ARRIVAL_SOC:
                 values = np.maximum(0.0, x[:, -2] - 100 * values / x[:, -1])
             return values.tolist()

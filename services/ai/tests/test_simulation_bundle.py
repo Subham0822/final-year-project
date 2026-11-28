@@ -10,6 +10,7 @@ import sys
 
 import numpy as np
 import pytest
+from threadpoolctl import threadpool_info
 
 from services.ai.simulation.contracts import ARRIVAL_SOC, AVAILABILITY, DRIVE_TIME, ENERGY
 from services.ai.simulation.evaluation import classification, regression, reserve_analysis
@@ -143,3 +144,50 @@ def test_real_corruption_rejected_before_deserializing(real_bundle, tmp_path, mo
     (tmp_path / "models.joblib").write_bytes(b"corrupt")
     with pytest.raises(ValueError, match="Estimator checksum"):
         load_bundle(tmp_path)
+
+
+@pytest.mark.parametrize("timestamp", [
+    None, "", 20261129, "date pending", "2026-11-29", "2026-11-29T01:07:00",
+    "2026-02-30T01:07:00Z", "2026-11-29T25:07:00Z", "2026-11-29T01:07:00+05:60",
+])
+def test_real_invalid_creation_timestamp_fails_before_model_load(real_bundle, timestamp, tmp_path):
+    _, predictor = real_bundle
+    metadata = predictor.metadata
+    metadata["created_at"] = timestamp
+    (tmp_path / "bundle.json").write_text(json.dumps(metadata))
+    with pytest.raises(ValueError, match="created_at must be a valid timezone-aware ISO timestamp"):
+        load_bundle(tmp_path)
+
+
+@pytest.mark.parametrize("timestamp", ["2026-11-29T01:07:00Z", "2026-11-29T01:07:00.42+05:30"])
+def test_real_timezone_offsets_are_accepted(real_bundle, timestamp, tmp_path):
+    source, predictor = real_bundle
+    metadata = predictor.metadata
+    metadata["created_at"] = timestamp
+    (tmp_path / "bundle.json").write_text(json.dumps(metadata))
+    for name in ("selection.json", "models.joblib"):
+        shutil.copyfile(source / name, tmp_path / name)
+    assert load_bundle(tmp_path).metadata["created_at"] == timestamp
+
+
+def test_real_inference_caps_native_threads_and_restores_them(real_bundle, monkeypatch):
+    _, predictor = real_bundle
+    support = predictor.metadata["support"]
+    row = support["directed_legs"][0] | {
+        "vehicle_id": support["vehicle_ids"][0], "hour_ist": 18, "weekend": False,
+        "rain_scenario": False, "ambient_c": 26, "payload_kg": 150, "hvac_kw": .6,
+    }
+    estimator = predictor._models[DRIVE_TIME]
+    predict = estimator.predict
+    observed = []
+
+    def record_native_threads(features):
+        observed.extend(threadpool_info())
+        return predict(features)
+
+    monkeypatch.setattr(estimator, "predict", record_native_threads)
+    before = threadpool_info()
+    assert predictor.predict(DRIVE_TIME, [row])[0] > 0
+    assert observed
+    assert all(pool["num_threads"] == 1 for pool in observed)
+    assert threadpool_info() == before

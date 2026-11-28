@@ -126,7 +126,10 @@ The metadata object includes `version`, `schema`, `source`,
 uses named dictionaries and orders features by this schema. It accepts a list
 of rows and returns a list of floats in matching order. Unsupported targets,
 invalid inputs, missing artifacts and corrupt artifacts raise `ValueError`.
-An empty valid batch returns an empty list.
+An empty valid batch returns an empty list. `created_at` must be a valid
+calendar date and time in the form `YYYY-MM-DDTHH:MM:SS[.fraction]Z` or
+with an explicit signed `HH:MM` offset. A missing timestamp, a date by itself
+or a timestamp without an offset invalidates the bundle.
 
 - Every row supplies the exact `vehicle_id`. Drive rows include `leg_from`,
   `leg_to` and raw provider minutes and distance matching one of the
@@ -137,7 +140,9 @@ An empty valid batch returns an empty list.
   nameplate kW in `support.stations`. Resolve runtime aliases to these IDs
   using independently known mappings. No station is inferred by proximity
   alone.
-- `support.bounds` declares numeric ranges. Local hour, arrival hour and
+- `support.bounds` declares engineered input limits. These are not measured
+  field coverage or evidence that every combination occurred in training.
+  The table below shows examples. Local hour, arrival hour and
   plug counts must be integral. `rain_scenario` and `weekend` must be
   booleans. Charging and derived SOC require one of 40, 42 or 44 usable kWh
   and charging requires a minimum five-point SOC gain in the supported
@@ -152,6 +157,34 @@ An empty valid batch returns an empty list.
   deserialization requires provenance trust. The serving module does not
   import training or access the data generator. Estimator implementations
   still load when deserializing Joblib.
+
+
+| Field | Accepted bounds | Observed v2 train range |
+| --- | --- | --- |
+| Ambient temperature (°C) | 21–40 | 21.02–39.96 |
+| HVAC power (kW) | 0.20–2.12 | 0.20–2.1119 |
+| Leg distance (km) | 4–179 plus directed reference match | 4.0523–178.5232 |
+| Provider duration (min) | 5–151 plus directed reference match | 5.725–150.5117 |
+| Departure SOC used in pack arithmetic (%) | 0–100 | 50–100 |
+
+Payload was sampled in discrete 10 kg increments and may be interpolated
+within the 70–330 kg input bounds. Supported battery capacities remain
+40, 42 and 44 kWh. Station equipment is tied to the exact station reference.
+An accepted range does not establish support for arbitrary weather, vehicle,
+charger or route scenarios.
+
+### Serving thread limits
+
+The loaded predictor caps native libraries discovered by `threadpoolctl`
+at one thread while it invokes an estimator and restores prior limits afterward.
+A shared lock prevents overlapping serving calls from racing changes to
+process-wide native limits. Constant baselines bypass the thread controls.
+Cold deserialization still imports estimator classes. Load and cache trusted
+artifacts outside a latency-sensitive request when enforcing an inference
+budget. Cold bundle loading and concurrent request service latency are distinct
+from the warm model-call timings above. The original bundle and evaluation
+report remain unchanged. Its source hashes identify the historical code used
+to fit and score that release.
 
 ## Metric definitions
 
