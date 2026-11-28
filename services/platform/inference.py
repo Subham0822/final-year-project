@@ -82,6 +82,7 @@ def get_bundle(path: str, deadline: float):
 class SimulationInference:
     def __init__(self, predictor, request, deadline: float):
         self.predictor = predictor
+        self.metadata = predictor.metadata
         self.inputs = request.simulationInference
         self.deadline = deadline
         self.memo: dict[tuple[str, tuple], float] = {}
@@ -111,22 +112,24 @@ class SimulationInference:
             raise InferenceFallback("deadline")
 
     def edge(self, start, end, from_id, to_id, road):
-        if road.get("routeSource") == "osrm":
+        raw_minutes = road.get("providerDriveMinutes")
+        if road.get("routeSource") == "osrm" and raw_minutes is not None:
             for (origin, destination), references in self.edges.items():
                 if (from_id is not None and from_id != origin) or (to_id is not None and to_id != destination):
                     continue
                 for a, b, leg, receipt, index in references:
+                    km, minutes = leg["distanceMetres"] / 1000, leg["rawDriveSeconds"] / 60
+                    # domain.py rounds road distance to 0.01 km. Half a unit
+                    # with a small float allowance covers this display rounding.
                     if (_matches(start, a) and _matches(end, b)
-                            and isclose(road["distanceKm"], leg["distanceMetres"] / 1000, rel_tol=0.02, abs_tol=0.1)
-                            and isclose(road["providerDriveMinutes"] or 0, leg["rawDriveSeconds"] / 60,
-                                        rel_tol=0.02, abs_tol=0.25)):
-                        return dict(leg_from=origin, leg_to=destination,
-                                    road_source_receipt=receipt, leg_index=index)
+                            and abs(road["distanceKm"] - km) <= 0.0051
+                            and abs(raw_minutes - minutes) <= 1 / 60):
+                        return dict(leg_from=origin, leg_to=destination, road_source_receipt=receipt,
+                                    leg_index=index, distance_km=km, provider_minutes=minutes)
         raise InferenceFallback("unsupported_road_leg")
 
-    def drive_row(self, road, reference, when):
-        return dict(reference, vehicle_id=self.vehicle_id, distance_km=road["distanceKm"],
-                    provider_minutes=road["providerDriveMinutes"], hour_ist=when.hour,
+    def drive_row(self, reference, when):
+        return dict(reference, vehicle_id=self.vehicle_id, hour_ist=when.hour,
                     weekend=when.weekday() >= 5, rain_scenario=self.inputs.rain,
                     ambient_c=self.inputs.ambientC, payload_kg=self.inputs.payloadKg, hvac_kw=self.inputs.hvacKw)
 

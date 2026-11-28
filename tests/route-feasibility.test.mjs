@@ -125,19 +125,27 @@ test("route mapping preserves simulation provenance and expected timestamps", as
   const arrival = "2026-11-29T06:30:00+05:30";
   const departure = "2026-11-29T07:00:00+05:30";
   const destinationArrival = "2026-11-29T08:30:00+05:30";
-  const prediction = { schemaVersion: 1, simulationOnly: true, basis: "simulation_bundle" };
+  const prediction = {
+    schemaVersion: 1, simulationOnly: true, basis: "simulation_bundle",
+    energyBasis: "max_simulation_and_physics_floor",
+  };
   const route = {
     ...direct, planningMode: "demo", expectedArrivalAt: destinationArrival, simulationTimelinePasses: 2,
-    roadLegs: [{ expectedArrivalAt: arrival }, { expectedDepartureAt: departure }],
+    roadLegs: [{ expectedArrivalAt: arrival, modelEnergyKwh: 1, physicsEnergyFloorKwh: 6, energyKwh: 6 },
+      { expectedDepartureAt: departure }],
     stops: [{
       station: { id: "s1", name: "Charger" }, expectedArrivalAt: arrival, expectedDepartureAt: departure,
-      forecast: { availablePorts: 0, predictedAvailabilityProbability: 0.2, predictedPricePerKwh: null },
+      forecast: {
+        availablePorts: 0, predictedAvailabilityProbability: 0.2, predictedPricePerKwh: null,
+        predictedOccupiedPorts: 1.2, modelWaitMinutes: 0, waitEstimateBasis: "deterministic_demo_baseline_stop",
+      },
     }],
   };
   const { selectedRoute } = await recommend(t, route, [], { prediction });
   assert.deepEqual(selectedRoute.prediction, prediction);
   assert.equal(selectedRoute.expectedArrivalAt, destinationArrival);
   assert.equal(selectedRoute.simulationTimelinePasses, 2);
+  assert.equal(selectedRoute.roadLegs[0].physicsEnergyFloorKwh, 6);
   assert.equal(selectedRoute.roadLegs[0].expectedArrivalAt, selectedRoute.chargingStops[0].expectedArrivalAt);
   assert.equal(selectedRoute.roadLegs[1].expectedDepartureAt, selectedRoute.chargingStops[0].expectedDepartureAt);
   assert.deepEqual(selectedRoute.chargingStops[0].forecast, route.stops[0].forecast);

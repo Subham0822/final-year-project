@@ -121,7 +121,8 @@
                           "modelVersion": "example-v1",
                           "modelSchema": 1,
                           "source": "synthetic_simulation",
-                          "bundleCreatedAt": "2026-11-29T00:00:00Z"
+                          "bundleCreatedAt": "2026-11-29T00:00:00Z",
+                          "energyBasis": "max_simulation_and_physics_floor"
                         },
                         "bestRoute": {
                           "expectedArrivalAt": "2026-11-29T06:30:00+05:30",
@@ -131,7 +132,10 @@
                             {
                               "providerDriveMinutes": 82.52,
                               "expectedDepartureAt": "2026-11-29T05:00:00+05:30",
-                              "expectedArrivalAt": "2026-11-29T06:30:00+05:30"
+                              "expectedArrivalAt": "2026-11-29T06:30:00+05:30",
+                              "energyKwh": 18.43,
+                              "modelEnergyKwh": 17.2,
+                              "physicsEnergyFloorKwh": 18.43
                             }
                           ],
                           "stops": []
@@ -995,6 +999,10 @@
               "bundleCreatedAt": {
                 "type": "string",
                 "format": "date-time"
+              },
+              "energyBasis": {
+                "const": "max_simulation_and_physics_floor",
+                "description": "Engineering reserve guard. Applied modeled energy is the greater of the raw ML prediction and the physics floor."
               }
             },
             "required": [
@@ -1006,7 +1014,8 @@
               "modelVersion",
               "modelSchema",
               "source",
-              "bundleCreatedAt"
+              "bundleCreatedAt",
+              "energyBasis"
             ]
           },
           {
@@ -1089,6 +1098,18 @@
                     "number",
                     "null"
                   ]
+                },
+                "energyKwh": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "modelEnergyKwh": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "physicsEnergyFloorKwh": {
+                  "type": "number",
+                  "minimum": 0
                 }
               }
             }
@@ -1126,6 +1147,26 @@
                         "number",
                         "null"
                       ]
+                    },
+                    "predictedOccupiedPorts": {
+                      "type": "number",
+                      "minimum": 0,
+                      "description": "Expected simulated occupied ports."
+                    },
+                    "modelWaitMinutes": {
+                      "type": [
+                        "number",
+                        "null"
+                      ],
+                      "minimum": 0
+                    },
+                    "waitEstimateBasis": {
+                      "enum": [
+                        "simulation_bundle",
+                        "deterministic_demo_baseline_stop",
+                        null
+                      ],
+                      "description": "A zero training median retains the deterministic estimate from the baseline stop."
                     }
                   }
                 }

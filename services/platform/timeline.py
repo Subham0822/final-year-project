@@ -33,15 +33,24 @@ def _station_departure(inference, stop, arrival, soc, next_energy, reserve):
         target = soc
     station = inference.station_row(stop, arrival)
     probability = inference.predict("available_probability", station, high=1)
-    free = inference.predict("free_plugs", station, high=station["listed_ccs2_plugs"])
+    ports = station["listed_ccs2_plugs"]
+    free = inference.predict("free_plugs", station, high=ports)
+    occupied = inference.predict("occupied_plugs", station, high=ports)
     power = min(inference.vehicle_kw, station["modeled_nameplate_kw_assumption"], stop["chargingPowerKw"])
     pack = (target - soc) * inference.capacity / 100
     wait = active = bill = 0.0
-    rate = None
+    rate = model_wait = wait_estimate_basis = None
     if pack > 0:
         if not supported_charge or power <= 0:
             raise InferenceFallback("unsupported_charge_window")
-        wait = inference.predict("wait_minutes", station, high=1440)
+        model_wait = inference.predict("wait_minutes", station, high=1440)
+        wait = model_wait
+        wait_estimate_basis = "simulation_bundle"
+        selected_wait = inference.metadata["targets"].get("synthetic_wait_minutes", {}).get("selected")
+        if selected_wait == "baseline" and model_wait == 0:
+            # A zero training median says nothing about the queue on arrival.
+            wait = stop["forecast"]["predictedWaitMinutes"]
+            wait_estimate_basis = "deterministic_demo_baseline_stop"
         charge_start = arrival + timedelta(minutes=wait)
         # The selected charging model is conditioned on the station snapshot at
         # arrival. Waiting advances the timeline but does not mutate that snapshot.
@@ -64,6 +73,9 @@ def _station_departure(inference, stop, arrival, soc, next_energy, reserve):
         "availablePorts": round(free),
         "availabilityRatio": free / station["listed_ccs2_plugs"],
         "predictedAvailabilityProbability": probability,
+        "predictedOccupiedPorts": occupied,
+        "modelWaitMinutes": model_wait,
+        "waitEstimateBasis": wait_estimate_basis,
         "source": "synthetic_simulation",
         "predictedWaitMinutes": wait,
         "predictedPricePerKwh": rate,
@@ -78,6 +90,13 @@ def _station_departure(inference, stop, arrival, soc, next_energy, reserve):
     ), departure, target
 
 
+def _physics_energy(request, road, minutes):
+    nominal = road["distanceKm"] / request.vehicle.efficiencyKmPerKwh
+    # A shortened model ETA must not reduce the deterministic HVAC floor.
+    hvac = request.simulationInference.hvacKw * max(road["durationMinutes"], minutes) / 60
+    return max(road["energyKwh"], nominal + hvac)
+
+
 def _candidate(request, route, inference, route_option, direct_distance):
     roads, stops = route["roadLegs"], route["stops"]
     points = [request.origin.model_dump(), *(stop["station"]["coordinates"] for stop in stops),
@@ -87,21 +106,25 @@ def _candidate(request, route, inference, route_option, direct_distance):
         inference.edge(points[index], points[index + 1], ids[index], ids[index + 1], road)
         for index, road in enumerate(roads)
     ]
-    energy = [road["energyKwh"] for road in roads]
+    energy = [_physics_energy(request, road, road["durationMinutes"]) for road in roads]
     departure_time = parse_datetime(request.departureTime)
     previous = None
     for pass_count in range(1, MAX_PASSES + 1):
         when, soc = departure_time, request.startingSoc
         new_roads, new_stops, state, arrival_soc = [], [], [], []
         for index, (road, reference) in enumerate(zip(roads, reference_edges, strict=True)):
-            row = inference.drive_row(road, reference, when)
-            minutes = inference.predict("drive_minutes", row, low=road["distanceKm"] / 115 * 60, high=1440)
-            kwh = inference.predict("required_pack_kwh", row, low=0.000001, high=500)
+            row = inference.drive_row(reference, when)
+            minutes = inference.predict("drive_minutes", row, low=reference["distance_km"] / 115 * 60, high=1440)
+            model_energy = inference.predict("required_pack_kwh", row, low=0.000001, high=500)
+            physics_energy = _physics_energy(request, road, minutes)
+            kwh = max(model_energy, physics_energy)
             arrival = when + timedelta(minutes=minutes)
             arrive_soc = soc - 100 * kwh / inference.capacity
             arrival_soc.append(arrive_soc)
             new_roads.append(dict(
-                road, durationMinutes=minutes, energyKwh=kwh, arrivalSoc=round(arrive_soc, 2),
+                road, durationMinutes=minutes, energyKwh=kwh,
+                modelEnergyKwh=model_energy, physicsEnergyFloorKwh=physics_energy,
+                arrivalSoc=round(arrive_soc, 2),
                 expectedDepartureAt=when.isoformat(), expectedArrivalAt=arrival.isoformat(),
             ))
             state.append(dict(arrival=arrival, departure=when, arrivalSoc=arrive_soc,
@@ -162,9 +185,10 @@ def evaluate_candidates(request, candidates, *, bundle_path, enabled, route_dead
         return candidates, dict(provenance, reason=exc.reason)
     except OverflowError:
         return candidates, dict(provenance, reason="invalid_timeline")
-    metadata = predictor.metadata
+    metadata = inference.metadata
     return evaluated, dict(
         provenance, basis="simulation_bundle", bundleSha256=digest,
+        energyBasis="max_simulation_and_physics_floor",
         modelVersion=metadata["version"], modelSchema=metadata["schema"], source=metadata["source"],
         bundleCreatedAt=metadata["created_at"],
     )
