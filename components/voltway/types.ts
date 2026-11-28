@@ -1,4 +1,4 @@
-import type { CatalogProvenance, CostBasis, PlanningAssumptions, PlanningMode, PostedQuote, RoadProvenance, SimulationScenario, TimeBasis, WaitBasis } from "@/lib/types";
+import type { CatalogProvenance, CostBasis, PlanningAssumptions, PlanningMode, PostedQuote, RoadProvenance, SimulationInferenceInput, SimulationPrediction, SimulationScenario, TimeBasis, WaitBasis } from "@/lib/types";
 export interface Location {
   lat: number;
   lng: number;
@@ -26,6 +26,8 @@ export interface Station {
   chargingPowerKw?: number;
   arrivalSoc?: number;
   departureSoc?: number;
+  expectedArrivalAt?: string;
+  expectedDepartureAt?: string;
   chargingCost?: number | null;
   costBasis?: CostBasis;
   pricePerKwh?: number | null;
@@ -35,7 +37,8 @@ export interface Station {
   availabilityState?: "unknown" | "simulated";
   forecast?: {
     availablePorts?: number;
-    predictedPricePerKwh?: number;
+    predictedPricePerKwh?: number | null;
+    predictedAvailabilityProbability?: number;
   } | null;
 }
 
@@ -47,7 +50,10 @@ export interface Route {
   providerDriveMinutes?: number | null;
   providerEtaVersion?: number;
   totalDriveMinutes?: number;
-  roadLegs?: { distanceKm: number; durationMinutes: number; energyKwh: number; providerDriveMinutes?: number | null; routeSource?: string; provenance?: RoadProvenance }[];
+  expectedArrivalAt?: string;
+  simulationTimelinePasses?: number;
+  prediction?: SimulationPrediction;
+  roadLegs?: { distanceKm: number; durationMinutes: number; energyKwh: number; providerDriveMinutes?: number | null; routeSource?: string; provenance?: RoadProvenance; expectedArrivalAt?: string; expectedDepartureAt?: string }[];
   finalSoc?: number | null;
   roadSource?: string;
   blockingGap?: { code: string; detail: string };
@@ -89,6 +95,7 @@ export interface RouteRequest {
   safetyBufferSoc: number;
   mode: "balanced";
   simulationScenario: SimulationScenario;
+  simulationInference?: SimulationInferenceInput;
   planningMode?: PlanningMode;
   assumedWaitMinutesPerStop?: number | null;
   assumedPriceInrPerKwh?: number | null;

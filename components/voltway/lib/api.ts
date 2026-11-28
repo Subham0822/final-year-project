@@ -36,7 +36,8 @@ type BackendStation = {
 type BackendChargingStop = Pick<Station,
   "waitMinutes" | "waitBasis" | "chargingMinutes" | "chargedEnergyKwh" | "estimatedBilledEnergyKwh" |
   "chargingPowerKw" | "arrivalSoc" | "departureSoc" | "chargingCost" | "costBasis" |
-  "pricePerKwh" | "postedQuote" | "availabilityState" | "forecast"> & {
+  "pricePerKwh" | "postedQuote" | "availabilityState" | "forecast" |
+  "expectedArrivalAt" | "expectedDepartureAt"> & {
   station: BackendStation;
   listedConnectorPowerKw?: number;
 };
@@ -50,6 +51,8 @@ type BackendRouteOption = {
   providerEtaVersion?: number;
   totalDriveMinutes?: number;
   roadLegs?: Route["roadLegs"];
+  expectedArrivalAt?: string;
+  simulationTimelinePasses?: number;
   finalSoc?: number | null;
   geometry: Array<{ lat: number; lng: number }>;
   totalDistanceKm: number;
@@ -65,6 +68,7 @@ type BackendRouteOption = {
 };
 
 type BackendRecommendation = {
+  prediction?: Route["prediction"];
   recommendationId?: string;
   catalogProvenance?: CatalogProvenance;
   assumptions?: PlanningAssumptions;
@@ -115,6 +119,8 @@ function mapRoute(
     plan,
     finalSoc: option.finalSoc,
     roadLegs: option.roadLegs,
+    expectedArrivalAt: option.expectedArrivalAt,
+    simulationTimelinePasses: option.simulationTimelinePasses,
     roadSource: option.routeSource,
     providerDriveMinutes: option.providerDriveMinutes,
     providerEtaVersion: option.providerEtaVersion,
@@ -168,6 +174,7 @@ function mapRecommendation(payload: BackendRecommendation, plan: RouteRequest): 
       }
       return {
         ...mapRoute(route, feasible, payload.recommendationId, recommendationFallback, plan),
+        prediction: payload.prediction,
         catalogProvenance: payload.catalogProvenance,
         assumptions: payload.assumptions,
         blockingGap: feasible === false ? payload.blockingGap : undefined,
