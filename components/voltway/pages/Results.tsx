@@ -348,8 +348,13 @@ export const Results = () => {
                             {stop.costBasis === "user_assumption" && stop.pricePerKwh != null && (
                               <span className="block">Assumed rate · {tariffFormat.format(stop.pricePerKwh)}/kWh</span>
                             )}
-                            {stop.forecast?.availablePorts != null && (
+                            {stop.forecast?.predictedOccupiedPorts != null ? (
+                              <span className="block">Simulated occupancy · {stop.forecast.predictedOccupiedPorts.toFixed(1)} expected occupied ports</span>
+                            ) : stop.forecast?.availablePorts != null && (
                               <span className="block">Simulated availability · {stop.forecast.availablePorts} free {stop.forecast.availablePorts === 1 ? 'port' : 'ports'}</span>
+                            )}
+                            {stop.forecast?.waitEstimateBasis === "deterministic_demo_baseline_stop" && (
+                              <span className="block">Wait uses the baseline demo estimate</span>
                             )}
                             {stop.forecast?.predictedPricePerKwh != null && (
                               <span className="block">Simulated rate · {tariffFormat.format(stop.forecast.predictedPricePerKwh)}/kWh</span>

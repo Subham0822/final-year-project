@@ -117,6 +117,7 @@ export type SimulationPrediction = {
 } | {
   basis: "simulation_bundle";
   bundleSha256: string;
+  energyBasis: "max_simulation_and_physics_floor";
   modelVersion: string | number;
   modelSchema: string | number;
   source: string;
@@ -154,6 +155,9 @@ export type ForecastSnapshot = {
   observedPricePerKwh?: number | null;
   predictedPricePerKwh: number | null;
   predictedAvailabilityProbability?: number;
+  predictedOccupiedPorts?: number;
+  modelWaitMinutes?: number | null;
+  waitEstimateBasis?: "simulation_bundle" | "deterministic_demo_baseline_stop" | null;
   trafficMultiplier: number;
   timestamp: string;
   confidence: number;
@@ -295,6 +299,8 @@ export type RouteOption = {
     distanceKm: number;
     durationMinutes: number;
     energyKwh: number;
+    modelEnergyKwh?: number;
+    physicsEnergyFloorKwh?: number;
     arrivalSoc: number;
     providerDriveMinutes?: number | null;
     routeSource?: string;
