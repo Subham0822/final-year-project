@@ -192,6 +192,7 @@ def finalize_routes(routes: list[dict[str, Any]], request: TripRequest) -> list[
 
 def live_snapshot(routes: list[dict[str, Any]], demo: bool) -> dict[str, Any]:
     forecasts = [stop["forecast"] for route in routes for stop in route["stops"] if stop["forecast"]]
+    prices = [f["predictedPricePerKwh"] for f in forecasts if f["predictedPricePerKwh"] is not None]
     return {
         "isSimulated": demo,
         "isRealtime": False,
@@ -201,8 +202,7 @@ def live_snapshot(routes: list[dict[str, Any]], demo: bool) -> dict[str, Any]:
         "trafficMultiplier": None,
         "averageAvailabilityRatio": round(sum(f["availabilityRatio"] for f in forecasts) / len(forecasts), 2)
         if forecasts else None,
-        "averagePredictedPricePerKwh": round(sum(f["predictedPricePerKwh"] for f in forecasts) / len(forecasts), 2)
-        if forecasts else None,
+        "averagePredictedPricePerKwh": round(sum(prices) / len(prices), 2) if prices else None,
         "monitoredStations": 0,
     }
 
@@ -460,12 +460,16 @@ def estimated_hops(stations, destination, range_km):
     return hops
 
 
-def recommend_route(request: TripRequest, stations: list[dict], forecast_resolver: Callable | None = None):
+def recommend_route(
+    request: TripRequest, stations: list[dict], forecast_resolver: Callable | None = None,
+    *, evaluate_simulation: Callable | None = None,
+):
     """Explore alternate charger chains depth-first, validating each directed road leg."""
     origin, destination = request.origin.model_dump(), request.destination.model_dump()
     deadline = monotonic() + 26  # Leave room for the final provider call inside the gateway timeout.
     departure = parse_datetime(request.departureTime)
     demo = request.planningMode == "demo"
+    include_timeline = request.simulationInference is not None
     catalog = [s for s in stations if eligible(s, request.vehicle.connectorType, demo)]
     candidates = []
     roads = {}
@@ -547,9 +551,18 @@ def recommend_route(request: TripRequest, stations: list[dict], forecast_resolve
                 record_gap(point, end, "reserve_gap", f'The {leg["distanceKm"]:.1f} km road leg exceeds usable charge at the required reserve.')
                 continue
             leave, stop, consumption, soc = min(options, key=lambda o: o[0])
-            next_stops = stops + ([stop] if stop else [])
-            next_legs = legs + [dict(leg, energyKwh=consumption, arrivalSoc=round(soc, 2))]
             eta = leave + minutes
+            next_leg = dict(leg, energyKwh=consumption, arrivalSoc=round(soc, 2))
+            if include_timeline:
+                next_leg.update(
+                    expectedDepartureAt=(departure + timedelta(minutes=leave)).isoformat(),
+                    expectedArrivalAt=(departure + timedelta(minutes=eta)).isoformat(),
+                )
+                if stop:
+                    stop.update(expectedArrivalAt=(departure + timedelta(minutes=elapsed)).isoformat(),
+                                expectedDepartureAt=next_leg["expectedDepartureAt"])
+            next_stops = stops + ([stop] if stop else [])
+            next_legs = legs + [next_leg]
             if target:
                 prediction = None
                 if demo:
@@ -573,8 +586,13 @@ def recommend_route(request: TripRequest, stations: list[dict], forecast_resolve
                 candidate.update(feasible=True, finalSoc=round(soc, 2), drivingEnergyKwh=sum(segment["energyKwh"] for segment in next_legs),
                                  minimumArrivalSoc=round(min([soc] + [s["arrivalSoc"] for s in next_stops]), 2))
                 candidate["roadLegs"] = []
+                if include_timeline:
+                    candidate["expectedArrivalAt"] = next_legs[-1]["expectedArrivalAt"]
                 for segment in next_legs:
                     road_leg = {k: segment[k] for k in ("distanceKm", "durationMinutes", "energyKwh", "arrivalSoc")}
+                    if include_timeline:
+                        road_leg.update(expectedDepartureAt=segment["expectedDepartureAt"],
+                                        expectedArrivalAt=segment["expectedArrivalAt"])
                     raw = segment.get("providerDriveMinutes")
                     road_leg["routeSource"] = segment["source"]
                     road_leg["provenance"] = routing_provenance(segment["source"])
@@ -602,7 +620,15 @@ def recommend_route(request: TripRequest, stations: list[dict], forecast_resolve
                        timeBasis="preview_drive_only", providerDriveMinutes=direct.get("providerDriveMinutes"))
         preview["explanation"]["summary"] = gap["detail"]
         candidates.append(preview)
+    prediction = None
+    if request.simulationInference is not None and evaluate_simulation is not None:
+        candidates, prediction = evaluate_simulation(
+            request, candidates, route_deadline=deadline, route_option=route_option,
+            direct_distance=direct["distanceKm"],
+        )
     result = build_success_response(request, finalize_routes(candidates, request), direct["distanceKm"], direct["source"])
+    if prediction is not None:
+        result["prediction"] = prediction
     if not result["feasible"]:
         result.update(reason=gap["detail"], blockingGap=gap)
     return result

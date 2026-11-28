@@ -15,7 +15,7 @@ def build_route_cache_key(
 ) -> str:
     encoded = stable_hash_payload(
         {
-            **payload,
+            **{key: value for key, value in payload.items() if key != "simulationInference" or value is not None},
             "_planner_version": "india-planning-v2",
             "_resolved_source": resolved_source,
             "_catalog_sha256": catalog_sha256,

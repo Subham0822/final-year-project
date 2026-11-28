@@ -1,0 +1,170 @@
+"""Recalculate fixed, road-verified candidates using a bounded synthetic timeline."""
+
+from datetime import timedelta
+from time import monotonic
+
+from .domain import parse_datetime
+from .inference import InferenceFallback, SimulationInference, get_bundle
+
+MAX_PASSES = 3
+INFERENCE_BUDGET_SECONDS = 0.250
+
+
+def _compatible(previous, current):
+    for old, new in zip(previous, current, strict=True):
+        for key in ("arrival", "departure"):
+            a, b = old[key], new[key]
+            if a.date() != b.date() or a.hour != b.hour or abs((a - b).total_seconds()) > 60:
+                return False
+        if abs(old["arrivalSoc"] - new["arrivalSoc"]) > 0.5 or abs(old["departureSoc"] - new["departureSoc"]) > 0.5:
+            return False
+        if old["charging"] != new["charging"]:
+            return False
+    return True
+
+
+def _station_departure(inference, stop, arrival, soc, next_energy, reserve):
+    needed = reserve + 100 * next_energy / inference.capacity
+    if needed > inference.charge_max:
+        raise InferenceFallback("unsupported_charge_window")
+    target = max(soc, min(inference.charge_max, max(inference.charge_max - 14, needed + 12, soc + 5)))
+    supported_charge = inference.charge_min <= soc <= inference.charge_max - 10 and target - soc >= 5
+    if soc >= needed and not supported_charge:
+        target = soc
+    station = inference.station_row(stop, arrival)
+    probability = inference.predict("available_probability", station, high=1)
+    free = inference.predict("free_plugs", station, high=station["listed_ccs2_plugs"])
+    power = min(inference.vehicle_kw, station["modeled_nameplate_kw_assumption"], stop["chargingPowerKw"])
+    pack = (target - soc) * inference.capacity / 100
+    wait = active = bill = 0.0
+    rate = None
+    if pack > 0:
+        if not supported_charge or power <= 0:
+            raise InferenceFallback("unsupported_charge_window")
+        wait = inference.predict("wait_minutes", station, high=1440)
+        charge_start = arrival + timedelta(minutes=wait)
+        # The selected charging model is conditioned on the station snapshot at
+        # arrival. Waiting advances the timeline but does not mutate that snapshot.
+        row = dict(station, usable_battery_kwh_assumption=inference.capacity,
+                   charge_start_soc_pct=soc, charge_target_soc_pct=target,
+                   vehicle_cap_kw_assumption=inference.vehicle_kw)
+        active = inference.predict("active_charge_minutes", row, high=1440)
+        active = max(active, pack / power * 60)
+        rate = inference.predict("tariff_paise_per_kwh", station, high=1000)
+        bill = inference.predict("bill_paise", row, high=100000)
+    else:
+        charge_start = arrival
+    departure = charge_start + timedelta(minutes=active)
+    forecast = {
+        "stationId": station["station_id"],
+        "timestamp": arrival.isoformat(),
+        "isSimulated": True,
+        "isRealtime": False,
+        "availabilityState": "simulated",
+        "availablePorts": round(free),
+        "availabilityRatio": free / station["listed_ccs2_plugs"],
+        "predictedAvailabilityProbability": probability,
+        "source": "synthetic_simulation",
+        "predictedWaitMinutes": wait,
+        "predictedPricePerKwh": rate,
+    }
+    return dict(
+        stop, arrivalSoc=round(soc, 2), departureSoc=round(target, 2),
+        expectedArrivalAt=arrival.isoformat(), expectedDepartureAt=departure.isoformat(),
+        chargedEnergyKwh=round(pack, 2), chargingPowerKw=power, chargingMinutes=active,
+        waitMinutes=wait, chargingCost=bill, pricePerKwh=rate, forecast=forecast,
+        waitBasis="simulated" if pack > 0 else "no_charging",
+        costBasis="simulated" if pack > 0 else "no_charging",
+    ), departure, target
+
+
+def _candidate(request, route, inference, route_option, direct_distance):
+    roads, stops = route["roadLegs"], route["stops"]
+    points = [request.origin.model_dump(), *(stop["station"]["coordinates"] for stop in stops),
+              request.destination.model_dump()]
+    ids = [None, *(stop["station"]["id"] for stop in stops), None]
+    reference_edges = [
+        inference.edge(points[index], points[index + 1], ids[index], ids[index + 1], road)
+        for index, road in enumerate(roads)
+    ]
+    energy = [road["energyKwh"] for road in roads]
+    departure_time = parse_datetime(request.departureTime)
+    previous = None
+    for pass_count in range(1, MAX_PASSES + 1):
+        when, soc = departure_time, request.startingSoc
+        new_roads, new_stops, state, arrival_soc = [], [], [], []
+        for index, (road, reference) in enumerate(zip(roads, reference_edges, strict=True)):
+            row = inference.drive_row(road, reference, when)
+            minutes = inference.predict("drive_minutes", row, low=road["distanceKm"] / 115 * 60, high=1440)
+            kwh = inference.predict("required_pack_kwh", row, low=0.000001, high=500)
+            arrival = when + timedelta(minutes=minutes)
+            arrive_soc = soc - 100 * kwh / inference.capacity
+            arrival_soc.append(arrive_soc)
+            new_roads.append(dict(
+                road, durationMinutes=minutes, energyKwh=kwh, arrivalSoc=round(arrive_soc, 2),
+                expectedDepartureAt=when.isoformat(), expectedArrivalAt=arrival.isoformat(),
+            ))
+            state.append(dict(arrival=arrival, departure=when, arrivalSoc=arrive_soc,
+                              departureSoc=soc, charging=False))
+            if index < len(stops):
+                stop, when, soc = _station_departure(inference, stops[index], arrival, arrive_soc,
+                                                      energy[index + 1], request.reserveSoc)
+                new_stops.append(stop)
+                state.append(dict(arrival=arrival, departure=when, arrivalSoc=arrive_soc,
+                                  departureSoc=soc, charging=stop["chargedEnergyKwh"] > 0))
+        if previous is not None and _compatible(previous, state):
+            if min(arrival_soc) < request.reserveSoc - 1e-9:
+                raise InferenceFallback("simulation_reserve")
+            result = route_option(
+                request, route["label"], route["geometry"], new_stops, direct_distance,
+                route["totalDistanceKm"], sum(leg["durationMinutes"] for leg in new_roads), route["routeSource"],
+            )
+            result.update(
+                feasible=True, providerDriveMinutes=route["providerDriveMinutes"], roadLegs=new_roads,
+                finalSoc=round(arrival_soc[-1], 2), minimumArrivalSoc=round(min(arrival_soc), 2),
+                drivingEnergyKwh=sum(leg["energyKwh"] for leg in new_roads), availabilityProbability=None,
+                expectedArrivalAt=new_roads[-1]["expectedArrivalAt"], simulationTimelinePasses=pass_count,
+            )
+            return result
+        previous = state
+        energy = [road["energyKwh"] for road in new_roads]
+    raise InferenceFallback("nonconvergence")
+
+
+def evaluate_candidates(request, candidates, *, bundle_path, enabled, route_deadline, route_option, direct_distance):
+    """Return a coherent ranking pool and one response-wide prediction basis."""
+    provenance = {
+        "schemaVersion": 1,
+        "simulationOnly": True,
+        "basis": "deterministic_demo",
+        "requestedInputs": request.simulationInference.model_dump(mode="json"),
+    }
+    if not enabled:
+        return candidates, dict(provenance, reason="disabled")
+    if not bundle_path:
+        return candidates, dict(provenance, reason="bundle_unavailable")
+    if not all(route["feasible"] for route in candidates):
+        return candidates, dict(provenance, reason="no_feasible_candidates")
+    deadline = min(route_deadline, monotonic() + INFERENCE_BUDGET_SECONDS)
+    if monotonic() >= deadline:
+        return candidates, dict(provenance, reason="deadline")
+    try:
+        predictor, digest = get_bundle(bundle_path, deadline)
+        if monotonic() >= deadline:
+            raise InferenceFallback("deadline")
+        inference = SimulationInference(predictor, request, deadline)
+        evaluated = [
+            _candidate(request, route, inference, route_option, direct_distance)
+            for route in candidates
+        ]
+        inference.check_deadline()
+    except InferenceFallback as exc:
+        return candidates, dict(provenance, reason=exc.reason)
+    except OverflowError:
+        return candidates, dict(provenance, reason="invalid_timeline")
+    metadata = predictor.metadata
+    return evaluated, dict(
+        provenance, basis="simulation_bundle", bundleSha256=digest,
+        modelVersion=metadata["version"], modelSchema=metadata["schema"], source=metadata["source"],
+        bundleCreatedAt=metadata["created_at"],
+    )

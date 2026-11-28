@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+from functools import partial
 import time
 import uuid
 
@@ -18,6 +19,7 @@ from services.platform.models import ServiceHealth, TripRequest
 from services.platform.repository import get_dataset_metadata, list_stations, load_stations
 from services.platform.response_cache import build_route_cache_key
 from services.platform.routing import recommend_route
+from services.platform.timeline import evaluate_candidates
 
 DATA_SERVICE_URL = os.getenv("DATA_SERVICE_URL", "http://127.0.0.1:8001")
 FORECASTING_SERVICE_URL = os.getenv("FORECASTING_SERVICE_URL", "http://127.0.0.1:8002")
@@ -88,8 +90,12 @@ def route_recommend(payload: TripRequest):
     if metadata["isSynthetic"] and payload.planningMode != "demo":
         raise HTTPException(status_code=400, detail="Synthetic catalog requires planningMode=demo")
 
-    cache_key = _response_cache_key(payload, metadata["catalogSha256"])
-    cached = cache.get_json(cache_key)
+    # Neither simulation results nor transient fallbacks enter the shared
+    # response cache. Ordinary routes keep their existing cache identity.
+    cache_key = None if payload.simulationInference is not None else _response_cache_key(
+        payload, metadata["catalogSha256"],
+    )
+    cached = cache.get_json(cache_key) if cache_key is not None else None
     if cached:
         # For cached responses, we still want to report diagnostics
         osrm_diagnostics = get_osrm_diagnostics()
@@ -108,7 +114,17 @@ def route_recommend(payload: TripRequest):
     forecast_resolver = None
     if payload.planningMode == "demo":
         forecast_resolver = build_forecast_resolver(payload.departureTime, payload.simulationScenario)
-    result = recommend_route(payload, stations, forecast_resolver)
+    if payload.simulationInference is None:
+        result = recommend_route(payload, stations, forecast_resolver)
+    else:
+        result = recommend_route(
+            payload, stations, forecast_resolver,
+            evaluate_simulation=partial(
+                evaluate_candidates,
+                enabled=os.getenv("VOLTPATH_ENABLE_SIMULATION_INFERENCE") == "1",
+                bundle_path=os.getenv("VOLTPATH_SIMULATION_BUNDLE"),
+            ),
+        )
 
     # Get OSRM diagnostics
     osrm_diagnostics = get_osrm_diagnostics()
@@ -127,7 +143,7 @@ def route_recommend(payload: TripRequest):
         }
 
     # A temporary fallback must leave the primary provider eligible on the next request.
-    if result.get("routeSource") == "osrm" and not any(
+    if cache_key is not None and result.get("routeSource") == "osrm" and not any(
         osrm_diagnostics[name] for name in ("mapbox_attempts", "errors", "timeouts")
     ):
         cache.set_json(cache_key, result, ROUTE_TTL_SECONDS)
