@@ -75,6 +75,19 @@ class TestACUsage(unittest.TestCase):
             }
         return forecast_resolver
 
+    def _mock_route_segment(self, a, b, fallback_hour=12):
+        """Mock route_segment to avoid OSRM calls and return a simple heuristic route."""
+        from services.platform.domain import road_distance_km, average_speed
+        distance_km = road_distance_km(a, b)
+        duration_minutes = (distance_km / average_speed(fallback_hour)) * 60 if average_speed(fallback_hour) > 0 else 0
+        return {
+            "geometry": [a, b],
+            "distanceKm": round(distance_km, 2),
+            "durationMinutes": round(duration_minutes, 2),
+            "providerDriveMinutes": duration_minutes,
+            "source": "mock",
+        }
+
     def _mock_route_waypoints(self, waypoints, fallback_hour=12):
         """Mock route_waypoints to avoid OSRM calls and return a simple heuristic route."""
         # We'll compute the straight line distance and duration using the heuristic from domain
@@ -140,7 +153,7 @@ class TestACUsage(unittest.TestCase):
         mock_stations = self._create_mock_stations()
         stations_by_id = {s["id"]: s for s in mock_stations}
         
-        with patch('services.platform.routing.route_waypoints', side_effect=self._mock_route_waypoints):
+        with patch('services.platform.routing.route_segment', side_effect=self._mock_route_segment):
             forecast_resolver_off = self._create_forecast_resolver(simulate_ac_usage=False)
             result_off = recommend_route(request_off, mock_stations, forecast_resolver_off)
             self.assertTrue(result_off["feasible"])
@@ -154,7 +167,7 @@ class TestACUsage(unittest.TestCase):
 
         # Test AC ON
         request_on = self.request_base.copy(update={"simulateAcUsage": True})
-        with patch('services.platform.routing.route_waypoints', side_effect=self._mock_route_waypoints):
+        with patch('services.platform.routing.route_segment', side_effect=self._mock_route_segment):
             forecast_resolver_on = self._create_forecast_resolver(simulate_ac_usage=True)
             result_on = recommend_route(request_on, mock_stations, forecast_resolver_on)
             self.assertTrue(result_on["feasible"])
@@ -171,14 +184,10 @@ class TestACUsage(unittest.TestCase):
         # The arrival SOC at the stop should be lower for AC ON because we used more energy to get there
         self.assertLess(on_arrival_soc, off_arrival_soc,
                         "AC ON should result in lower arrival SOC at the stop due to higher energy consumption")
-        # The departure SOC should be at least the same or higher? Actually, we charge to cover the next leg.
-        # Since we used more energy to get to the stop, we might need to charge more to get to the same departure SOC.
-        # But note: the departure SOC is computed to cover the next leg plus reserve.
-        # The next leg is the same, so the required departure SOC is the same.
-        # Therefore, we expect the departure SOC to be the same (because we charge to the same target).
-        # However, note that we might have a different charging cost and time, but the SOC target is the same.
-        self.assertAlmostEqual(on_departure_soc, off_departure_soc, places=2,
-                               msg="Departure SOC should be the same for AC ON and OFF (same next leg)")
+        # With AC ON, the required departure SOC is higher because we need to charge for AC consumption
+        # during the next leg. So the departure SOC should be higher (or at least not lower) for AC ON.
+        self.assertGreaterEqual(on_departure_soc, off_departure_soc,
+                                "AC ON should result in higher or equal departure SOC due to AC charging needs")
 
 if __name__ == '__main__':
     unittest.main()

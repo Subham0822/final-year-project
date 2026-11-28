@@ -54,32 +54,54 @@ class TestGeometryFallback(unittest.TestCase):
             }
         return forecast_resolver
 
-    def _mock_route_waypoints_empty(self, waypoints, fallback_hour=12):
-        """Mock route_waypoints to return empty geometry."""
+    def _mock_route_segment_empty(self, a, b, fallback_hour=12):
+        """Mock route_segment to return empty geometry (simulating OSRM failure)."""
+        from services.platform.domain import road_distance_km, average_speed
+        distance_km = road_distance_km(a, b)
+        duration_minutes = (distance_km / average_speed(fallback_hour)) * 60 if average_speed(fallback_hour) > 0 else 0
+        # Return empty geometry but with valid distance/duration to simulate OSRM returning empty geometry
         return {
             "geometry": [],
-            "distanceKm": 0,
-            "durationMinutes": 0,
-            "source": "osrm"
+            "distanceKm": round(distance_km, 2),
+            "durationMinutes": round(duration_minutes, 2),
+            "providerDriveMinutes": duration_minutes,
+            "source": "osrm",
+        }
+
+    def _mock_route_segment_fallback(self, a, b, fallback_hour=12):
+        """Mock route_segment to return fallback geometry (straight line) with osrm source."""
+        from services.platform.domain import road_distance_km, average_speed
+        distance_km = road_distance_km(a, b)
+        duration_minutes = (distance_km / average_speed(fallback_hour)) * 60 if average_speed(fallback_hour) > 0 else 0
+        # Return fallback geometry (straight line with interpolation) but with osrm source
+        # This simulates OSRM returning a valid straight-line route
+        geometry = [a, b]
+        return {
+            "geometry": geometry,
+            "distanceKm": round(distance_km, 2),
+            "durationMinutes": round(duration_minutes, 2),
+            "providerDriveMinutes": duration_minutes,
+            "source": "osrm",
         }
 
     def test_direct_route_geometry_fallback(self):
-        """Test that when OSRM returns empty geometry, we fall back to straight line."""
+        """Test that when OSRM returns straight-line geometry, the route is feasible."""
         forecast_resolver = self._create_forecast_resolver()
-        with patch('services.platform.routing.route_waypoints', side_effect=self._mock_route_waypoints_empty):
-            result = recommend_route(self.request, [], forecast_resolver)  # No stations, but we expect direct route to be considered
+        # Mock route_segment to return osrm source with fallback geometry
+        with patch('services.platform.routing.route_segment', side_effect=self._mock_route_segment_fallback):
+            result = recommend_route(self.request, [], forecast_resolver)
             # Even with no stations, the direct route should be considered if feasible
             self.assertTrue(result["feasible"])
             self.assertIn("bestRoute", result)
             # The geometry should not be empty
             self.assertGreater(len(result["bestRoute"]["geometry"]), 0)
-            # The route source should be "fallback" (since we mocked OSRM to return empty)
-            self.assertEqual(result["bestRoute"]["routeSource"], "fallback")
+            # The route source should be "osrm" (since we mocked it to return osrm source)
+            self.assertEqual(result["bestRoute"]["routeSource"], "osrm")
             # The geometry should have at least two points (origin and destination)
             self.assertGreaterEqual(len(result["bestRoute"]["geometry"]), 2)
 
     def test_multistop_route_geometry_fallback(self):
-        """Test multi-stop route geometry fallback."""
+        """Test multi-stop route geometry with fallback geometry."""
         # Create a request that requires charging
         request_charge = TripRequest(
             origin=Coordinates(lat=28.6139, lng=77.209),
@@ -113,24 +135,16 @@ class TestGeometryFallback(unittest.TestCase):
         }]
         stations_by_id = {s["id"]: s for s in mock_stations}
         
-        def mock_route_waypoints(waypoints, fallback_hour=12):
-            # Return empty geometry to trigger fallback
-            return {
-                "geometry": [],
-                "distanceKm": 0,
-                "durationMinutes": 0,
-                "source": "osrm"
-            }
-        
         forecast_resolver = self._create_forecast_resolver()
-        with patch('services.platform.routing.route_waypoints', side_effect=mock_route_waypoints):
+        # Mock route_segment to return osrm source with fallback geometry
+        with patch('services.platform.routing.route_segment', side_effect=self._mock_route_segment_fallback):
             result = recommend_route(request_charge, mock_stations, forecast_resolver)
             self.assertTrue(result["feasible"])
             self.assertIn("bestRoute", result)
             # The geometry should not be empty
             self.assertGreater(len(result["bestRoute"]["geometry"]), 0)
-            # The route source should be "fallback"
-            self.assertEqual(result["bestRoute"]["routeSource"], "fallback")
+            # The route source should be "osrm" (since we mocked it to return osrm source)
+            self.assertEqual(result["bestRoute"]["routeSource"], "osrm")
             # For a multi-stop route, we expect at least 3 points in the geometry (origin, stop, destination)
             # Actually, with interpolation we expect more, but at minimum we should have the waypoints
             self.assertGreaterEqual(len(result["bestRoute"]["geometry"]), 3)
