@@ -70,3 +70,30 @@ Python 3.13.0, NumPy 2.1.3, scikit-learn 1.5.2 and Joblib 1.4.2 produced byte-id
 | Bill | ₹ | 169.492 | 50.854 | Model |
 
 The comparator is raw provider ETA, the preset Wh/km formula, or the training median, as applicable. The queue and wait models have higher MAE than the median. These earlier scores were used for exploratory comparison. See the v2 report for the fresh final test. Field accuracy, generalization beyond the reference sites and vehicle, and model use in the runtime planner remain unverified.
+
+## Train and evaluate the shared bundle from existing data
+
+The shared bundle has an independent, read-only input entry point. It accepts
+the two designated existing releases and a new output directory. The v1 input
+establishes provenance. Only v2 development rows fit and select models. This
+entry point does not call the generator or the seeded replay validator.
+
+```sh
+python3 -B -m services.ai.simulation.evaluation \
+  --v1 /path/to/india-simulation-20261129 \
+  --v2 /path/to/india-simulation-v2 \
+  --output /path/to/new-voltpath-ml-phase-artifacts
+```
+
+`evaluation.json` contains candidate train and validation metrics, fit and load
+times, calibration bins, reserve and wait slices, and warm inference latency.
+`selection.json` records choices frozen on validation. `bundle.json` defines
+the shared inference contract and hashes. `models.joblib` contains the selected
+estimators. The `candidates/` directory preserves independently reloaded
+research estimators. Select on validation MAE for regression and Brier loss for
+availability, keeping the comparator on an exact tie. Leave the previously
+exposed v2 test unscored by default. `--score-exposed-test` adds an exploratory
+evaluation of frozen winners and cannot establish a new blind result.
+
+See [model cards and inference contract](ml-phase-model-cards.md) for supported
+inputs, metric interpretation and model limitations.
