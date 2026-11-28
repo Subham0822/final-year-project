@@ -52,7 +52,7 @@ class ChargerGraphTests(unittest.TestCase):
         self.assertEqual(r["totalChargingCost"], round(sum(s["chargingCost"] for s in r["stops"]), 2))
         self.assertGreaterEqual(r["minimumArrivalSoc"], 10)
 
-    def test_partial_or_mixed_provider_has_no_route_baseline(self):
+    def test_incomplete_or_unsupported_provider_has_no_route_baseline(self):
         for override in ({"source": "google"}, {"providerDriveMinutes": None}, {"source": "other"}):
             def partial(a, b, hour):
                 leg = self.road(a, b, hour)
@@ -65,6 +65,22 @@ class ChargerGraphTests(unittest.TestCase):
                 self.assertTrue(route["feasible"])
                 self.assertIsNone(route["providerDriveMinutes"])
                 self.assertEqual(route["roadLegs"][0]["providerDriveMinutes"], 20)
+
+    def test_supported_mixed_route_preserves_raw_per_leg_provider_eta(self):
+        def mixed(a, b, hour):
+            leg = self.road(a, b, hour)
+            if (a["lat"], b["lat"]) == (29, 29.5):
+                leg["source"] = "mapbox"
+            return leg
+
+        with patch.object(routing, "route_segment", mixed):
+            route = routing.recommend_route(self.trip, self.stations)["bestRoute"]
+        self.assertTrue(route["feasible"])
+        self.assertEqual(route["routeSource"], "mixed")
+        self.assertEqual([leg["routeSource"] for leg in route["roadLegs"]],
+                         ["osrm", "osrm", "mapbox", "osrm"])
+        self.assertEqual(route["providerDriveMinutes"], 80)
+        self.assertEqual(route["totalDriveMinutes"], 120)
 
     def test_demo_unusable_bridge_blocks_route(self):
         self.trip.planningMode = "demo"
