@@ -573,7 +573,7 @@ def build_catalog(
             "supplementalStations": len(stations) - baseline_count,
             "quarantinedRecords": len(quarantined),
             "duplicateRecords": len(files) - len(quarantined) - baseline_count,
-            "datasetVersion": "2.0.0-ocm-in-and-corridor",
+            "datasetVersion": "2.1.0-ocm-in-and-corridor",
             "isRealtime": False,
             "snapshotNotice": "Historical OCM snapshot and dated station listings. Port availability, queue times and current tariffs are unverified.",
         },
@@ -598,8 +598,17 @@ def add_supplemental_stations(stations: list[dict[str, Any]], supplements: dict[
             "listingProvider": listing["listingProvider"],
             "additionalSources": listing.get("additionalSources", []),
         }
+        for field in ("additionalEquipmentEvidence", "coordinates"):
+            if field in listing:
+                evidence[field] = listing[field]
         if listing.get("existingStationId"):
             existing = by_source_id[listing["existingStationId"]]
+            operator_source = listing.get("operatorSource")
+            if operator_source:
+                evidence.update(operator=listing["operator"], operatorSource=operator_source)
+                if existing["fieldProvenance"]["operator"] == "inferred_default":
+                    existing["operator"] = listing["operator"]
+                    existing["fieldProvenance"]["operator"] = operator_source
             existing["sourceIds"].append(row_id)
             existing.setdefault("listingEvidence", []).append(evidence)
             by_source_id[row_id] = existing

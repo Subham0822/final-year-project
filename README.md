@@ -2,25 +2,25 @@
 
 VoltPath AI is a final-year project prototype for planning intercity EV trips in India. It ranks routes using road distance, departure time, vehicle and battery constraints, compatible charging locations, and estimated charging costs and waits. The viva is a progress checkpoint. See the [acceptance plan and evidence](docs/acceptance.md) for the checks completed and the criteria still open.
 
-## What the checkpoint supports
+## What the prototype supports
 
-- Direct, one-stop and two-stop candidates in the primary planner. A separate fallback planner can attempt longer charging chains. Route feasibility depends on the vehicle, the planned legs and the catalog coverage.
+- A bounded search for direct and multi-stop routes. Feasibility depends on the vehicle, energy reserve on each road leg and compatible catalog coverage.
 - Balanced, fastest and cheapest ranking, with a map and battery and charging estimates.
 - Google Routes when configured, with OSRM and heuristic fallback. Provider road geometry and approximate geometry can both appear, independently of whether the battery model finds a route feasible.
-- Time-of-day estimates based on arrival time, demand profiles and a historical traffic-volume model or its heuristic fallback.
+- Simulated charging wait and price based on projected arrival time, demand profiles and traffic assumptions.
 
 ## Data and estimates
 
-| Output | Evidence at the checkpoint |
+| Output | Current prototype data |
 | --- | --- |
-| Charger location and connector | The data service reads a local JSON catalog. The bundled Open Charge Map India snapshot was imported on 25 August 2026 and contains 1,872 station records. |
-| Reported operational status | The snapshot marks 1,851 stations operational. Those entries reflect the registry snapshot. Current operator status, opening hours and compatible-port occupancy require separate verification. |
-| Price | The import classified 1,090 base-price entries as source-derived and 782 as estimated. The forecast applies a simulated time-of-day adjustment even when the base price came from the registry. A current tariff requires a timestamped operator source with clear currency and units. |
+| Charger location and connector | The data service reads a local JSON catalog. The catalog has 1,853 stations. It combines 1,837 stations retained from the pinned Open Charge Map India export with 16 additional public-listing stations. The 1,872 figure counts fetched OCM records before deduplication and quarantine. |
+| Reported operational status | The catalog carries historical operational flags for 1,802 stations. Those entries reflect the registry snapshot. Current operator status, opening hours and compatible-port occupancy require separate verification. |
+| Price | The catalog includes 958 base rates derived from historical listings and 895 estimated base rates. The forecast applies a simulated time-of-day adjustment even when the base price came from the registry. A current tariff requires a timestamped operator source with clear currency and units. |
 | Available ports, wait and forecast price | The current forecasting path derives these from profiles and assumptions. It returns `isSimulated: true`. The forecast timestamp represents projected arrival. Forecast confidence is a model score. |
 | Road distance and time | Google Routes or OSRM may provide road geometry, distance and time. Heuristic fallback values are approximate. Historical traffic modeling and simulator scenarios do not observe conditions during the trip. |
-| Trip outcomes | The gateway writes recommendations, selections and submitted outcomes to local SQLite. Reported outcomes may support later evaluation when they can be matched to the original predictions. The checkpoint Compose file does not mount the gateway's SQLite directory. |
+| Trip outcomes | The gateway writes recommendations, selections and submitted outcomes to local SQLite. Reported outcomes may support later evaluation when they can be matched to the original predictions. The Compose configuration mounts a named volume for gateway telemetry. |
 
-The legacy code in `services/ai/` and the Open Charge Map import script are separate from the running station-data path. The active data service uses `data/stations.india.json` or a file explicitly configured with `STATION_DATASET_PATH`.
+The active data service uses `data/stations.india.json` or a file configured with `STATION_DATASET_PATH`. The legacy engine in `services/ai/` defaults missing OCM connector information to CCS2. The current charger-data verification covers the platform services, and the legacy engine is unsupported for charger-data validation.
 
 ## Run the app locally
 

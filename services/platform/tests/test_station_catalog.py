@@ -112,3 +112,32 @@ def test_bundled_catalog_keeps_aliases_and_supports_existing_dataset_paths(monke
     finally:
         load_dataset_payload.cache_clear()
         load_stations.cache_clear()
+
+
+
+def test_corridor_evidence_preserves_ocm_equipment_and_distinct_sites():
+    balugaon = get_station("ocm-479219")
+    assert balugaon.id == get_station("bee-bpcl-balugaon").id == "ocm-479129"
+    assert balugaon.operator == "BPCL"
+    assert balugaon.fieldProvenance["operator"] == "bee_registry"
+    evidence = balugaon.listingEvidence[0]
+    assert evidence["coordinates"] == balugaon.coordinates
+    assert evidence["equipment"][0]["sourceConnectorLabel"] == "CCS"
+    assert balugaon.equipment[0]["sourceConnectorLabel"] == "CCS (Type 2)"
+    assert balugaon.equipment[0]["sourceQuantity"] == 2
+
+    regalia = get_station("statiq-4176")
+    assert regalia.id == "ocm-479261"
+    assert regalia.connectorTypes == ["CCS2", "Type 2"]
+    evidence = regalia.listingEvidence[0]
+    assert evidence["equipment"][1] == {
+        "connectorType": "Type 2", "sourcePowerKw": 7.4, "sourceQuantity": 2,
+    }
+    registry_only = evidence["additionalEquipmentEvidence"][0]
+    assert registry_only["sourceConnectorLabel"] == "Bharat DC-001"
+    assert registry_only["sourcePowerKw"] == 15
+    assert registry_only["currentEquipmentStatus"] == "unknown"
+
+    assert get_station("ocm-479107").connectorTypes == ["Type 2"]
+    assert get_station("statiq-4164").connectorTypes == ["CCS2", "CHAdeMO"]
+    assert get_station("statiq-7130") is None

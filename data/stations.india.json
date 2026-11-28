@@ -4,7 +4,7 @@
     "source": "Open Charge Map Registry & Export (India / ISO IN)",
     "sourceRevision": "8e3bedca48ca94807d96b2f5e7ee02cffe63ae54",
     "sourceInputsSha256": "5aa8a9ea9ce62fe7d935803dbe8133e53ebf38bd203cd283d3da979f2a5c9a24",
-    "supplementalInputsSha256": "ef2a3d6df03205d4cb08960aff904dedc962647f13d37d733a5d304dc52dbdc2",
+    "supplementalInputsSha256": "b0cede29876f05b06c07aa879df8acbcb44a59b26e51b91b154c21832bcbea44",
     "importTimestamp": "2026-08-25T09:24:57.136907+00:00",
     "totalFetched": 1872,
     "uniqueStations": 1853,
@@ -19,7 +19,7 @@
     "supplementalStations": 16,
     "quarantinedRecords": 1,
     "duplicateRecords": 34,
-    "datasetVersion": "2.0.0-ocm-in-and-corridor",
+    "datasetVersion": "2.1.0-ocm-in-and-corridor",
     "isRealtime": false,
     "snapshotNotice": "Historical OCM snapshot and dated station listings. Port availability, queue times and current tariffs are unverified."
   },
@@ -33293,7 +33293,11 @@
           ],
           "listedAccessHours": "24 hours",
           "listingProvider": "Zeon Charging",
-          "additionalSources": []
+          "additionalSources": [],
+          "coordinates": {
+            "lat": 13.1388375,
+            "lng": 78.2093594
+          }
         }
       ]
     },
@@ -154671,7 +154675,7 @@
     {
       "id": "ocm-479129",
       "name": "BPCL Charging Station",
-      "operator": "Independent / Open Network",
+      "operator": "BPCL",
       "city": "Balugaon",
       "state": "Odisha",
       "address": "P6X5+P2H, DIST, KHURDA, Balugaon",
@@ -154707,7 +154711,8 @@
       "stationType": "unknown",
       "sourceIds": [
         "ocm-479129",
-        "ocm-479219"
+        "ocm-479219",
+        "bee-bpcl-balugaon"
       ],
       "sourceUrl": "https://openchargemap.org/site/poi/details/479129",
       "sourceDataProviderId": 1,
@@ -154732,7 +154737,7 @@
       "fieldProvenance": {
         "id": "source",
         "name": "source",
-        "operator": "inferred_default",
+        "operator": "bee_registry",
         "city": "derived_from_address",
         "state": "source",
         "address": "source",
@@ -154770,6 +154775,36 @@
           "sourceUrl": "https://openchargemap.org/site/poi/details/479219",
           "sourceVerifiedAt": "2026-03-01T09:26:00Z",
           "statusUpdatedAt": "2026-03-01T09:26:00Z"
+        }
+      ],
+      "listingEvidence": [
+        {
+          "sourceId": "bee-bpcl-balugaon",
+          "sourceUrl": "https://www.beeindia.gov.in/WriteReadData/RTF1984/RTF-PDF-e1b78a871e013df5_1776149188.pdf",
+          "checkedAt": "2026-11-28T09:50:49Z",
+          "locationSource": "bee_registry_coordinates",
+          "equipment": [
+            {
+              "connectorType": "CCS2",
+              "sourceConnectorLabel": "CCS",
+              "sourcePowerKw": 60,
+              "sourceQuantity": 2
+            }
+          ],
+          "listedAccessHours": null,
+          "listingProvider": "Bureau of Energy Efficiency (BEE)",
+          "additionalSources": [
+            {
+              "sourceUrl": "https://github.com/openchargemap/ocm-export/blob/8e3bedca48ca94807d96b2f5e7ee02cffe63ae54/data/IN/OCM-479129.json",
+              "reference": "The exact-coordinate OCM record specifies CCS Type 2. BEE uses the generic CCS label. Two listed plugs do not establish concurrent sessions."
+            }
+          ],
+          "coordinates": {
+            "lat": 19.749316,
+            "lng": 85.207598
+          },
+          "operator": "BPCL",
+          "operatorSource": "bee_registry"
         }
       ]
     },
@@ -163104,7 +163139,11 @@
           ],
           "listedAccessHours": "24 hours",
           "listingProvider": "Statiq",
-          "additionalSources": []
+          "additionalSources": [],
+          "coordinates": {
+            "lat": 20.223621,
+            "lng": 85.726762
+          }
         }
       ]
     },
@@ -163914,7 +163953,7 @@
             },
             {
               "connectorType": "Type 2",
-              "sourcePowerKw": null,
+              "sourcePowerKw": 7.4,
               "sourceQuantity": 2
             }
           ],
@@ -163925,8 +163964,28 @@
               "sourceUrl": "https://www.beeindia.gov.in/WriteReadData/RTF1984/RTF-PDF-e1b78a871e013df5_1776149188.pdf",
               "reference": "BEE Odisha / Khordha / Bhubaneswar, Tata Power DN Regalia Mall; 25 kW CCS-II. Statiq's charger panel shows a placeholder 0 kW.",
               "checkedAt": "2026-11-27T19:06:02Z"
+            },
+            {
+              "sourceUrl": "https://www.beeindia.gov.in/WriteReadData/RTF1984/RTF-PDF-e1b78a871e013df5_1776149188.pdf",
+              "checkedAt": "2026-11-28T09:50:49Z",
+              "reference": "BEE DN Regalia Mall rows at 20.240903, 85.758056 list two 7.4 kW Type II AC connectors. Statiq lists two Type 2 plugs with placeholder power."
             }
-          ]
+          ],
+          "additionalEquipmentEvidence": [
+            {
+              "sourceUrl": "https://www.beeindia.gov.in/WriteReadData/RTF1984/RTF-PDF-e1b78a871e013df5_1776149188.pdf",
+              "checkedAt": "2026-11-28T09:50:49Z",
+              "sourceConnectorLabel": "Bharat DC-001",
+              "sourcePowerKw": 15,
+              "sourceQuantity": 1,
+              "currentEquipmentStatus": "unknown",
+              "note": "BEE-only listing. The current EVSE association and compatibility are unverified."
+            }
+          ],
+          "coordinates": {
+            "lat": 20.240903,
+            "lng": 85.758056
+          }
         }
       ]
     },
@@ -165415,7 +165474,11 @@
           ],
           "listedAccessHours": "10:00–21:00 local time",
           "listingProvider": "Statiq",
-          "additionalSources": []
+          "additionalSources": [],
+          "coordinates": {
+            "lat": 20.2915,
+            "lng": 85.856018
+          }
         }
       ]
     },
@@ -192629,7 +192692,11 @@
           ],
           "listedAccessHours": "24 hours",
           "listingProvider": "Statiq",
-          "additionalSources": []
+          "additionalSources": [],
+          "coordinates": {
+            "lat": 17.022984,
+            "lng": 81.724373
+          }
         }
       ],
       "sourceIds": [
@@ -192700,7 +192767,11 @@
           ],
           "listedAccessHours": "24 hours",
           "listingProvider": "Statiq",
-          "additionalSources": []
+          "additionalSources": [],
+          "coordinates": {
+            "lat": 17.832658,
+            "lng": 83.358173
+          }
         }
       ],
       "sourceIds": [
@@ -192771,7 +192842,11 @@
           ],
           "listedAccessHours": "24 hours",
           "listingProvider": "Statiq",
-          "additionalSources": []
+          "additionalSources": [],
+          "coordinates": {
+            "lat": 17.54561,
+            "lng": 82.8377
+          }
         }
       ],
       "sourceIds": [
@@ -192842,7 +192917,11 @@
           ],
           "listedAccessHours": "24 hours",
           "listingProvider": "Statiq",
-          "additionalSources": []
+          "additionalSources": [],
+          "coordinates": {
+            "lat": 16.510724,
+            "lng": 80.729307
+          }
         }
       ],
       "sourceIds": [
@@ -192913,7 +192992,11 @@
           ],
           "listedAccessHours": "24 hours",
           "listingProvider": "Statiq",
-          "additionalSources": []
+          "additionalSources": [],
+          "coordinates": {
+            "lat": 18.534513,
+            "lng": 84.166377
+          }
         }
       ],
       "sourceIds": [
@@ -192984,7 +193067,11 @@
           ],
           "listedAccessHours": "24 hours",
           "listingProvider": "Statiq",
-          "additionalSources": []
+          "additionalSources": [],
+          "coordinates": {
+            "lat": 19.029866,
+            "lng": 84.619084
+          }
         }
       ],
       "sourceIds": [
@@ -193061,7 +193148,11 @@
               "reference": "HPCL SAP 41051862",
               "checkedAt": "2026-11-27T19:02:36Z"
             }
-          ]
+          ],
+          "coordinates": {
+            "lat": 17.012129,
+            "lng": 81.782255
+          }
         }
       ],
       "sourceIds": [
@@ -193142,7 +193233,11 @@
           ],
           "listedAccessHours": "24 hours",
           "listingProvider": "Statiq",
-          "additionalSources": []
+          "additionalSources": [],
+          "coordinates": {
+            "lat": 13.136732,
+            "lng": 78.192969
+          }
         }
       ],
       "sourceIds": [
@@ -193230,7 +193325,11 @@
               "reference": "BEE Odisha / Ganjam / Brahmapur, Tata Power Ankuli outlet; 25 kW combo unit. Statiq's charger panel shows a placeholder 0 kW.",
               "checkedAt": "2026-11-27T19:06:02Z"
             }
-          ]
+          ],
+          "coordinates": {
+            "lat": 19.298988,
+            "lng": 84.831762
+          }
         }
       ],
       "sourceIds": [
@@ -193312,7 +193411,11 @@
           ],
           "listedAccessHours": "24 hours",
           "listingProvider": "Statiq",
-          "additionalSources": []
+          "additionalSources": [],
+          "coordinates": {
+            "lat": 13.656372,
+            "lng": 79.435998
+          }
         }
       ],
       "sourceIds": [
@@ -193393,7 +193496,11 @@
           ],
           "listedAccessHours": "24 hours",
           "listingProvider": "Statiq",
-          "additionalSources": []
+          "additionalSources": [],
+          "coordinates": {
+            "lat": 14.077779,
+            "lng": 79.888895
+          }
         }
       ],
       "sourceIds": [
@@ -193464,7 +193571,11 @@
           ],
           "listedAccessHours": "24 hours",
           "listingProvider": "Statiq",
-          "additionalSources": []
+          "additionalSources": [],
+          "coordinates": {
+            "lat": 16.538783,
+            "lng": 80.589259
+          }
         }
       ],
       "sourceIds": [
@@ -193535,7 +193646,11 @@
           ],
           "listedAccessHours": "24 hours",
           "listingProvider": "Statiq",
-          "additionalSources": []
+          "additionalSources": [],
+          "coordinates": {
+            "lat": 14.912063,
+            "lng": 79.980796
+          }
         }
       ],
       "sourceIds": [
@@ -193606,7 +193721,11 @@
           ],
           "listedAccessHours": "24 hours",
           "listingProvider": "Statiq",
-          "additionalSources": []
+          "additionalSources": [],
+          "coordinates": {
+            "lat": 17.684057,
+            "lng": 83.191151
+          }
         }
       ],
       "sourceIds": [
@@ -193677,7 +193796,11 @@
           ],
           "listedAccessHours": "24 hours",
           "listingProvider": "Zeon Charging",
-          "additionalSources": []
+          "additionalSources": [],
+          "coordinates": {
+            "lat": 15.464456431642164,
+            "lng": 80.04808384392803
+          }
         }
       ],
       "sourceIds": [
@@ -193748,7 +193871,11 @@
           ],
           "listedAccessHours": "24 hours",
           "listingProvider": "Zeon Charging",
-          "additionalSources": []
+          "additionalSources": [],
+          "coordinates": {
+            "lat": 13.625774742121521,
+            "lng": 79.43231715459633
+          }
         }
       ],
       "sourceIds": [
