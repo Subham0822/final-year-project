@@ -20,7 +20,7 @@ import { LoadingOverlay } from '../components/LoadingIndicator';
 import { TripErrorState } from '../components/TripErrorState';
 import { FallbackRouteBanner } from '../components/FallbackRouteBanner';
 import { LOADING_MESSAGES } from '../lib/loadingMessages';
-import type { LegObservation, RouteFeedbackPayload } from '@/lib/types';
+import { getObservation, legMeasurements } from '../lib/observation';
 
 const departureFormat = new Intl.DateTimeFormat('en-IN', {
   dateStyle: 'medium',
@@ -59,15 +59,6 @@ function MapController({ route }: { route: Route | null }) {
 
 const emptyFeedback = { actualTravelMinutes: '', actualChargingCost: '', actualWaitMinutes: '',
   actualDistanceKm: '', actualChargingStops: '', notes: '', satisfactionScore: '', completed: false };
-
-const legMeasurements = [
-  ['departureSoc', 'Departure battery (%)', 100],
-  ['arrivalSoc', 'Arrival battery (%)', 100],
-  ['batteryUsedKwh', 'Battery used (kWh)', undefined],
-  ['waitMinutes', 'Queue time (minutes)', undefined],
-  ['billedKwh', 'Energy billed (kWh)', undefined],
-  ['billedInr', 'Amount billed (₹)', undefined],
-] as const;
 
 function LegMeasurements({ route, disabled }: { route: Route; disabled: boolean }) {
   const [consent, setConsent] = useState(false);
@@ -116,26 +107,6 @@ function LegMeasurements({ route, disabled }: { route: Route; disabled: boolean 
       </fieldset>
     </fieldset>
   );
-}
-
-function getObservation(form: HTMLFormElement, legCount: number): RouteFeedbackPayload['observation'] {
-  const data = new FormData(form);
-  if (!data.has('legConsent')) return undefined;
-  const actualLegs: LegObservation[] = [];
-  for (let legIndex = 0; legIndex < legCount; legIndex++) {
-    const leg: LegObservation = { legIndex };
-    for (const key of ['departedAt', 'arrivedAt'] as const) {
-      const value = data.get(`leg-${legIndex}-${key}`);
-      if (typeof value === 'string' && value) leg[key] = `${value}+05:30`;
-    }
-    for (const [key] of legMeasurements) {
-      const value = data.get(`leg-${legIndex}-${key}`);
-      if (typeof value === 'string' && value) leg[key] = Number(value);
-    }
-    if (Object.keys(leg).length > 1) actualLegs.push(leg);
-  }
-  const journeyId = String(data.get('journeyId') ?? '').trim() || undefined;
-  return { consent: true, journeyId, source: data.get('legSource') === 'synthetic' ? 'synthetic' : 'measured', country: 'IN', actualLegs };
 }
 
 export const Results = () => {
@@ -218,7 +189,7 @@ export const Results = () => {
         actualChargingStops: feedback.actualChargingStops === '' ? undefined : Number(feedback.actualChargingStops),
         notes: feedback.notes.trim() || undefined,
         actualChargingCost: feedback.actualChargingCost ? Number(feedback.actualChargingCost) : undefined,
-        observation: getObservation(e.currentTarget, selectedRoute?.roadLegs?.length ?? 0),
+        observation: getObservation(new FormData(e.currentTarget), selectedRoute?.roadLegs?.length ?? 0),
       });
       setFeedbackSuccess(true);
     } catch (err: any) {
