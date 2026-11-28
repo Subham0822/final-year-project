@@ -4,7 +4,7 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 
 from services.ai.simulation import dataset as sim
-from services.ai.simulation import pipeline
+from services.ai.simulation import pipeline, training
 
 
 class IndiaSimulationTest(TestCase):
@@ -28,6 +28,23 @@ class IndiaSimulationTest(TestCase):
     def test_fcfs_uses_remaining_time_and_earliest_available_port(self):
         self.assertEqual(sim.queue_wait([5, 10], [12, 7, 8]), 17)
         self.assertEqual(sim.queue_wait([0, 15], []), 0)
+
+    def test_default_predictor_uses_the_recorded_comparator_when_model_loses(self):
+        selection = training.select_predictor({"baseline_mae": 1.0, "model_mae": 2.0})
+        self.assertEqual(selection["reason"], "baseline_has_lower_holdout_mae")
+        artifact = {
+            "label_source": sim.LABEL_SOURCE, "schema_version": sim.SCHEMA, "simulation_only": True,
+            "selection": selection, "baseline": {"normalized_value": 3.0},
+            "target": "synthetic_wait_minutes", "features": ("unused_feature",),
+            "nominal_wh_per_km": 150,
+        }
+        self.assertEqual(training.predict_selected(artifact, [{}, {}]).tolist(), [3.0, 3.0])
+        self.assertEqual(training.select_predictor({"baseline_mae": 1.0, "model_mae": 1.0})["predictor"],
+                         "baseline")
+        self.assertEqual(training.select_predictor({"baseline_mae": 1.0, "model_mae": 0.5})["predictor"],
+                         "model")
+        with self.assertRaisesRegex(ValueError, "offline simulation artifact"):
+            training.predict_selected(artifact | {"label_source": "measured"}, [{}])
 
     def test_validator_rejects_rehashed_split_or_label_drift(self):
         with TemporaryDirectory() as temp:

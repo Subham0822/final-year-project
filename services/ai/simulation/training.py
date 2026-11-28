@@ -26,6 +26,11 @@ CHARGE_FEATURES = STATION_FEATURES + (
     "usable_battery_kwh_assumption", "charge_start_soc_pct", "charge_target_soc_pct",
     "vehicle_cap_kw_assumption",
 )
+PROVIDER_BASELINES = {
+    "synthetic_drive_minutes": "raw provider ETA",
+    "synthetic_required_pack_kwh": "nominal Wh/km times distance",
+}
+PORT_TARGETS = {"synthetic_free_plugs", "synthetic_occupied_plugs"}
 POINT_IN_TIME_FIELDS = frozenset(DRIVE_FEATURES + CHARGE_FEATURES)
 TARGETS = (
     ("drive", "synthetic_drive_minutes", DRIVE_FEATURES, "minutes"),
@@ -66,22 +71,60 @@ def errors(actual, baseline, predicted, unit):
     }
 
 
-def label_scale(row, target, vehicle):
+def label_scale(row, target, nominal_wh_per_km):
     if target == "synthetic_drive_minutes":
         return row["provider_minutes"]
     if target == "synthetic_required_pack_kwh":
-        return row["distance_km"] * vehicle["netConsumptionWhPerKm"]["value"] / 1000
+        return row["distance_km"] * nominal_wh_per_km / 1000
     return 1.0
 
 
-def fit_target(train_rows, test_rows, target, features, unit, vehicle, seed):
+def point_predictions(estimator, baseline_value, rows, target, features, nominal_wh_per_km):
+    scale = np.array([label_scale(row, target, nominal_wh_per_km) for row in rows])
+    if estimator is None:
+        values = baseline_value * scale
+    else:
+        inputs = np.array([[row[field] for field in features] for row in rows])
+        values = np.maximum(0, estimator.predict(inputs) * scale)
+    if target in PORT_TARGETS:
+        values = np.minimum(values, [row["listed_ccs2_plugs"] for row in rows])
+    return values
+
+
+def select_predictor(metrics):
+    baseline, model = metrics["baseline_mae"], metrics["model_mae"]
+    if model is not None and baseline is not None and model < baseline:
+        choice, reason, mae = "model", "lower_holdout_mae", model
+    elif model is None or baseline is None:
+        choice, reason, mae = "baseline", "missing_holdout_metrics", baseline
+    elif model > baseline:
+        choice, reason, mae = "baseline", "baseline_has_lower_holdout_mae", baseline
+    else:
+        choice, reason, mae = "baseline", "tied_holdout_mae", baseline
+    return {"predictor": choice, "reason": reason, "metric": "mae", "mae": mae}
+
+
+def predict_selected(artifact, rows):
+    """Use a locally generated, trusted artifact for offline simulation scoring."""
+    sim.require(artifact["label_source"] == sim.LABEL_SOURCE and artifact["simulation_only"] is True
+                and artifact["schema_version"] == sim.SCHEMA, "Expected an offline simulation artifact")
+    selection = artifact["selection"]["predictor"]
+    sim.require(selection in {"model", "baseline"}, "Invalid simulation predictor selection")
+    if not rows:
+        return np.array([], dtype=float)
+    return point_predictions(
+        artifact["estimator"] if selection == "model" else None,
+        artifact["baseline"]["normalized_value"], rows, artifact["target"],
+        artifact["features"], artifact["nominal_wh_per_km"],
+    )
+
+
+def fit_target(train_rows, test_rows, target, features, unit, nominal_wh_per_km, seed):
     sim.require(set(features) <= POINT_IN_TIME_FIELDS and
                 not any(field.startswith("synthetic_") for field in features),
                 f"{target}: features contain labels or non-approved fields")
     train_x = np.array([[row[field] for field in features] for row in train_rows])
-    test_x = np.array([[row[field] for field in features] for row in test_rows])
-    train_scale = np.array([label_scale(row, target, vehicle) for row in train_rows])
-    test_scale = np.array([label_scale(row, target, vehicle) for row in test_rows])
+    train_scale = np.array([label_scale(row, target, nominal_wh_per_km) for row in train_rows])
     divisor = 100 if unit.startswith("INR") else 1
     train_y = np.array([row[target] for row in train_rows]) / divisor / train_scale
     test_y = np.array([row[target] for row in test_rows]) / divisor
@@ -90,14 +133,10 @@ def fit_target(train_rows, test_rows, target, features, unit, vehicle, seed):
         early_stopping=False, random_state=seed,
     )
     model.fit(train_x, train_y)
-    predicted = np.maximum(0, model.predict(test_x) * test_scale)
-    baseline = (1.0 if target in ("synthetic_drive_minutes", "synthetic_required_pack_kwh")
-                else float(np.median(train_y))) * test_scale
-    if target in ("synthetic_free_plugs", "synthetic_occupied_plugs"):
-        cap = [row["listed_ccs2_plugs"] for row in test_rows]
-        predicted = np.minimum(predicted, cap)
-        baseline = np.minimum(baseline, cap)
-    return model, errors(test_y, baseline, predicted, unit), baseline, predicted
+    baseline_value = 1.0 if target in PROVIDER_BASELINES else float(np.median(train_y))
+    baseline = point_predictions(None, baseline_value, test_rows, target, features, nominal_wh_per_km)
+    predicted = point_predictions(model, baseline_value, test_rows, target, features, nominal_wh_per_km)
+    return model, errors(test_y, baseline, predicted, unit), baseline_value, baseline, predicted
 
 
 def soc_metrics(test_rows, nominal_energy, estimated_energy):
@@ -120,12 +159,13 @@ def soc_metrics(test_rows, nominal_energy, estimated_energy):
 def train(output, validation):
     destination = output / "models"
     sim.require(not destination.exists(), f"Models already exist: {destination}")
-    vehicle = sim.References().vehicle_assumptions
+    nominal_wh_per_km = sim.References().vehicle_assumptions["netConsumptionWhPerKm"]["value"]
     manifest = sim.read_json(output / "manifest.json")
     seed = manifest["assumptions"]["seed"] % (2 ** 32)
     report = {
-        "label_source": sim.LABEL_SOURCE, "schema_version": sim.SCHEMA,
+        "label_source": sim.LABEL_SOURCE, "schema_version": sim.SCHEMA, "simulation_only": True,
         "evaluation_scope": "Held-out synthetic scenarios over shared corridor references",
+        "selection_scope": "The same grouped holdout is used for comparison and selection",
         "manifest_sha256": sim.sha256(output / "manifest.json"),
         "training_code_sha256": sim.sha256(Path(__file__)),
         "versions": {"numpy": np.__version__, "scikit_learn": sklearn.__version__,
@@ -156,32 +196,34 @@ def train(output, validation):
             for data_kind, target, features, unit in TARGETS:
                 if data_kind != kind:
                     continue
-                model, metrics, baseline, predicted = fit_target(
-                    train_rows, test_rows, target, features, unit, vehicle, seed,
+                model, metrics, baseline_value, baseline, predicted = fit_target(
+                    train_rows, test_rows, target, features, unit, nominal_wh_per_km, seed,
                 )
+                comparator = PROVIDER_BASELINES.get(target, "training median")
+                selection = select_predictor(metrics)
                 model_path = stage / (target.removeprefix("synthetic_") + ".joblib")
                 joblib.dump({"estimator": model, "features": features, "target": target,
                              "label_source": sim.LABEL_SOURCE, "schema_version": sim.SCHEMA,
+                             "simulation_only": True, "selection": selection,
+                             "baseline": {"method": comparator, "normalized_value": baseline_value},
                              "units": unit, "scale": {
                                  "synthetic_drive_minutes": "multiply prediction by provider_minutes",
                                  "synthetic_required_pack_kwh": "multiply prediction by nominal_pack_kwh",
                              }.get(target, "prediction is in the reported units"),
-                             "nominal_wh_per_km": vehicle["netConsumptionWhPerKm"]["value"]},
+                             "nominal_wh_per_km": nominal_wh_per_km},
                             model_path)
                 report["targets"][target] = metrics | {
                     "model": model_path.name, "model_sha256": sim.sha256(model_path),
                     "features": features,
-                    "comparator": {
-                        "synthetic_drive_minutes": "raw provider ETA",
-                        "synthetic_required_pack_kwh": "nominal Wh/km times distance",
-                    }.get(target, "training median"),
+                    "comparator": comparator, "selection": selection,
                 }
                 if target == "synthetic_required_pack_kwh":
-                    report["targets"]["synthetic_arrival_soc_pct"] = (
-                        soc_metrics(test_rows, baseline, predicted)
-                        | {"comparator": "nominal Wh/km and battery balance",
-                           "estimator": "energy baseline model and battery balance on completed legs"}
-                    )
+                    soc = soc_metrics(test_rows, baseline, predicted)
+                    report["targets"]["synthetic_arrival_soc_pct"] = soc | {
+                        "comparator": "nominal Wh/km and battery balance",
+                        "estimator": "energy baseline model and battery balance on completed legs",
+                        "selection": select_predictor(soc),
+                    }
         sim.require(report["split"]["drive"] == report["split"]["station"],
                     "Drive and station groups disagree")
         write_json(stage / "metrics.json", report)

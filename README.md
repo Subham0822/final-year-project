@@ -78,19 +78,20 @@ The Node test command was checked with Node 22.11.0. The platform checks exercis
 
 ## Run the India simulation and training
 
-The simulation pipeline is in the separate local branch `fyp/india-simulation-ml`.
-Use a detached checkout of commit `1aff9ef` to reproduce the checked interface while keeping your current checkout and services running as they are. Run this from the repository root and choose an unused destination:
+From the repository root with Python 3.11+ and the dependencies in
+`services/ai/requirements.txt` installed:
 
 ```sh
-git worktree add --detach ../voltpath-india-ml-run 1aff9ef
-cd ../voltpath-india-ml-run
-python3 -m venv .venv
-. .venv/bin/activate
-python -m pip install -r services/ai/requirements.txt
 python -m services.ai.simulation.pipeline run --output .voltpath/india-simulation-v1
 ```
 
-Use the same Python command with `generate`, `validate`, or `train` to run an individual stage. Generation can take a JSON `--config`; choose a fresh output directory for each new run. The default configuration uses 1,000 scenarios. The manifest records the public reference inputs and hashes. The generated drive and station targets and model report carry `label_source: synthetic_simulation`. Every row for a scenario stays in the same split across both datasets. See that checkout's `docs/india-simulation-ml.md` for fields, assumptions and output details.
+Use `generate`, `validate`, or `train` in place of `run` to run an individual stage.
+Generation accepts a JSON `--config`. Use a fresh directory for each new run.
+The manifest records the public reference inputs and hashes. Generated labels
+and model reports carry `label_source: synthetic_simulation`. Drive and station
+rows for the same scenario share a split. The report records each target's
+offline predictor selection. See the [simulation workflow](docs/india-simulation-ml.md)
+for the fields, assumptions and outputs.
 
 Artifacts stay under the chosen output directory. The route planner and public training API do not load these artifacts. Opt-in measured-trip evaluation follows the separate [Indian trips protocol](docs/measured-indian-trips.md).
 
