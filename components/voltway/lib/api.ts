@@ -26,8 +26,7 @@ type BackendStation = {
   chargerType?: string;
   maxPowerKw?: number;
   speedKW?: number;
-  liveStatus?: string | null;
-  isOperational?: boolean;
+  verified_at?: string | null;
 };
 
 type BackendChargingStop = {
@@ -73,7 +72,8 @@ function mapStation(station: BackendStation): Station {
     location,
     connectorType: station.connectorType || station.chargerType || "CCS2",
     speedKW: station.speedKW || station.maxPowerKw || 0,
-    status: station.isOperational === false || station.liveStatus === "offline" ? "offline" : "unknown"
+    listingVerifiedAt: station.verified_at,
+    status: "unknown"
   };
 }
 

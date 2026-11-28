@@ -6,6 +6,7 @@ from fastapi import FastAPI, Query
 
 from services.platform.models import ServiceHealth
 from services.platform.repository import get_dataset_metadata, get_station, list_stations, nearby_stations
+from services.platform.station_observations import station_observations
 
 app = FastAPI(
     title="VoltPath Data Service",
@@ -61,5 +62,11 @@ def stations_network_summary(
 @app.get("/stations/{station_id}")
 def station_by_id(station_id: str) -> dict[str, object]:
     station = get_station(station_id)
-    return {"station": station.to_dict() if station else None}
+    if station is None:
+        return {"station": None}
+    return {
+        "station": station.to_dict(),
+        "observations": station_observations(station.id),
+        "planningPriceBasis": "historical_source" if station.priceSource == "source" else "estimate",
+    }
 

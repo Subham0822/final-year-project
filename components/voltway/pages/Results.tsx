@@ -256,7 +256,7 @@ export const Results = () => {
           )}
           {routes.some(route => route.feasible === true && route.chargingStops.length > 0) && (
             <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">
-              Charger availability, wait times and per-kWh rates are simulated.
+              Current port availability and operator rates are unknown for these route estimates. Port counts, wait times and rates below are simulated.
             </p>
           )}
 
@@ -353,6 +353,7 @@ export const Results = () => {
                         {r.chargingStops.map(stop => (
                           <li key={stop.id}>
                             <span className="font-semibold text-slate-700">{stop.name}</span>
+                            {stop.listingVerifiedAt && <span className="block">Listing verified · {stop.listingVerifiedAt.slice(0, 10)}</span>}
                             {stop.forecast?.availablePorts != null && (
                               <span className="block">Simulated availability · {stop.forecast.availablePorts} free {stop.forecast.availablePorts === 1 ? 'port' : 'ports'}</span>
                             )}

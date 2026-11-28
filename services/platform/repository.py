@@ -53,6 +53,8 @@ class Station:
     catalogStatus: str | None = None
     listingEvidence: list[dict[str, Any]] | None = None
 
+    verified_at: str | None = None
+
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
@@ -98,6 +100,11 @@ def load_stations() -> tuple[Station, ...]:
     cleaned_stations = []
     for item in items:
         station_kwargs = {k: v for k, v in item.items() if k in valid_fields}
+        # The primary source date concerns the listing only. Matched operator
+        # listings retain their independent checkedAt dates in listingEvidence.
+        primary_review = next((e.get("checkedAt") for e in item.get("listingEvidence") or []
+                               if e.get("sourceUrl") and e["sourceUrl"] == item.get("sourceUrl")), None)
+        station_kwargs["verified_at"] = item.get("sourceVerifiedAt") or primary_review
         cleaned_stations.append(Station(**station_kwargs))
     return tuple(cleaned_stations)
 
