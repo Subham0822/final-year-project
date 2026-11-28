@@ -82,7 +82,7 @@ From the repository root with Python 3.11+ and the dependencies in
 `services/ai/requirements.txt` installed:
 
 ```sh
-python -m services.ai.simulation.pipeline run --output .voltpath/india-simulation-v1
+python -m services.ai.simulation.pipeline run --output .voltpath/india-simulation-v2
 ```
 
 Use `generate`, `validate`, or `train` in place of `run` to run an individual stage.
@@ -90,7 +90,7 @@ Generation accepts a JSON `--config`. Use a fresh directory for each new run.
 The manifest records the public reference inputs and hashes. Generated labels
 and model reports carry `label_source: synthetic_simulation`. Drive and station
 rows for the same scenario share a split. The report records each target's
-offline predictor selection. See the [simulation workflow](docs/india-simulation-ml.md)
+validation-based predictor choice and a separate final test score. See the [simulation workflow](docs/india-simulation-ml.md)
 for the fields, assumptions and outputs.
 
 Artifacts stay under the chosen output directory. The route planner and public training API do not load these artifacts. Opt-in measured-trip evaluation follows the separate [Indian trips protocol](docs/measured-indian-trips.md).

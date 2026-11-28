@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+from itertools import combinations
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -46,7 +47,7 @@ TARGETS = (
 
 
 def read_splits(output, kind, recorded):
-    splits = {"train": [], "test": []}
+    splits = {split: [] for split in sim.SPLITS}
     digest = hashlib.sha256()
     with (output / f"{kind}.jsonl").open("rb") as stream:
         for line in stream:
@@ -54,17 +55,16 @@ def read_splits(output, kind, recorded):
             row = json.loads(line)
             splits[row["split"]].append(row)
     sim.require(digest.hexdigest() == recorded["sha256"], f"{kind} changed before training")
-    train, test = splits["train"], splits["test"]
     groups = {split: {row["scenario_id"] for row in data} for split, data in splits.items()}
-    sim.require(groups["train"] and groups["test"] and groups["train"].isdisjoint(groups["test"]),
+    sim.require(all(groups.values()) and all(a.isdisjoint(b) for a, b in combinations(groups.values(), 2)),
                 f"{kind}: empty split or scenario leakage")
-    return train, test, groups
+    return splits, groups
 
 
 def errors(actual, baseline, predicted, unit):
     return {
         "unit": unit,
-        "test_rows": len(actual),
+        "rows": len(actual),
         "baseline_mae": float(mean_absolute_error(actual, baseline)),
         "model_mae": float(mean_absolute_error(actual, predicted)),
         "model_rmse": float(np.sqrt(mean_squared_error(actual, predicted))),
@@ -94,13 +94,13 @@ def point_predictions(estimator, baseline_value, rows, target, features, nominal
 def select_predictor(metrics):
     baseline, model = metrics["baseline_mae"], metrics["model_mae"]
     if model is not None and baseline is not None and model < baseline:
-        choice, reason, mae = "model", "lower_holdout_mae", model
+        choice, reason, mae = "model", "lower_validation_mae", model
     elif model is None or baseline is None:
-        choice, reason, mae = "baseline", "missing_holdout_metrics", baseline
+        choice, reason, mae = "baseline", "missing_validation_metrics", baseline
     elif model > baseline:
-        choice, reason, mae = "baseline", "baseline_has_lower_holdout_mae", baseline
+        choice, reason, mae = "baseline", "baseline_has_lower_validation_mae", baseline
     else:
-        choice, reason, mae = "baseline", "tied_holdout_mae", baseline
+        choice, reason, mae = "baseline", "tied_validation_mae", baseline
     return {"predictor": choice, "reason": reason, "metric": "mae", "mae": mae}
 
 
@@ -119,7 +119,7 @@ def predict_selected(artifact, rows):
     )
 
 
-def fit_target(train_rows, test_rows, target, features, unit, nominal_wh_per_km, seed):
+def fit_target(train_rows, validation_rows, target, features, unit, nominal_wh_per_km, seed):
     sim.require(set(features) <= POINT_IN_TIME_FIELDS and
                 not any(field.startswith("synthetic_") for field in features),
                 f"{target}: features contain labels or non-approved fields")
@@ -127,33 +127,105 @@ def fit_target(train_rows, test_rows, target, features, unit, nominal_wh_per_km,
     train_scale = np.array([label_scale(row, target, nominal_wh_per_km) for row in train_rows])
     divisor = 100 if unit.startswith("INR") else 1
     train_y = np.array([row[target] for row in train_rows]) / divisor / train_scale
-    test_y = np.array([row[target] for row in test_rows]) / divisor
+    validation_y = np.array([row[target] for row in validation_rows]) / divisor
     model = HistGradientBoostingRegressor(
         max_iter=100, max_leaf_nodes=20, min_samples_leaf=30, l2_regularization=1,
         early_stopping=False, random_state=seed,
     )
     model.fit(train_x, train_y)
     baseline_value = 1.0 if target in PROVIDER_BASELINES else float(np.median(train_y))
-    baseline = point_predictions(None, baseline_value, test_rows, target, features, nominal_wh_per_km)
-    predicted = point_predictions(model, baseline_value, test_rows, target, features, nominal_wh_per_km)
-    return model, errors(test_y, baseline, predicted, unit), baseline_value, baseline, predicted
+    baseline = point_predictions(None, baseline_value, validation_rows, target, features, nominal_wh_per_km)
+    predicted = point_predictions(model, baseline_value, validation_rows, target, features, nominal_wh_per_km)
+    return model, errors(validation_y, baseline, predicted, unit), baseline_value, baseline, predicted
 
 
-def soc_metrics(test_rows, nominal_energy, estimated_energy):
+def arrival_soc(energy, rows):
+    return [max(0, row["departure_soc_pct"] - 100 * value / row["usable_battery_kwh_assumption"])
+            for value, row in zip(energy, rows, strict=True)]
+
+
+def soc_validation(rows, nominal_energy, estimated_energy):
     actual, baseline, predicted = [], [], []
-    for row, nominal, estimate in zip(test_rows, nominal_energy, estimated_energy, strict=True):
-        arrival = row["synthetic_arrival_soc_pct"]
-        if arrival is None:
-            continue
-        battery = row["usable_battery_kwh_assumption"]
-        start = row["departure_soc_pct"]
-        actual.append(arrival)
-        baseline.append(max(0, start - 100 * nominal / battery))
-        predicted.append(max(0, start - 100 * estimate / battery))
+    for row, nominal, estimate in zip(rows, arrival_soc(nominal_energy, rows),
+                                      arrival_soc(estimated_energy, rows), strict=True):
+        if row["synthetic_arrival_soc_pct"] is not None:
+            actual.append(row["synthetic_arrival_soc_pct"])
+            baseline.append(nominal)
+            predicted.append(estimate)
     if not actual:
-        return {"unit": "percentage points", "test_rows": 0, "baseline_mae": None,
+        return {"unit": "percentage points", "rows": 0, "baseline_mae": None,
                 "model_mae": None, "model_rmse": None}
     return errors(actual, baseline, predicted, "percentage points")
+
+
+def freeze_selection(stage, development, nominal_wh_per_km, seed):
+    """Fit on training scenarios and freeze every choice using validation scenarios."""
+    targets = {}
+    for kind, target, features, unit in TARGETS:
+        train_rows, validation_rows = development[kind]
+        model, metrics, baseline_value, baseline, predicted = fit_target(
+            train_rows, validation_rows, target, features, unit, nominal_wh_per_km, seed,
+        )
+        comparator = PROVIDER_BASELINES.get(target, "training median")
+        selection = select_predictor(metrics)
+        model_path = stage / (target.removeprefix("synthetic_") + ".joblib")
+        artifact = {
+            "estimator": model, "features": features, "target": target,
+            "label_source": sim.LABEL_SOURCE, "schema_version": sim.SCHEMA,
+            "simulation_only": True, "selection": selection, "selection_split": "validation",
+            "baseline": {"method": comparator, "normalized_value": baseline_value},
+            "units": unit, "scale": {
+                "synthetic_drive_minutes": "multiply prediction by provider_minutes",
+                "synthetic_required_pack_kwh": "multiply prediction by nominal_pack_kwh",
+            }.get(target, "prediction is in the reported units"),
+            "nominal_wh_per_km": nominal_wh_per_km,
+        }
+        targets[target] = {
+            "validation": metrics, "model": model_path.name, "features": features,
+            "comparator": comparator, "selection": selection,
+        }
+        if target == "synthetic_required_pack_kwh":
+            soc = soc_validation(validation_rows, baseline, predicted)
+            derived = select_predictor(soc)
+            artifact["arrival_soc_selection"] = derived
+            targets["synthetic_arrival_soc_pct"] = {
+                "validation": soc, "comparator": "nominal Wh/km and battery balance",
+                "derived_from": target, "selection": derived,
+            }
+        joblib.dump(artifact, model_path)
+        targets[target]["model_sha256"] = sim.sha256(model_path)
+    return targets
+
+
+def selected_errors(actual, predicted, unit):
+    return {
+        "unit": unit, "rows": len(actual),
+        "mae": float(mean_absolute_error(actual, predicted)) if len(actual) else None,
+        "rmse": float(np.sqrt(mean_squared_error(actual, predicted))) if len(actual) else None,
+    }
+
+
+def evaluate_final(stage, frozen_targets, test):
+    """Evaluate only the frozen predictors and verify all reloaded model packages."""
+    results = {}
+    for kind, target, _, unit in TARGETS:
+        info = frozen_targets[target]
+        model_path = stage / info["model"]
+        sim.require(info["model_sha256"] == sim.sha256(model_path), f"{target}: frozen model changed")
+        artifact = joblib.load(model_path)
+        sim.require(artifact["selection"] == info["selection"], f"{target}: frozen selection changed")
+        rows = test[kind]
+        actual = np.array([row[target] for row in rows]) / (100 if unit.startswith("INR") else 1)
+        results[target] = selected_errors(actual, predict_selected(artifact, rows), unit)
+        if target == "synthetic_required_pack_kwh":
+            soc_target = "synthetic_arrival_soc_pct"
+            selected = frozen_targets[soc_target]["selection"]
+            sim.require(artifact["arrival_soc_selection"] == selected, "Frozen SOC selection changed")
+            completed = [row for row in rows if row[soc_target] is not None]
+            energy = predict_selected(artifact | {"selection": selected}, completed)
+            results[soc_target] = selected_errors([row[soc_target] for row in completed],
+                                                  arrival_soc(energy, completed), "percentage points")
+    return results
 
 
 def train(output, validation):
@@ -162,70 +234,36 @@ def train(output, validation):
     nominal_wh_per_km = sim.References().vehicle_assumptions["netConsumptionWhPerKm"]["value"]
     manifest = sim.read_json(output / "manifest.json")
     seed = manifest["assumptions"]["seed"] % (2 ** 32)
+    datasets, groups = {}, {}
+    for kind in sim.DATASETS:
+        datasets[kind], groups[kind] = read_splits(output, kind, manifest["datasets"][kind])
+    sim.require(groups["drive"] == groups["station"], "Drive and station groups disagree")
+    split_info = {
+        split: {"scenarios": len(ids),
+                "scenario_ids_sha256": hashlib.sha256("\n".join(sorted(ids)).encode()).hexdigest()}
+        for split, ids in groups["drive"].items()
+    }
     report = {
         "label_source": sim.LABEL_SOURCE, "schema_version": sim.SCHEMA, "simulation_only": True,
-        "evaluation_scope": "Held-out synthetic scenarios over shared corridor references",
-        "selection_scope": "The same grouped holdout is used for comparison and selection",
         "manifest_sha256": sim.sha256(output / "manifest.json"),
         "training_code_sha256": sim.sha256(Path(__file__)),
+        "split_protocol": manifest["split_protocol"], "split": split_info,
+        "evaluation_scope": "Final synthetic test scenarios over shared corridor references",
         "versions": {"numpy": np.__version__, "scikit_learn": sklearn.__version__,
                      "joblib": joblib.__version__},
-        "validation": validation, "targets": {}, "split": {}, "test_label_counts": {},
+        "dataset_validation": validation,
     }
     with TemporaryDirectory(dir=output) as temp, threadpool_limits(limits=1):
         stage = Path(temp) / "models"
         stage.mkdir()
-        for kind in sim.DATASETS:
-            train_rows, test_rows, groups = read_splits(output, kind, manifest["datasets"][kind])
-            if kind == "drive":
-                report["test_label_counts"][kind] = {
-                    "incomplete_legs": sum(not row["synthetic_completed"] for row in test_rows),
-                    "below_reserve_or_incomplete": sum(not row["synthetic_meets_reserve"] for row in test_rows),
-                }
-            else:
-                report["test_label_counts"][kind] = {
-                    "positive_waits": sum(row["synthetic_wait_minutes"] > 0 for row in test_rows),
-                    "positive_queues": sum(row["synthetic_queue_length"] > 0 for row in test_rows),
-                    "free_plug_snapshots": sum(row["synthetic_free_plugs"] > 0 for row in test_rows),
-                }
-            report["split"][kind] = {
-                split: {"scenarios": len(ids),
-                        "scenario_ids_sha256": hashlib.sha256("\n".join(sorted(ids)).encode()).hexdigest()}
-                for split, ids in groups.items()
-            }
-            for data_kind, target, features, unit in TARGETS:
-                if data_kind != kind:
-                    continue
-                model, metrics, baseline_value, baseline, predicted = fit_target(
-                    train_rows, test_rows, target, features, unit, nominal_wh_per_km, seed,
-                )
-                comparator = PROVIDER_BASELINES.get(target, "training median")
-                selection = select_predictor(metrics)
-                model_path = stage / (target.removeprefix("synthetic_") + ".joblib")
-                joblib.dump({"estimator": model, "features": features, "target": target,
-                             "label_source": sim.LABEL_SOURCE, "schema_version": sim.SCHEMA,
-                             "simulation_only": True, "selection": selection,
-                             "baseline": {"method": comparator, "normalized_value": baseline_value},
-                             "units": unit, "scale": {
-                                 "synthetic_drive_minutes": "multiply prediction by provider_minutes",
-                                 "synthetic_required_pack_kwh": "multiply prediction by nominal_pack_kwh",
-                             }.get(target, "prediction is in the reported units"),
-                             "nominal_wh_per_km": nominal_wh_per_km},
-                            model_path)
-                report["targets"][target] = metrics | {
-                    "model": model_path.name, "model_sha256": sim.sha256(model_path),
-                    "features": features,
-                    "comparator": comparator, "selection": selection,
-                }
-                if target == "synthetic_required_pack_kwh":
-                    soc = soc_metrics(test_rows, baseline, predicted)
-                    report["targets"]["synthetic_arrival_soc_pct"] = soc | {
-                        "comparator": "nominal Wh/km and battery balance",
-                        "estimator": "energy baseline model and battery balance on completed legs",
-                        "selection": select_predictor(soc),
-                    }
-        sim.require(report["split"]["drive"] == report["split"]["station"],
-                    "Drive and station groups disagree")
+        development = {kind: (splits["train"], splits["validation"]) for kind, splits in datasets.items()}
+        targets = freeze_selection(stage, development, nominal_wh_per_km, seed)
+        selection_path = stage / "selection.json"
+        write_json(selection_path, report | {"selection_split": "validation", "targets": targets})
+        frozen = sim.read_json(selection_path)
+        final = evaluate_final(stage, frozen["targets"], {kind: splits["test"] for kind, splits in datasets.items()})
+        report["selection_sha256"] = sim.sha256(selection_path)
+        report["targets"] = {target: info | {"final_test": final[target]} for target, info in targets.items()}
         write_json(stage / "metrics.json", report)
         stage.rename(destination)
     return report

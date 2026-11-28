@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 
 from . import dataset as sim
 
-DEFAULT_OUTPUT = sim.ROOT / ".voltpath" / "india-simulation-v1"
+DEFAULT_OUTPUT = sim.ROOT / ".voltpath" / sim.SCHEMA
 
 
 def write_json(path, data):
@@ -26,6 +26,7 @@ def generate(output, config, refs):
         manifest = {
             "schema_version": sim.SCHEMA, "label_source": sim.LABEL_SOURCE,
             "assumptions": vars(config), "input_sha256": refs.hashes,
+            "split_protocol": sim.split_protocol(config),
             "generator_sha256": sim.sha256(Path(sim.__file__)),
             "python_version": platform.python_version(), "datasets": {},
         }
@@ -117,6 +118,7 @@ def validate(output, refs):
                 "Generator differs from manifest")
     config = sim.Assumptions(**manifest["assumptions"])
     config.validate()
+    sim.require(manifest["split_protocol"] == sim.split_protocol(config), "Split protocol differs from manifest")
     scenario_splits = {}
     scenario_batteries = {}
     row_ids = set()
@@ -125,7 +127,7 @@ def validate(output, refs):
         path = output / f"{kind}.jsonl"
         dataset = manifest["datasets"][kind]
         sim.require(dataset["sha256"] == sim.sha256(path), f"{kind} hash mismatch")
-        counts[kind] = {"train": 0, "test": 0}
+        counts[kind] = dict.fromkeys(sim.SPLITS, 0)
         with path.open(encoding="utf-8") as stream:
             for line_no, (line, expected) in enumerate(
                 zip_longest(stream, sim.rows(config, refs, kind)), 1,
@@ -155,7 +157,7 @@ def validate(output, refs):
                    "unique_row_ids", "grouped_split", "drive_speed_and_pack_balance",
                    "charger_capacity_and_fcfs_wait", "charging_soc_energy_power_time", "bill_balance"],
         "rows": counts,
-        "scenarios": {split: list(scenario_splits.values()).count(split) for split in ("train", "test")},
+        "scenarios": {split: list(scenario_splits.values()).count(split) for split in sim.SPLITS},
     }
 
 

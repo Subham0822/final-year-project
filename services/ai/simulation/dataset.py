@@ -14,7 +14,9 @@ REGISTER = f"data/india-source-register.{RELEASE}.json"
 EVIDENCE = f"data/india-reference-evidence.{RELEASE}.json"
 VEHICLE = f"data/vehicle-presets.india.{RELEASE}.json"
 CORRIDOR = "data/corridor.bengaluru-bhubaneswar.json"
-SCHEMA = "india-simulation-v1"
+SCHEMA = "india-simulation-v2"
+SPLITS = ("train", "validation", "test")
+EXPLORATORY_SCENARIOS = 1000
 LABEL_SOURCE = "synthetic_simulation"
 DATASETS = ("drive", "station")
 
@@ -37,6 +39,7 @@ def require(condition, message):
 class Assumptions:
     seed: int = 20261129
     scenarios: int = 1000
+    test_scenarios: int = 200
     split_seed: int = 2901
     tariff_base_inr_per_kwh: tuple = (12.0, 21.0)
     session_fee_inr: tuple = (0.0, 20.0)
@@ -49,9 +52,10 @@ class Assumptions:
     energy_multiplier: tuple = (0.92, 1.08)
 
     def validate(self):
-        for name in ("seed", "split_seed", "scenarios"):
+        for name in ("seed", "split_seed", "scenarios", "test_scenarios"):
             require(type(getattr(self, name)) is int, f"{name} must be an integer")
-        require(self.scenarios >= 20, "At least 20 scenarios are needed for the grouped holdout")
+        require(self.scenarios >= 20 and self.test_scenarios >= 1,
+                "Use at least 20 development scenarios and one final test scenario")
         for name in (
             "tariff_base_inr_per_kwh", "session_fee_inr", "demand_probability",
             "remaining_service_minutes", "queued_service_minutes", "traffic_multiplier",
@@ -276,22 +280,36 @@ def station_rows(rng, common, refs, config):
         }
 
 
+def split_protocol(config):
+    first_test_index = max(config.scenarios, EXPLORATORY_SCENARIOS)
+    return {
+        "development_index_range": [0, config.scenarios],
+        "final_test_index_range": [first_test_index, first_test_index + config.test_scenarios],
+        "index_ranges_end_exclusive": True,
+        "validation_rule": "first fifth of development IDs shuffled by split_seed",
+        "previously_inspected_index_range": [0, EXPLORATORY_SCENARIOS],
+    }
+
+
 def split_scenarios(config):
-    ids = list(range(config.scenarios))
-    random.Random(config.split_seed).shuffle(ids)
-    return set(ids[:config.scenarios // 5])
+    indices = list(range(config.scenarios))
+    random.Random(config.split_seed).shuffle(indices)
+    validation = set(indices[:config.scenarios // 5])
+    groups = {index: "validation" if index in validation else "train" for index in range(config.scenarios)}
+    test_start, test_end = split_protocol(config)["final_test_index_range"]
+    groups.update(dict.fromkeys(range(test_start, test_end), "test"))
+    return groups
 
 
 def rows(config, refs, kind):
-    test_ids = split_scenarios(config)
     route_ids = sorted(refs.routes)
-    for index in range(config.scenarios):
+    for index, split in split_scenarios(config).items():
         rng = random.Random(f"{config.seed}:{index}:vehicle")
         common = refs.vehicle_fields(rng) | {
             "schema_version": SCHEMA, "label_source": LABEL_SOURCE,
             "reference_release": RELEASE, "generator_seed": config.seed,
             "scenario_id": f"sim-{config.seed}-{index:06d}",
-            "split": "test" if index in test_ids else "train",
+            "split": split,
         }
         rng = random.Random(f"{config.seed}:{index}:{kind}")
         if kind == "drive":

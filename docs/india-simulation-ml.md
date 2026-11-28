@@ -10,22 +10,23 @@ From the repository root with Python 3.11+ and the existing AI requirements inst
 
 ```sh
 python -m pip install -r services/ai/requirements.txt
-python -m services.ai.simulation.pipeline run --output .voltpath/india-simulation-20261129
-python -m services.ai.simulation.pipeline validate --output .voltpath/india-simulation-20261129
-python -m services.ai.simulation.pipeline generate --output .voltpath/india-simulation-replay-20261129
-cmp .voltpath/india-simulation-20261129/drive.jsonl .voltpath/india-simulation-replay-20261129/drive.jsonl
-cmp .voltpath/india-simulation-20261129/station.jsonl .voltpath/india-simulation-replay-20261129/station.jsonl
-python -m services.ai.simulation.pipeline train --output .voltpath/india-simulation-replay-20261129
-diff -qr .voltpath/india-simulation-20261129/models .voltpath/india-simulation-replay-20261129/models
+python -m services.ai.simulation.pipeline run --output .voltpath/india-simulation-v2
+python -m services.ai.simulation.pipeline validate --output .voltpath/india-simulation-v2
+python -m services.ai.simulation.pipeline generate --output .voltpath/india-simulation-v2-replay
+cmp .voltpath/india-simulation-v2/drive.jsonl .voltpath/india-simulation-v2-replay/drive.jsonl
+cmp .voltpath/india-simulation-v2/station.jsonl .voltpath/india-simulation-v2-replay/station.jsonl
+python -m services.ai.simulation.pipeline train --output .voltpath/india-simulation-v2-replay
+diff -qr .voltpath/india-simulation-v2/models .voltpath/india-simulation-v2-replay/models
 python -m pytest -q
 ```
 
-`generate` creates `drive.jsonl`, `station.jsonl` and `manifest.json`. `train` validates an existing generation and writes `models/metrics.json` and nine local Joblib files. `run` performs both stages. Output and model directories are published only after the corresponding stage succeeds. Use a fresh output directory for a new run. The default directory is `.voltpath/india-simulation-v1`, which is ignored by Git. Read the manifest for the seed, all configurable defaults, reference and generator hashes, and file counts and hashes. To override assumptions, pass `--config` to `generate` or `run` with a JSON file such as:
+`generate` creates `drive.jsonl`, `station.jsonl` and `manifest.json`. `train` validates an existing generation and writes `models/metrics.json`, `models/selection.json`, and nine local Joblib files. `run` performs both stages. Output and model directories are published only after the corresponding stage succeeds. Use a fresh output directory for a new run. The default directory is `.voltpath/india-simulation-v2`, which is ignored by Git. Read the manifest for the seed, all configurable defaults, reference and generator hashes, and file counts and hashes. To override assumptions, pass `--config` to `generate` or `run` with a JSON file such as:
 
 ```json
 {
   "seed": 20261129,
   "scenarios": 1000,
+  "test_scenarios": 200,
   "split_seed": 2901,
   "tariff_base_inr_per_kwh": [12, 21],
   "session_fee_inr": [0, 20],
@@ -43,15 +44,17 @@ python -m pytest -q
 | Active charging | Use the published nameplate as a proxy and select the lower nameplate for disputed same-pin ratings. The simulation caps charger input at 60 kW and varies assumed shared power (50–100%), battery efficiency (88–95%) and taper (70–90% below 60% SOC, 45–65% from 60–80%). Integrate the two bands using the requested SOC gain and usable pack capacity. Track battery and billed energy separately. Wait, payment and plug handling are outside active transfer time. |
 | Tariff and bill | Draw a synthetic base of ₹12–21/kWh with simulated peak and nameplate multipliers, a ₹0–20 session fee and a configurable 18% tax assumption. Round tariffs and bills to paise. Bill equals metered kWh at the synthetic tariff plus the fee and modeled tax. These inputs do not represent an operator quote or tax determination. |
 
-A scenario groups correlated rows for a sampled route template and independent charger arrival snapshots using a shared vehicle capacity draw. A separate seed assigns 80% of scenario IDs to training and 20% to test before fitting. Roads, stations and the vehicle preset recur across splits, so the holdout measures generalization to new simulated conditions on this fixed scope. Training features are limited to inputs available at departure or before service. Occupancy, residual and queued service, realized wait, charge efficiency, metered kWh and billed tariff are excluded from model inputs.
+A scenario groups correlated rows for one route template and charger arrival snapshots using a shared capacity draw. Both datasets use the same assignment. The split seed shuffles development IDs and assigns one fifth to validation. With defaults, 800 development scenarios train the estimators and 200 select the per-target predictor. The 200 scenarios previously inspected for model comparison are now development validation. The deterministic final test uses new scenario indices 1000–1199 for the default seed. Custom configurations start the final range after all development scenarios and all previously inspected indices. The manifest records both ranges and the split rule, and reports record scenario counts and ID hashes for each split.
 
-Validation checks input and file hashes, exact reproducible rows and schema, unique IDs, group isolation, speed and pack balance, port counts and FCFS timing, charging energy and power, and bill arithmetic. The metrics report records the feature schema, split hashes, model hashes, held-out label coverage and baseline metrics. Compare the models using their reported units. The ETA model predicts a ratio to raw provider time and the energy model predicts a ratio to nominal pack demand. The model packages record those scaling rules. Arrival SOC is derived from estimated energy and scored on completed legs only.
+Training inputs are limited to features available at departure or before service. Occupancy, service times, realized waits, charge efficiency, metered kWh and realized tariffs are excluded. Validation checks hashes, exact seeded rows, unique IDs, group isolation, and energy, queue and bill arithmetic.
 
-Each report target and saved model package records `selection.predictor`, its rationale, and the selected MAE. The model is selected only when its MAE is strictly lower than the comparator. Ties, missing scores, and inferior models use the comparator. Saved packages retain both estimators and comparator inputs for offline analysis. For trusted, locally generated packages, `services.ai.simulation.training.predict_selected` applies the selection and returns predictions in the reported units. The same grouped holdout is used for comparison and selection, so these scores do not independently validate the chosen predictors.
+Fitted estimators and baselines use training rows only. A model must beat its comparator on validation MAE to be selected. Ties or missing validation metrics use the comparator. The pipeline writes the selected predictor, rationale, validation metrics and artifact hashes to `models/selection.json` before accessing final test outcomes for scoring. It then reloads all nine saved packages, applies only the frozen choices and writes final MAE and RMSE for each target in `models/metrics.json`. Arrival SOC uses the energy package and its own frozen selection, with scores for completed legs. For trusted local packages, `services.ai.simulation.training.predict_selected` applies the saved choice in the reported units. All artifacts remain offline and simulation-only.
 
-## Verified default results
+Roads, stations and vehicle references recur across splits. These results characterize new simulated conditions on the fixed reference corridor. Field accuracy and generalization beyond that corridor remain unverified.
 
-Python 3.13.0, NumPy 2.1.3, scikit-learn 1.5.2 and Joblib 1.4.2 produced byte-identical datasets, manifests, metrics and model files across two independent runs. There were 8,500 drive rows and 21,000 station rows. The holdout covered 200 scenarios, 1,778 drive rows and 4,200 station rows. It included 189 incomplete legs, 432 legs below reserve or incomplete, 740 positive queues and 1,280 positive waits. Model artifacts were reloaded and used to make a prediction.
+## Exploratory results from schema v1
+
+Python 3.13.0, NumPy 2.1.3, scikit-learn 1.5.2 and Joblib 1.4.2 produced byte-identical datasets, manifests, metrics and model files across two independent runs. There were 8,500 drive rows and 21,000 station rows. The inspected comparison set covered 200 scenarios, 1,778 drive rows and 4,200 station rows. It included 189 incomplete legs, 432 legs below reserve or incomplete, 740 positive queues and 1,280 positive waits. Model artifacts were reloaded and used to make a prediction.
 
 | Target | Unit | Comparator MAE | Model MAE | Selected |
 | --- | --- | ---: | ---: | --- |
@@ -66,4 +69,4 @@ Python 3.13.0, NumPy 2.1.3, scikit-learn 1.5.2 and Joblib 1.4.2 produced byte-id
 | Tariff | ₹/kWh | 3.040 | 2.734 | Model |
 | Bill | ₹ | 169.492 | 50.854 | Model |
 
-The comparator is raw provider ETA, the preset Wh/km formula, or the training median, as applicable. The queue and wait models have higher MAE than the median. The numbers characterize the simulation only. Field accuracy, generalization beyond the reference sites and vehicle, and model use in the runtime planner remain unverified.
+The comparator is raw provider ETA, the preset Wh/km formula, or the training median, as applicable. The queue and wait models have higher MAE than the median. These earlier scores were used for exploratory comparison. See the v2 report for the fresh final test. Field accuracy, generalization beyond the reference sites and vehicle, and model use in the runtime planner remain unverified.

@@ -31,7 +31,7 @@ class IndiaSimulationTest(TestCase):
 
     def test_default_predictor_uses_the_recorded_comparator_when_model_loses(self):
         selection = training.select_predictor({"baseline_mae": 1.0, "model_mae": 2.0})
-        self.assertEqual(selection["reason"], "baseline_has_lower_holdout_mae")
+        self.assertEqual(selection["reason"], "baseline_has_lower_validation_mae")
         artifact = {
             "label_source": sim.LABEL_SOURCE, "schema_version": sim.SCHEMA, "simulation_only": True,
             "selection": selection, "baseline": {"normalized_value": 3.0},
@@ -46,13 +46,24 @@ class IndiaSimulationTest(TestCase):
         with self.assertRaisesRegex(ValueError, "offline simulation artifact"):
             training.predict_selected(artifact | {"label_source": "measured"}, [{}])
 
+    def test_final_scenarios_are_outside_the_exploratory_and_development_ranges(self):
+        for config in (sim.Assumptions(), sim.Assumptions(scenarios=20, test_scenarios=2),
+                       sim.Assumptions(scenarios=1030, test_scenarios=2)):
+            with self.subTest(scenarios=config.scenarios):
+                groups = sim.split_scenarios(config)
+                test_ids = {index for index, split in groups.items() if split == "test"}
+                self.assertEqual(len(test_ids), config.test_scenarios)
+                self.assertTrue(test_ids.isdisjoint(range(1000)))
+                self.assertTrue(test_ids.isdisjoint(range(config.scenarios)))
+                self.assertEqual(groups, sim.split_scenarios(config))
+
     def test_validator_rejects_rehashed_split_or_label_drift(self):
         with TemporaryDirectory() as temp:
             output = Path(temp) / "sim"
-            config = sim.Assumptions(scenarios=20)
+            config = sim.Assumptions(scenarios=20, test_scenarios=4)
             pipeline.generate(output, config, self.refs)
             report = pipeline.validate(output, self.refs)
-            self.assertEqual(report["scenarios"], {"train": 16, "test": 4})
+            self.assertEqual(report["scenarios"], {"train": 16, "validation": 4, "test": 4})
             path = output / "drive.jsonl"
             original = path.read_text().splitlines()
             for field, change in (
