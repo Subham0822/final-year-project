@@ -10,25 +10,27 @@ import joblib
 import os
 import json
 
-DATA_PATH = "services/ai/data/traffic/Metro_Interstate_Traffic_Volume.csv"
+if __package__:
+    from .traffic_data import TRAFFIC_DATA_PROVENANCE, chronological_split, read_public_traffic_data
+else:
+    from traffic_data import TRAFFIC_DATA_PROVENANCE, chronological_split, read_public_traffic_data
+
 MODEL_DIR = "services/ai/data/traffic/model_hour_only"
-os.makedirs(MODEL_DIR, exist_ok=True)
 MODEL_PATH = os.path.join(MODEL_DIR, "traffic_model.joblib")
 METADATA_PATH = os.path.join(MODEL_DIR, "metadata.json")
 
 def load_and_preprocess():
-    df = pd.read_csv(DATA_PATH)
+    df = read_public_traffic_data()
     df['date_time'] = pd.to_datetime(df['date_time'])
-    df = df.sort_values('date_time')
+    df = df.sort_values('date_time', kind='stable')
     df['hour'] = df['date_time'].dt.hour
     X = df[['hour']]
     y = df['traffic_volume'].astype(float)
-    return X, y, len(df)
+    return X, y, chronological_split(df['date_time'])
 
 def main():
     print("Loading data...")
-    X, y, total_rows = load_and_preprocess()
-    split = int(0.8 * total_rows)
+    X, y, split = load_and_preprocess()
     X_train, X_test = X.iloc[:split], X.iloc[split:]
     y_train, y_test = y.iloc[:split], y.iloc[split:]
     print(f"Train size: {len(X_train)}, Test size: {len(X_test)}")
@@ -44,12 +46,14 @@ def main():
     print(f"RMSE: {rmse:.2f}")
     print(f"R2: {r2:.4f}")
     
+    os.makedirs(MODEL_DIR, exist_ok=True)
     # Save model
     joblib.dump(rf, MODEL_PATH)
     # Compute normalization bounds from training set
     min_volume = y_train.min()
     max_volume = y_train.max()
     metadata = {
+        'training_data': TRAFFIC_DATA_PROVENANCE,
         'model_type': 'random_forest_hour_only',
         'features': ['hour'],
         'target': 'traffic_volume',

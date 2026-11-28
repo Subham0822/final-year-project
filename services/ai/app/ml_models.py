@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import random
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -253,43 +254,28 @@ def _simulate_row(station: dict[str, Any], timestamp: datetime, rnd: random.Rand
         "availabilityRatio": round(availability_ratio, 4),
         "availablePorts": available_ports,
         "hasAvailability": 1 if available_ports > 0 else 0,
-        "actualPricePerKwh": round(price, 4),
+        "simulatedPricePerKwh": round(price, 4),
     }
 
 
-def ensure_historical_dataset(stations: list[Any], *, history_days: int = 7) -> Path:
-    root = Path(__file__).resolve().parents[1]
-    data_dir = root / "data"
-    data_dir.mkdir(parents=True, exist_ok=True)
-    dataset_path = data_dir / "historical_station_metrics.jsonl"
-    expected_rows = history_days * 24 * len(stations)
-    if dataset_path.exists():
-        existing_rows = sum(1 for line in dataset_path.read_text().splitlines() if line.strip())
-        if existing_rows == expected_rows:
-            return dataset_path
-
+def _simulate_history(stations: list[Any], *, history_days: int = 7) -> list[dict[str, Any]]:
     rnd = random.Random(7)
     end = datetime(2026, 3, 29, 0, 0, 0)
-    rows: list[str] = []
+    rows: list[dict[str, Any]] = []
     for day in range(history_days):
         for hour in range(24):
             timestamp = end - timedelta(days=day, hours=(23 - hour))
             for station in stations:
                 row = _simulate_row(station.__dict__ if hasattr(station, "__dict__") else station, timestamp, rnd)
-                rows.append(json.dumps(row))
-    dataset_path.write_text("\n".join(rows) + "\n")
-    return dataset_path
-
-
-def _load_history(path: Path) -> list[dict[str, Any]]:
-    return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+                rows.append(row)
+    return rows
 
 
 @dataclass
 class HistoricalComparison:
     sample_count: int
-    avg_actual_availability_ratio: float
-    avg_actual_price_per_kwh: float
+    avg_simulated_availability_ratio: float
+    avg_simulated_price_per_kwh: float
 
 
 @dataclass
@@ -328,8 +314,8 @@ class ForecastModels:
             return None
         return HistoricalComparison(
             sample_count=len(matching),
-            avg_actual_availability_ratio=sum(item["availabilityRatio"] for item in matching) / len(matching),
-            avg_actual_price_per_kwh=sum(item["actualPricePerKwh"] for item in matching) / len(matching),
+            avg_simulated_availability_ratio=sum(item["availabilityRatio"] for item in matching) / len(matching),
+            avg_simulated_price_per_kwh=sum(item["simulatedPricePerKwh"] for item in matching) / len(matching),
         )
 
     def predict(self, station: Any, when: datetime) -> dict[str, Any]:
@@ -362,10 +348,10 @@ class ForecastModels:
         if comparison:
             comparison_payload = {
                 "historicalSamples": comparison.sample_count,
-                "avgActualAvailabilityRatio": round(comparison.avg_actual_availability_ratio, 2),
-                "avgActualPricePerKwh": round(comparison.avg_actual_price_per_kwh, 2),
-                "availabilityDelta": round(availability_ratio - comparison.avg_actual_availability_ratio, 2),
-                "priceDelta": round(price - comparison.avg_actual_price_per_kwh, 2),
+                "avgSimulatedAvailabilityRatio": round(comparison.avg_simulated_availability_ratio, 2),
+                "avgSimulatedPricePerKwh": round(comparison.avg_simulated_price_per_kwh, 2),
+                "availabilityDelta": round(availability_ratio - comparison.avg_simulated_availability_ratio, 2),
+                "priceDelta": round(price - comparison.avg_simulated_price_per_kwh, 2),
             }
         return {
             "probabilityAvailable": round(probability_available, 3),
@@ -383,9 +369,14 @@ class ForecastModels:
         }
 
 
-def train_forecast_models(stations: list[Any]) -> ForecastModels:
-    dataset_path = ensure_historical_dataset(stations)
-    rows = _load_history(dataset_path)
+def synthetic_demo_enabled() -> bool:
+    return os.getenv("VOLTPATH_ENABLE_SYNTHETIC_AI_DEMO") == "1"
+
+
+def train_synthetic_demo_models(stations: list[Any]) -> ForecastModels:
+    if not synthetic_demo_enabled():
+        raise RuntimeError("Synthetic station demo is disabled")
+    rows = _simulate_history(stations)
     split_index = int(len(rows) * 0.8)
     train_rows = rows[:split_index]
     validation_rows = rows[split_index:]
@@ -395,7 +386,7 @@ def train_forecast_models(stations: list[Any]) -> ForecastModels:
     train_x = scaler.transform_rows(train_features)
     classifier = LogisticRegressionModel.fit(train_x, [row["hasAvailability"] for row in train_rows])
     availability_regressor = LinearRegressionModel.fit(train_x, [row["availabilityRatio"] for row in train_rows])
-    price_regressor = LinearRegressionModel.fit(train_x, [row["actualPricePerKwh"] for row in train_rows])
+    price_regressor = LinearRegressionModel.fit(train_x, [row["simulatedPricePerKwh"] for row in train_rows])
 
     validation_x = scaler.transform_rows([_encode_features(row) for row in validation_rows])
     availability_errors: list[float] = []
@@ -406,7 +397,7 @@ def train_forecast_models(stations: list[Any]) -> ForecastModels:
         price_prediction = price_regressor.predict(features)
         probability_available = classifier.predict_proba(features)
         availability_errors.append(abs(availability_prediction - row["availabilityRatio"]))
-        price_errors.append(abs(price_prediction - row["actualPricePerKwh"]))
+        price_errors.append(abs(price_prediction - row["simulatedPricePerKwh"]))
         availability_hits += 1 if (probability_available >= 0.5) == bool(row["hasAvailability"]) else 0
 
     metrics = {
@@ -426,7 +417,7 @@ def train_forecast_models(stations: list[Any]) -> ForecastModels:
 
 def log_prediction(payload: dict[str, Any]) -> None:
     root = Path(__file__).resolve().parents[1]
-    data_dir = root / "data"
+    data_dir = root / "data" / "synthetic_demo"
     data_dir.mkdir(parents=True, exist_ok=True)
     log_file = data_dir / "prediction_logs.jsonl"
     with log_file.open("a", encoding="utf-8") as handle:

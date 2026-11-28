@@ -34,7 +34,7 @@ def forecast_cache_key(station_id: str, departure_time: datetime, offset_minutes
     return stable_hash_payload(
         {
             "stationId": station_id,
-            "version": 2,
+            "version": 3,
             "departureTime": departure_time.isoformat(),
             "offsetMinutes": round(offset_minutes, 2),
         }
@@ -80,9 +80,6 @@ def forecast_station(station: Station, departure: datetime, arrival_minutes: flo
     surge_multiplier = 1 + max(0, traffic - 1) * 0.65 + (demand_index - 0.4) * 0.35 + (profile["priceElasticity"] - 1)
     predicted_price = round(base_price * station.priceSensitivity * surge_multiplier, 2)
     confidence = clamp(0.58 + station.reliabilityScore * 0.28 + (station.totalPorts / 12) * 0.12, 0.55, 0.95)
-    # Normalize congestion index to [0,1] using training set min/max from metadata (if available)
-    # For simplicity, we will compute congestion index from traffic multiplier later? Actually we need to output congestion index? Not required.
-    # We will add metadata fields.
     forecast = {
         "stationId": station.id,
         "availablePorts": available_ports,

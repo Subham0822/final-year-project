@@ -191,6 +191,7 @@ def live_snapshot(routes: list[dict[str, Any]]) -> dict[str, Any]:
     stops = [stop for route in routes for stop in route["stops"]]
     if not stops:
         return {
+            "isSimulated": True,
             "refreshedAt": datetime.now(UTC).isoformat(),
             "trafficLevel": None,
             "trafficMultiplier": None,
@@ -201,6 +202,7 @@ def live_snapshot(routes: list[dict[str, Any]]) -> dict[str, Any]:
     average_availability = sum(stop["forecast"]["availabilityRatio"] for stop in stops) / len(stops)
     average_price = sum(stop["forecast"]["predictedPricePerKwh"] for stop in stops) / len(stops)
     return {
+        "isSimulated": True,
         "refreshedAt": datetime.now(UTC).isoformat(),
         "trafficLevel": "heavy" if average_availability < 0.45 else "moderate" if average_availability < 0.7 else "light",
         "trafficMultiplier": round(1 + (1 - average_availability) * 0.5, 2),

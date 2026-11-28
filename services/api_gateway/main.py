@@ -218,4 +218,9 @@ def analytics():
 
 @app.get("/analytics/training-data")
 def analytics_training_data():
-    return api_success({"generatedAt": datetime.now(UTC).isoformat(), "samples": training_dataset()})
+    return api_success({
+        "generatedAt": datetime.now(UTC).isoformat(),
+        "scope": "publicSource",
+        "status": "noApprovedPublicTripData",
+        "samples": training_dataset(),
+    })

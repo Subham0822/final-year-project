@@ -2,32 +2,35 @@
 """
 Train a traffic volume prediction model using the UCI Metro Interstate Traffic Volume dataset.
 The model predicts traffic volume from temporal features (hour, day of week, month, year).
-The output is converted to a travel-time multiplier for use in VoltPath AI.
+The example multiplier illustrates a transformation of US traffic volume.
 """
 
 import pandas as pd
 import numpy as np
-from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
 from sklearn.linear_model import LinearRegression
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 import joblib
 import os
-from datetime import datetime
 
 # Paths
-DATA_PATH = "services/ai/data/traffic/Metro_Interstate_Traffic_Volume.csv"
+if __package__:
+    from .traffic_data import TRAFFIC_DATA_PROVENANCE, chronological_split, read_public_traffic_data
+else:
+    from traffic_data import TRAFFIC_DATA_PROVENANCE, chronological_split, read_public_traffic_data
+
 MODEL_DIR = "services/ai/data/traffic/model"
-os.makedirs(MODEL_DIR, exist_ok=True)
 MODEL_PATH = os.path.join(MODEL_DIR, "traffic_model.joblib")
 SCALER_PATH = os.path.join(MODEL_DIR, "feature_scaler.joblib")
 METADATA_PATH = os.path.join(MODEL_DIR, "metadata.json")
 
 def load_and_preprocess():
-    df = pd.read_csv(DATA_PATH)
+    df = read_public_traffic_data()
     # Parse date_time
     df['date_time'] = pd.to_datetime(df['date_time'])
+    df = df.sort_values('date_time', kind='stable')
+    split = chronological_split(df['date_time'])
     # Extract features
     df['hour'] = df['date_time'].dt.hour
     df['day_of_week'] = df['date_time'].dt.dayofweek  # Monday=0
@@ -40,7 +43,7 @@ def load_and_preprocess():
     feature_cols = ['hour', 'day_of_week', 'month', 'year']
     X = df[feature_cols]
     y = df['traffic_volume'].astype(float)
-    return X, y, feature_cols
+    return X, y, feature_cols, split
 
 def train_models(X_train, y_train, X_test, y_test, scaler_needed=True):
     models = {}
@@ -99,28 +102,27 @@ def select_best_model(models):
             best_name = name
     return best_name
 
-def save_artifacts(best_name, models, scaler, feature_cols, X_train):
+def save_artifacts(best_name, models, scaler, feature_cols, y_train, test_size):
     best_info = models[best_name]
     model = best_info['model']
+    os.makedirs(MODEL_DIR, exist_ok=True)
     # Save model
     joblib.dump(model, MODEL_PATH)
     # Save scaler if used (for linear regression)
     if scaler is not None:
         joblib.dump(scaler, SCALER_PATH)
     # Compute normalization bounds from training target
-    y_train = pd.read_csv(DATA_PATH)
-    y_train['date_time'] = pd.to_datetime(y_train['date_time'])
-    y_train = y_train['traffic_volume'].astype(float)
     min_volume = y_train.min()
     max_volume = y_train.max()
     # Save metadata
     import json
     metadata = {
+        'training_data': TRAFFIC_DATA_PROVENANCE,
         'model_type': best_name,
         'features': feature_cols,
         'target': 'traffic_volume',
-        'train_size': len(X_train),
-        'test_size': len(X_test) if 'X_test' in locals() else None,
+        'train_size': len(y_train),
+        'model_selection_size': test_size,
         'metrics': {
             'mae': float(best_info['mae']),
             'rmse': float(best_info['rmse']),
@@ -139,24 +141,9 @@ def save_artifacts(best_name, models, scaler, feature_cols, X_train):
 
 def main():
     print("Loading and preprocessing data...")
-    X, y, feature_cols = load_and_preprocess()
+    X, y, feature_cols, split_idx = load_and_preprocess()
     print(f"Data shape: {X.shape}")
-    # Sort by original index to preserve time order (since we dropped date_time, but we can sort by index if we kept it)
-    # We'll instead sort by a temporary column of original index before dropping date_time.
-    # Let's reload with date_time to sort, then extract features.
-    df = pd.read_csv(DATA_PATH)
-    df['date_time'] = pd.to_datetime(df['date_time'])
-    df = df.sort_values('date_time').reset_index(drop=True)
-    # Extract features after sorting
-    df['hour'] = df['date_time'].dt.hour
-    df['day_of_week'] = df['date_time'].dt.dayofweek
-    df['month'] = df['date_time'].dt.month
-    df['year'] = df['date_time'].dt.year
-    X = df[['hour', 'day_of_week', 'month', 'year']]
-    y = df['traffic_volume'].astype(float)
-    
-    # Split chronologically: first 80% train, last 20% test
-    split_idx = int(0.8 * len(df))
+    # Split chronologically, keeping identical timestamps together.
     X_train = X.iloc[:split_idx]
     y_train = y.iloc[:split_idx]
     X_test = X.iloc[split_idx:]
@@ -166,14 +153,14 @@ def main():
     print("Training models...")
     models, scaler = train_models(X_train, y_train, X_test, y_test, scaler_needed=True)
     
-    print("Evaluating models:")
+    print("Evaluating candidates on the model selection window:")
     for name, info in models.items():
         print(f"{name}: MAE={info['mae']:.2f}, RMSE={info['rmse']:.2f}, R2={info['r2']:.4f}")
     
     best_name = select_best_model(models)
     print(f"Best model: {best_name}")
     
-    metadata = save_artifacts(best_name, models, scaler, feature_cols, X_train)
+    metadata = save_artifacts(best_name, models, scaler, feature_cols, y_train, len(X_test))
     print(f"Model saved to {MODEL_PATH}")
     if scaler is not None:
         print(f"Scaler saved to {SCALER_PATH}")
@@ -183,7 +170,7 @@ def main():
     print("\nExample inference:")
     # Create a sample feature vector for a peak hour (e.g., 8 AM, weekday, month 1, year 2020)
     sample = np.array([[8, 0, 1, 2020]])  # hour, day_of_week, month, year
-    if scaler is not None:
+    if best_name == 'linear_regression' and scaler is not None:
         sample_scaled = scaler.transform(sample)
         pred_volume = models[best_name]['model'].predict(sample_scaled)[0]
     else:

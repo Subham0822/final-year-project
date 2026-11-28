@@ -20,7 +20,7 @@ export function OutcomeAnalytics() {
   return <section className="p-8 space-y-5">
     <h1 className="text-2xl font-bold">Trip outcomes</h1>
     {error ? <p role="alert">Trip outcome data is unavailable.</p> : !summary ? <p>Loading outcomes…</p> : <>
-      <p>Mean absolute difference between the plan and measured results for opted-in, completed trips in India.</p>
+      <p>Mean absolute difference between the plan and self-reported results for opted-in, completed trips in India.</p>
       <table className="w-full max-w-2xl text-left">
         <thead><tr><th>Metric</th><th>Paired observations</th><th>Mean absolute difference</th></tr></thead>
         <tbody>{metrics.map(([label, metric, accuracy, unit]) => {

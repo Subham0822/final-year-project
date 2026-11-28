@@ -8,10 +8,11 @@ import urllib.parse
 import urllib.request
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-from .ml_models import log_prediction, train_forecast_models
+from .ml_models import log_prediction, synthetic_demo_enabled, train_synthetic_demo_models
 from .models import TripRequest
 import joblib
 
@@ -246,7 +247,11 @@ def _load_seed_stations() -> list[Station]:
 
 
 SEED_STATIONS = _load_seed_stations()
-FORECAST_MODELS = train_forecast_models(SEED_STATIONS)
+
+
+@lru_cache(maxsize=1)
+def _synthetic_demo_models():
+    return train_synthetic_demo_models(SEED_STATIONS)
 
 
 def _normalize_connector_label(label: str | None) -> str | None:
@@ -513,7 +518,9 @@ def _nearby_live_stations(center: dict[str, float], radius_km: float, connector_
 
 def forecast_station(station: Station, departure: datetime, arrival_minutes: float) -> dict[str, Any]:
     arrival = departure + timedelta(minutes=arrival_minutes)
-    prediction = FORECAST_MODELS.predict(station, arrival)
+    if not synthetic_demo_enabled():
+        raise RuntimeError("Synthetic station demo is disabled")
+    prediction = _synthetic_demo_models().predict(station, arrival)
     availability_ratio = prediction["availabilityRatio"]
     peak_hour = 8 <= arrival.hour <= 10 or 17 <= arrival.hour <= 21
     congestion_factor = clamp((station.peakHourCongestionFactor or 0.56) + (0.14 if peak_hour else 0) + max(0, traffic_multiplier(arrival.hour) - 1) * 0.22, 0.25, 1.45)
@@ -530,7 +537,8 @@ def forecast_station(station: Station, departure: datetime, arrival_minutes: flo
         "availablePorts": available_ports,
         "availabilityRatio": round(availability_ratio, 2),
         "predictedWaitMinutes": predicted_wait,
-        "currentPricePerKwh": station.basePricePerKwh,
+        "planningPricePerKwh": station.basePricePerKwh,
+        "observedPricePerKwh": None,
         "predictedPricePerKwh": prediction["predictedPricePerKwh"],
         "trafficMultiplier": traffic_multiplier(arrival.hour),
         "timestamp": arrival.isoformat(),
@@ -547,7 +555,9 @@ def forecast_station(station: Station, departure: datetime, arrival_minutes: flo
         "demandLevel": "high" if (1 - availability_ratio + station.busyFactor * 0.25) >= 0.92 else "moderate" if (1 - availability_ratio + station.busyFactor * 0.25) >= 0.58 else "low",
         "comparison": prediction["comparison"],
         "validation": prediction["validation"],
-        "source": "ml",
+        "source": "synthetic_demo",
+        "dataFreshness": "simulation",
+        "isSimulated": True,
     }
     log_prediction(
         {
@@ -790,7 +800,7 @@ def _route_option(
             "rejectedRouteComparisons": [],
             "summary": "Direct route avoids charging uncertainty."
             if not stops
-            else f"Route prioritizes live-compatible chargers and dynamic energy efficiency under the {request.mode} profile.",
+            else f"Route prioritizes catalog-listed compatible chargers and modeled energy efficiency under the {request.mode} profile.",
             "tradeoffSummary": f"Predicted SOC never drops below {minimum_arrival_soc}% while preserving a {request.safetyBufferSoc}% safety buffer.",
         },
         "stops": stops,
@@ -798,6 +808,8 @@ def _route_option(
 
 
 def recommend_route(request: TripRequest) -> dict[str, Any]:
+    if not synthetic_demo_enabled():
+        raise RuntimeError("Synthetic station demo is disabled")
     stations, provider, _live = _stations_for_trip(request)
     departure_hour = request.departureTime.hour
     direct_segment = route_segment(request.origin.model_dump(), request.destination.model_dump(), departure_hour)
@@ -921,6 +933,7 @@ def recommend_route(request: TripRequest) -> dict[str, Any]:
             "feasible": False,
             "reason": f"No feasible route was found. Increase starting SOC or choose a corridor with reachable compatible charging stations. Data source: {provider}.",
             "generatedAt": datetime.now(UTC).isoformat(),
+            "scope": "synthetic_demo",
             "routeSource": direct_segment["source"],
             "simulationScenario": request.simulationScenario,
             "optimization": {
@@ -938,6 +951,7 @@ def recommend_route(request: TripRequest) -> dict[str, Any]:
         "directDistanceKm": round(direct_distance_km, 2),
         "feasible": True,
         "generatedAt": datetime.now(UTC).isoformat(),
+        "scope": "synthetic_demo",
         "routeSource": unique_candidates[0]["routeSource"],
         "simulationScenario": request.simulationScenario,
         "optimization": {

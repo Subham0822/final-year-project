@@ -39,3 +39,4 @@ services/ai/data/prediction_logs.jsonl
 
 services/ai/data/traffic/model/traffic_model.joblib
 services/ai/data/historical_station_metrics.jsonl
+services/ai/data/synthetic_demo/

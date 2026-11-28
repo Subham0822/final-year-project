@@ -10,7 +10,8 @@ export const legMeasurements = [
 ] as const;
 
 export function getObservation(data: FormData, legCount: number): RouteFeedbackPayload['observation'] {
-  if (!data.has('legConsent')) return undefined;
+  const source = data.get('legSource');
+  if (!data.has('legConsent') || (source !== 'measured' && source !== 'synthetic')) return undefined;
   const actualLegs: LegObservation[] = [];
   for (let legIndex = 0; legIndex < legCount; legIndex++) {
     const leg: LegObservation = { legIndex };
@@ -25,5 +26,5 @@ export function getObservation(data: FormData, legCount: number): RouteFeedbackP
     if (Object.keys(leg).length > 1) actualLegs.push(leg);
   }
   const journeyId = String(data.get('journeyId') ?? '').trim() || undefined;
-  return { consent: true, journeyId, source: data.get('legSource') === 'synthetic' ? 'synthetic' : 'measured', country: 'IN', actualLegs };
+  return { consent: true, journeyId, source, country: 'IN', actualLegs };
 }

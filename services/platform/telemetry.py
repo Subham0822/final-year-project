@@ -317,6 +317,9 @@ def _trip_exclusion(sample):
     route = sample.get("plannedRoute") or {}
     if route.get("feasible") is not True:
         return "infeasibleRoute" if route.get("feasible") is False else "unknownFeasibility"
+    if any((stop.get("station") or {}).get("dataSource") == "synthetic"
+           for stop in route.get("stops") or []):
+        return "syntheticStation"
     if not obs.get("journeyId"):
         return "unknownJourneyId"
 
@@ -380,14 +383,12 @@ def analytics_summary() -> dict[str, Any]:
     eligible = [sample for sample in samples if sample["evaluation"]["eligible"]]
     accuracy = {}
     counts = {}
-    matched_ids = set()
     for key in ("TravelMinutes", "ChargingCost", "WaitMinutes"):
         errors = []
         for sample in eligible:
             actual, predicted = sample["actual" + key], sample["predicted" + key]
             if _number(actual) and _number(predicted):
                 errors.append(abs(actual - predicted))
-                matched_ids.add(sample["observation"]["journeyId"])
         name = key[0].lower() + key[1:]
         accuracy[name + "Mae"] = round(sum(errors) / len(errors), 2) if errors else None
         counts[name] = len(errors)
@@ -412,7 +413,7 @@ def analytics_summary() -> dict[str, Any]:
                      "predictedChargingCost", "actualChargingCost", "predictedWaitMinutes", "actualWaitMinutes")
     return {
         "totals": {"recommendations": recommendations, "selections": sum(n for _, n in choices),
-                   "feedbackEntries": feedback_count, "retrainingSamples": len(matched_ids),
+                   "feedbackEntries": feedback_count, "retrainingSamples": 0,
                    "feedbackCoverage": round(100 * coverage / recommendations, 1) if recommendations else 0},
         "routeChoiceBreakdown": [{"routeLabel": label, "selections": n} for label, n in choices],
         "modeBreakdown": [{"mode": mode, "count": n} for mode, n in modes],
@@ -427,5 +428,11 @@ def analytics_summary() -> dict[str, Any]:
 
 
 def training_dataset() -> list[dict[str, Any]]:
+    """No public-source trip observations have been approved for training yet."""
+    return []
+
+
+def field_study_dataset() -> list[dict[str, Any]]:
+    """Read local self-reports for explicitly scoped field-study diagnostics."""
     with _connect() as connection:
         return evaluated_samples(_samples(connection))

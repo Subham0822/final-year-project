@@ -1,15 +1,17 @@
 from __future__ import annotations
 
+import os
 import unittest
+import urllib.error
+from unittest.mock import Mock, patch
+
+from fastapi import HTTPException
 from datetime import datetime
 
-from services.ai.app import engine
+from services.ai.app import engine, main, ml_models
 from services.ai.app.engine import recommend_route, station_forecast
 from services.ai.app.models import Coordinates, TripRequest, VehicleInput
-
-
-engine.OSRM_URL = "http://127.0.0.1:9"
-engine.MAPBOX_ACCESS_TOKEN = None
+from services.platform.domain import traffic_multiplier
 
 
 def build_request(
@@ -36,7 +38,42 @@ def build_request(
     )
 
 
+class SyntheticDemoGateTests(unittest.TestCase):
+    def test_disabled_demo_rejects_requests_before_simulating_or_fitting(self):
+        with (patch.dict(os.environ, VOLTPATH_ENABLE_SYNTHETIC_AI_DEMO="0"),
+              patch.object(ml_models, "_simulate_history") as simulate,
+              patch.object(engine, "_synthetic_demo_models") as models):
+            self.assertEqual(main.health()["status"], "disabled")
+            protected_paths = {"/stations/nearby", "/forecast/station/{station_id}", "/route/recommend"}
+            protected_routes = [route for route in main.app.routes if route.path in protected_paths]
+            self.assertEqual({route.path for route in protected_routes}, protected_paths)
+            for route in protected_routes:
+                guard, = route.dependencies
+                with self.assertRaises(HTTPException) as error:
+                    guard.dependency()
+                self.assertEqual(error.exception.status_code, 503)
+            with self.assertRaisesRegex(RuntimeError, "Synthetic station demo is disabled"):
+                ml_models.train_synthetic_demo_models([])
+            simulate.assert_not_called()
+            models.assert_not_called()
+
+
 class RoutingEngineTests(unittest.TestCase):
+    def setUp(self):
+        self.enterContext(patch.dict(os.environ, VOLTPATH_ENABLE_SYNTHETIC_AI_DEMO="1"))
+        self.enterContext(patch.object(engine.urllib.request, "urlopen",
+                                       side_effect=urllib.error.URLError("offline fixture")))
+        self.enterContext(patch.object(engine, "traffic_multiplier", traffic_multiplier))
+        self.enterContext(patch.object(engine, "MAPBOX_ACCESS_TOKEN", None))
+        self.enterContext(patch.object(engine, "_fetch_open_charge_map", return_value=[]))
+        self.enterContext(patch.object(engine, "log_prediction"))
+        demo = Mock()
+        demo.predict.return_value = {
+            "availabilityRatio": 0.7, "predictedPricePerKwh": 18, "availabilityConfidence": 0.7,
+            "priceConfidence": 0.7, "probabilityAvailable": 0.7, "comparison": None, "validation": {},
+        }
+        self.enterContext(patch.object(engine, "_synthetic_demo_models", return_value=demo))
+
     def test_direct_route_is_feasible_when_soc_is_high(self):
         request = build_request(
             origin=Coordinates(lat=19.076, lng=72.8777, label="Mumbai"),
@@ -101,6 +138,7 @@ class RoutingEngineTests(unittest.TestCase):
         )
         assert result is not None
         forecast = result["forecast"]
+        self.assertEqual(forecast["source"], "synthetic_demo")
         self.assertIn("confidence", forecast)
         self.assertIn("demandIndex", forecast)
         self.assertIn("predictedPricePerKwh", forecast)

@@ -73,8 +73,9 @@ function LegMeasurements({ route, disabled }: { route: Route; disabled: boolean 
       <fieldset hidden={!consent} disabled={!consent} className="space-y-2">
         <label className="block">
           Observation type
-          <select name="legSource" className="ml-2 rounded border p-1">
-            <option value="measured">Measured trip</option>
+          <select name="legSource" required defaultValue="" className="ml-2 rounded border p-1">
+            <option value="" disabled>Choose observation type</option>
+            <option value="measured">Self-reported measurements</option>
             <option value="synthetic">Test or simulated trip</option>
           </select>
         </label>

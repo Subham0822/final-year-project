@@ -1,8 +1,6 @@
 import json
 import os
 import sqlite3
-import subprocess
-import sys
 from contextlib import closing
 import tempfile
 import unittest
@@ -12,7 +10,7 @@ from unittest.mock import patch
 from fastapi import HTTPException
 from scripts.benchmark_trip_eta import benchmark, timestamp
 from services.api_gateway import main as gateway
-from services.platform.telemetry import _storage_file, analytics_summary, log_recommendation, training_dataset
+from services.platform.telemetry import _storage_file, analytics_summary, field_study_dataset, log_recommendation
 
 
 class MeasuredTelemetry(unittest.TestCase):
@@ -39,18 +37,15 @@ class MeasuredTelemetry(unittest.TestCase):
     def test_restart_benchmark_and_retry(self):
         payload = self.submit(observation=self.obs, actualTravelMinutes=28)
         gateway.feedback_outcome(payload)
-        result = subprocess.check_output([sys.executable, "-c",
-            "from services.api_gateway.main import analytics_training_data; "
-            "print(analytics_training_data().body.decode())"], text=True)
-        samples = json.loads(result)["data"]["samples"]
+        samples = field_study_dataset()
         self.assertEqual(len(samples), 1)
         self.assertEqual(samples[0]["plannedRoute"], self.route)
         self.assertEqual(samples[0]["vehicle"], self.plan["vehicle"])
         self.assertEqual(samples[0]["observation"]["actualLegs"][0]["billedInr"], 50)
-        result = benchmark(samples, timestamp("2099-01-01T00:00:00Z"))
+        result = benchmark(samples, timestamp("2099-01-01T00:00:00Z"), field_study=True)
         self.assertEqual(result["matchedTrips"], 1)
         self.assertEqual([v["mae"] for v in result["drivingMinutes"].values()], [2, 10, 5])
-        result = benchmark(samples, timestamp("2099-02-01T00:00:00Z"))
+        result = benchmark(samples, timestamp("2099-02-01T00:00:00Z"), field_study=True)
         self.assertEqual(result["matchedTrips"], 0)
         for changes in (dict(consent=False), dict(actualLegs=[dict(legIndex=1)]),
                         dict(actualLegs=[dict(legIndex=0, arrivalSoc=101)])):
@@ -58,10 +53,36 @@ class MeasuredTelemetry(unittest.TestCase):
                 gateway.feedback_outcome({**payload, "observation": {**self.obs, **changes}})
             self.assertEqual(ctx.exception.status_code, 400)
         self.assertEqual(analytics_summary()["legAccuracy"]["batteryUsedKwh"], {"matchedLegs": 1, "mae": 1})
-        self.assertEqual(training_dataset(), samples)
+        self.assertEqual(field_study_dataset(), samples)
         with self.assertRaises(HTTPException) as ctx:
             gateway.feedback_outcome({**payload, "routeId": "other"})
         self.assertEqual(ctx.exception.status_code, 404)
+
+    def test_public_training_and_evaluation_reject_self_reports_and_fixtures(self):
+        self.submit(observation=self.obs, actualTravelMinutes=28)
+        self.submit(observation={**self.obs, "source": "synthetic"})
+        self.submit(actualTravelMinutes=100)
+        exported = json.loads(gateway.analytics_training_data().body)["data"]
+        self.assertEqual(exported["samples"], [])
+        self.assertEqual(exported["status"], "noApprovedPublicTripData")
+        self.assertEqual(analytics_summary()["totals"]["retrainingSamples"], 0)
+
+        cutoff = timestamp("2099-01-01T00:00:00Z")
+        reports = field_study_dataset()
+        self.assertEqual(len(reports), 3)
+        for report in reports:
+            with self.assertRaisesRegex(ValueError, "No approved public trip source"):
+                benchmark([report], cutoff)
+        field_results = benchmark(reports, cutoff, field_study=True)
+        self.assertEqual(field_results["evaluationScope"], "selfReportedFieldStudy")
+        self.assertEqual(field_results["matchedTrips"], 1)
+        self.assertEqual(field_results["excluded"], {"notConsentedMeasured": 2})
+
+    def test_synthetic_station_in_observed_trip_is_excluded(self):
+        self.route["stops"] = [{"station": {"id": "fixture", "dataSource": "synthetic"}}]
+        self.route["legs"] *= 2
+        self.submit(observation=self.obs)
+        self.assert_excluded("syntheticStation")
 
     def test_all_rows_and_unknowns(self):
         for actual in range(7):
@@ -71,7 +92,7 @@ class MeasuredTelemetry(unittest.TestCase):
         self.submit(observation={**self.obs, "country": "BE"}, actualTravelMinutes=100)
         self.plan["simulationScenario"] = "price_surge"
         self.submit(observation=self.obs, actualTravelMinutes=100)
-        self.assertEqual(benchmark(training_dataset(), timestamp("2099-01-01T00:00:00Z"))["matchedTrips"], 7)
+        self.assertEqual(benchmark(field_study_dataset(), timestamp("2099-01-01T00:00:00Z"), field_study=True)["matchedTrips"], 7)
         summary = analytics_summary()
         self.assertEqual(len(summary["recentOutcomes"]), 6)
         self.assertEqual(summary["matchedOutcomeCounts"], dict(travelMinutes=7, chargingCost=0, waitMinutes=0))
@@ -88,17 +109,17 @@ class MeasuredTelemetry(unittest.TestCase):
         self.assertEqual(stats["matchedOutcomeCounts"]["waitMinutes"], 1)
         self.assertEqual(stats["predictionAccuracy"]["waitMinutesMae"], 0)
         self.assertEqual(stats["legAccuracy"]["arrivalSoc"], {"matchedLegs": 1, "mae": 1})
-        result = benchmark(training_dataset(), timestamp("2099-01-01T00:00:00Z"))
+        result = benchmark(field_study_dataset(), timestamp("2099-01-01T00:00:00Z"), field_study=True)
         self.assertEqual(result["excluded"], {"missingProviderDuration": 1})
         self.assertIsNone(result["drivingMinutes"]["provider"]["mae"])
 
     def assert_excluded(self, reason):
-        sample, = training_dataset()
+        sample, = field_study_dataset()
         self.assertEqual(sample["evaluation"], {"eligible": False, "exclusionReason": reason})
         summary = analytics_summary()
         self.assertEqual(summary["tripEvaluation"], {"eligibleJourneys": 0, "excluded": {reason: 1}})
         self.assertEqual(summary["totals"]["retrainingSamples"], 0)
-        result = benchmark([sample], timestamp("2099-01-01T00:00:00Z"))
+        result = benchmark([sample], timestamp("2099-01-01T00:00:00Z"), field_study=True)
         self.assertEqual(result["excluded"], {reason: 1})
         self.assertEqual(result["matchedTrips"], 0)
 
@@ -112,7 +133,7 @@ class MeasuredTelemetry(unittest.TestCase):
         self.route["legs"] *= 2
         payload = self.submit(observation=self.obs, actualTravelMinutes=10)
         self.assert_excluded("incompleteObservedItinerary")
-        sample, = training_dataset()
+        sample, = field_study_dataset()
         first, = sample["observation"]["actualLegs"]
         next_leg = dict(legIndex=1, departedAt=first["arrivedAt"], arrivedAt="2099-01-02T10:45:00+05:30")
         gateway.feedback_outcome({**payload, "observation": {**self.obs, "actualLegs": [next_leg, first]}})
@@ -156,16 +177,16 @@ class MeasuredTelemetry(unittest.TestCase):
         result = analytics_summary()
         self.assertEqual(result["tripEvaluation"], {"eligibleJourneys": 1, "excluded": {"duplicateJourney": 1}})
         self.assertEqual(result["predictionAccuracy"]["travelMinutesMae"], 1)
-        samples = training_dataset()
+        samples = field_study_dataset()
         self.assertEqual([s["recommendationId"] for s in samples if s["evaluation"]["eligible"]],
                          [first["recommendationId"]])
         for rows in (samples, samples[::-1]):
-            score = benchmark(rows, timestamp("2099-01-01T00:00:00Z"))
+            score = benchmark(rows, timestamp("2099-01-01T00:00:00Z"), field_study=True)
             self.assertEqual(score["matchedTrips"], 1)
             self.assertEqual(score["excluded"], {"duplicateJourney": 1})
         with self.assertRaises(HTTPException):
             gateway.feedback_outcome({**second, "observation": {**self.obs, "journeyId": "different"}})
-        self.assertEqual(training_dataset(), samples)
+        self.assertEqual(field_study_dataset(), samples)
 
     def test_unknown_identity_and_energy(self):
         legacy_obs = {k: v for k, v in self.obs.items() if k != "journeyId"}
@@ -173,7 +194,7 @@ class MeasuredTelemetry(unittest.TestCase):
         payload = self.submit(observation=legacy_obs)
         self.assert_excluded("unknownJourneyId")
         gateway.feedback_outcome({**payload, "observation": self.obs})
-        sample, = training_dataset()
+        sample, = field_study_dataset()
         self.assertTrue(sample["evaluation"]["eligible"])
         self.assertIsNone(sample["plannedLegs"][0]["energyKwh"])
         self.assertEqual(analytics_summary()["legAccuracy"]["batteryUsedKwh"], {"matchedLegs": 0, "mae": None})
@@ -183,7 +204,7 @@ class MeasuredTelemetry(unittest.TestCase):
         with closing(sqlite3.connect(_storage_file())) as conn, conn:
             conn.execute("DROP TABLE outcome_observations")
             conn.execute("DROP TABLE journey_bindings")
-        sample, = training_dataset()
+        sample, = field_study_dataset()
         self.assertIsNone(sample["observation"])
         self.assertEqual(sample["recommendationId"], payload["recommendationId"])
         self.assertEqual(sample["actualTravelMinutes"], 0)

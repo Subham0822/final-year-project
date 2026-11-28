@@ -10,8 +10,6 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 from typing import Any
 from urllib.parse import urlparse
-import joblib
-from pathlib import Path
 
 from .providers import google_routes
 
@@ -151,65 +149,16 @@ def validate_google_routing_config(
 
 
 
-# Traffic prediction model (hour-only) for ML-based traffic adjustment
-_MODEL_PATH = Path(__file__).resolve().parents[2] / "services" / "ai" / "data" / "traffic" / "model_hour_only" / "traffic_model.joblib"
-_METADATA_PATH = Path(__file__).resolve().parents[2] / "services" / "ai" / "data" / "traffic" / "model_hour_only" / "metadata.json"
-_model = None
-_metadata = None
-
-def _load_model():
-    global _model, _metadata
-    if _model is None:
-        try:
-            _model = joblib.load(_MODEL_PATH)
-            with open(_METADATA_PATH, 'r') as f:
-                _metadata = json.load(f)
-        except Exception as e:
-            # If loading fails, keep _model as None and fallback will be used
-            import traceback; traceback.print_exc()
-
 def traffic_multiplier(hour: int) -> float:
-    """Predict travel time multiplier based on hour of day using ML model. Returns a multiplier in [1.0, 1.4] (up to 40% increase over baseline). Falls back to heuristic if model unavailable."""
-    _load_model()
-    if _model is None:
-        # Fallback to original heuristic
-        if 8 <= hour <= 10 or 17 <= hour <= 21:
-            return 1.35
-        if 11 <= hour <= 16:
-            return 1.12
-        if hour >= 22 or hour <= 5:
-            return 0.9
-        return 1.0
-    # Predict traffic volume
-    try:
-        import warnings
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore", UserWarning)
-            volume = _model.predict([[hour]])[0]
-    except Exception:
-        # Fallback to heuristic on prediction error
-        if 8 <= hour <= 10 or 17 <= hour <= 21:
-            return 1.35
-        if 11 <= hour <= 16:
-            return 1.12
-        if hour >= 22 or hour <= 5:
-            return 0.9
-        return 1.0
-    # Normalize to [0,1] using training set min/max
-    min_vol = _metadata["normalization"]["min_volume"]
-    max_vol = _metadata["normalization"]["max_volume"]
-    if max_vol == min_vol:
-        congestion_index = 0.0
-    else:
-        congestion_index = (volume - min_vol) / (max_vol - min_vol)
-    # Clamp congestion index to [0,1]
-    if congestion_index < 0.0:
-        congestion_index = 0.0
-    elif congestion_index > 1.0:
-        congestion_index = 1.0
-    # Map to travel time multiplier: 1.0 (free flow) to 1.4 (heavy congestion)
-    multiplier = 1.0 + 0.4 * congestion_index
-    return multiplier
+    """Return an illustrative time-of-day adjustment for India planning."""
+    if 8 <= hour <= 10 or 17 <= hour <= 21:
+        return 1.35
+    if 11 <= hour <= 16:
+        return 1.12
+    if hour >= 22 or hour <= 5:
+        return 0.9
+    return 1.0
+
 
 def parse_datetime(value: str) -> datetime:
     """Resolve Indian trip times, including API timestamps supplied in UTC."""
