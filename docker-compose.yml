@@ -55,10 +55,11 @@ services:
       ROUTE_CACHE_TTL_SECONDS: 180
       OSRM_URL: ${OSRM_URL:-https://router.project-osrm.org}
       # Backend-only secret: do not add this key to the gateway or frontend services.
-      ROUTING_PROVIDER: ${ROUTING_PROVIDER:-google}
-      GOOGLE_MAPS_API_KEY: ${GOOGLE_MAPS_API_KEY:-}
-      GOOGLE_ROUTES_URL: ${GOOGLE_ROUTES_URL:-https://routes.googleapis.com/directions/v2:computeRoutes}
-      GOOGLE_ROUTES_TIMEOUT_SECONDS: ${GOOGLE_ROUTES_TIMEOUT_SECONDS:-8.0}
+      ROUTING_PROVIDER: ${ROUTING_PROVIDER:-osrm}
+      OSRM_PROFILE: ${OSRM_PROFILE:-driving}
+      OSRM_DATA_VERSION: ${OSRM_DATA_VERSION:-}
+      MAPBOX_ACCESS_TOKEN: ${MAPBOX_ACCESS_TOKEN:-}
+      MAPBOX_TIMEOUT_SECONDS: ${MAPBOX_TIMEOUT_SECONDS:-5.0}
     depends_on:
       - data-service
       - forecasting-service

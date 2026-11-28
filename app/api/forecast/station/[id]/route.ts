@@ -5,6 +5,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const { searchParams } = new URL(request.url);
   const { id } = await params;
   const departureTime = searchParams.get("departureTime") || new Date().toISOString();
+  const demo = searchParams.get("demo") === "true";
   const offsetMinutes = Number(searchParams.get("offsetMinutes") || "0");
 
   if (Number.isNaN(offsetMinutes)) {
@@ -12,10 +13,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   }
 
   try {
-    const response = await requestStationForecast(id, departureTime, offsetMinutes);
-    if (!response.forecast) {
-      return apiError("Station not found", 404);
-    }
+    const response = await requestStationForecast(id, departureTime, offsetMinutes, demo);
     return apiSuccess(response);
   } catch (error) {
     const status = error instanceof PythonServiceError ? error.status : 500;

@@ -55,7 +55,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Normal plans use reviewed station listings and modeled reserve. Unknown charging cost, wait and full travel duration are null. plannedMinutes includes drive, charge and any supplied wait buffer. Explicit demo plans are labeled and have no recommendation ID."
       }
     },
     "/stations": {
@@ -293,6 +294,16 @@
               "default": 0,
               "title": "Offsetminutes"
             }
+          },
+          {
+            "name": "demo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Demo"
+            }
           }
         ],
         "responses": {
@@ -314,7 +325,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Known stations return a null forecast and unknown conditions by default. Set demo=true to request a simulated forecast."
       }
     },
     "/forecast/batch": {
@@ -350,7 +362,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Station conditions are unknown by default. Set demo=true in the body to request simulated forecasts."
       }
     },
     "/feedback/selection": {
@@ -521,6 +534,11 @@
             },
             "type": "array",
             "title": "Items"
+          },
+          "demo": {
+            "type": "boolean",
+            "title": "Demo",
+            "default": false
           }
         },
         "type": "object",
@@ -681,6 +699,40 @@
                 "type": "null"
               }
             ]
+          },
+          "planningMode": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "demo"
+            ],
+            "title": "Planningmode",
+            "default": "normal"
+          },
+          "assumedWaitMinutesPerStop": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1440.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assumedwaitminutesperstop"
+          },
+          "assumedPriceInrPerKwh": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assumedpriceinrperkwh"
           }
         },
         "type": "object",

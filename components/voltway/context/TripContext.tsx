@@ -4,19 +4,15 @@ import { Route, Station, Vehicle, RouteRequest } from '../types';
 import { api } from '../lib/api';
 import { hasValidTrip, validateTripRoutes } from '../lib/tripValidation';
 import {
-  CityLabel,
-  DEFAULT_DESTINATION,
-  DEFAULT_ORIGIN,
   getGeocodedLocation,
-  isCityLabel,
-  normalizeCityPair,
-  pickAlternateDestination,
 } from '../lib/cities';
 import { LOADING_MESSAGES } from '../lib/loadingMessages';
 
 interface AppVehicle extends Vehicle {
   currentSoC: number;
 }
+
+type PlanningOptions = Pick<RouteRequest, "planningMode" | "assumedWaitMinutesPerStop" | "assumedPriceInrPerKwh">;
 
 export interface PlanTripResult {
   routes: Route[];
@@ -44,7 +40,7 @@ interface TripContextType {
   error: string | null;
   setError: (s: string | null) => void;
   hasSearched: boolean;
-  planTrip: () => Promise<PlanTripResult>;
+  planTrip: (options: PlanningOptions) => Promise<PlanTripResult>;
   tripReady: boolean;
   selectedRoute: Route | null;
   /** Resolved from selectedRouteId, routes, or first route — use when selectedRoute is null */
@@ -83,11 +79,11 @@ export const TripProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   });
   const [routes, setRoutes] = useState<Route[]>(() => {
-    const saved = sessionStorage.getItem('v_routes');
+    const saved = sessionStorage.getItem('v_routes_india_v1');
     return saved ? JSON.parse(saved) : [];
   });
-  const [selectedRouteId, setSelectedRouteId] = useState<string | null>(() => sessionStorage.getItem('v_selectedRouteId'));
-  const [recommendationId, setRecommendationId] = useState<string | null>(() => sessionStorage.getItem('v_recommendationId'));
+  const [selectedRouteId, setSelectedRouteId] = useState<string | null>(() => sessionStorage.getItem('v_selectedRouteId_india_v1'));
+  const [recommendationId, setRecommendationId] = useState<string | null>(() => sessionStorage.getItem('v_recommendationId_india_v1'));
   const [stations, setStations] = useState<Station[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [loadingMessage, setLoadingMessage] = useState<string | null>(null);
@@ -100,9 +96,9 @@ export const TripProvider: React.FC<{ children: React.ReactNode }> = ({ children
     sessionStorage.setItem('v_departure', departure);
     sessionStorage.setItem('v_plannedDeparture', plannedDeparture || '');
     sessionStorage.setItem('v_vehicle', JSON.stringify(vehicle));
-    sessionStorage.setItem('v_routes', JSON.stringify(routes));
-    sessionStorage.setItem('v_selectedRouteId', selectedRouteId || '');
-    sessionStorage.setItem('v_recommendationId', recommendationId || '');
+    sessionStorage.setItem('v_routes_india_v1', JSON.stringify(routes));
+    sessionStorage.setItem('v_selectedRouteId_india_v1', selectedRouteId || '');
+    sessionStorage.setItem('v_recommendationId_india_v1', recommendationId || '');
     sessionStorage.setItem('v_hasSearched', String(hasSearched));
   }, [origin, destination, departure, plannedDeparture, vehicle, routes, selectedRouteId, recommendationId, hasSearched]);
 
@@ -119,7 +115,7 @@ export const TripProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [routes, selectedRouteId]);
 
-  const planTrip = async (): Promise<PlanTripResult> => {
+  const planTrip = async (options: PlanningOptions): Promise<PlanTripResult> => {
     setIsLoading(true);
     setLoadingMessage(LOADING_MESSAGES.ROUTE);
     setError(null);
@@ -150,7 +146,8 @@ export const TripProvider: React.FC<{ children: React.ReactNode }> = ({ children
         reserveSoc: 10,
         safetyBufferSoc: 5,
         mode: "balanced",
-        simulationScenario: "baseline"
+        simulationScenario: "baseline",
+        ...options
       };
 
       const data = await api.recommendRoute(request);

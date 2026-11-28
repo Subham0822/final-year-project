@@ -269,7 +269,8 @@ def _samples(connection):
     """)
     for row in rows:
         payload = json.loads(row["payload_json"])
-        route = next((r for r in _routes(json.loads(row["response_json"]))
+        response = json.loads(row["response_json"])
+        route = next((r for r in _routes(response)
                       if r.get("id") == row["route_id"]), None)
         if route is None:
             continue
@@ -278,7 +279,9 @@ def _samples(connection):
             "routeLabel": route.get("label"), "mode": row["mode"],
             "plannedAt": row["created_at"], "submittedAt": row["submitted_at"],
             **{key: payload.get(key) for key in ("origin", "destination", "vehicle", "startingSoc",
-                                                "reserveSoc", "departureTime", "simulationScenario")},
+                                                "reserveSoc", "departureTime", "simulationScenario", "planningMode")},
+            "catalogProvenance": response.get("catalogProvenance"),
+            "assumptions": response.get("assumptions"),
             "plannedRoute": route, "plannedLegs": _planned_legs(route, payload),
             "predictedTravelMinutes": route.get("totalTravelMinutes"),
             "predictedChargingCost": route.get("totalChargingCost"),
@@ -310,7 +313,9 @@ def _trip_exclusion(sample):
         return "notConsentedMeasured"
     if obs.get("country") != "IN":
         return "outsideIndia"
-    if sample.get("simulationScenario") not in (None, "baseline"):
+    if (sample.get("planningMode") == "demo"
+            or (sample.get("plannedRoute") or {}).get("planningMode") == "demo"
+            or sample.get("simulationScenario") not in (None, "baseline")):
         return "simulatedScenario"
     if sample.get("completed") is not True:
         return "unfinishedJourney"
@@ -422,7 +427,9 @@ def analytics_summary() -> dict[str, Any]:
         "predictionAccuracy": accuracy, "matchedOutcomeCounts": counts,
         "legAccuracy": {key: {"matchedLegs": len(errors), "mae": round(sum(errors) / len(errors), 2) if errors else None}
                         for key, errors in leg_errors.items()},
-        "recentOutcomes": [{k: s[k] for k in recent_fields} for s in samples[:6]],
+        "recentOutcomes": [{**{k: s[k] for k in recent_fields},
+                            "outcomeSource": (s["observation"] or {}).get("source", "unknown"),
+                            "fieldStudyEligible": s["evaluation"]["eligible"]} for s in samples[:6]],
         "trainingExportUrl": "/api/analytics/training-data",
     }
 

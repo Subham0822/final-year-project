@@ -94,6 +94,7 @@ def test_bundled_catalog_keeps_aliases_and_supports_existing_dataset_paths(monke
         assert get_station("statiq-8337").sourcePowerKw == 180
         assert load_dataset_payload()["metadata"]["isRealtime"] is False
         monkeypatch.setenv("STATION_DATASET_PATH", str(data_dir / "stations.synthetic.json"))
+        monkeypatch.setenv("VOLTPATH_ENABLE_STATION_DEMO", "1")
         load_dataset_payload.cache_clear()
         load_stations.cache_clear()
         assert len(load_stations()) == 69

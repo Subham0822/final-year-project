@@ -1,5 +1,5 @@
 import type { Route, Station, StationForecast, RouteRequest } from "../types";
-import type { RouteFeedbackPayload } from "@/lib/types";
+import type { CatalogProvenance, PlanningAssumptions, RouteFeedbackPayload } from "@/lib/types";
 
 const API_BASE = "/api";
 
@@ -29,15 +29,16 @@ type BackendStation = {
   sourcePowerKw?: number | null;
   dataSource?: string | null;
   verified_at?: string | null;
+  sourceUrl?: string | null;
+  fieldProvenance?: Record<string, string> | null;
 };
 
-type BackendChargingStop = {
+type BackendChargingStop = Pick<Station,
+  "waitMinutes" | "waitBasis" | "chargingMinutes" | "chargedEnergyKwh" | "estimatedBilledEnergyKwh" |
+  "chargingPowerKw" | "arrivalSoc" | "departureSoc" | "chargingCost" | "costBasis" |
+  "pricePerKwh" | "postedQuote" | "availabilityState" | "forecast"> & {
   station: BackendStation;
-  arrivalSoc: number;
-  departureSoc: number;
-  chargingMinutes: number;
-  waitMinutes?: number;
-  forecast?: Station["forecast"];
+  listedConnectorPowerKw?: number;
 };
 
 type BackendRouteOption = {
@@ -52,15 +53,21 @@ type BackendRouteOption = {
   finalSoc?: number | null;
   geometry: Array<{ lat: number; lng: number }>;
   totalDistanceKm: number;
-  totalTravelMinutes: number;
-  totalWaitMinutes?: number;
-  totalChargingCost: number;
+  totalTravelMinutes: number | null;
+  plannedMinutes?: number;
+  totalWaitMinutes?: number | null;
+  totalChargingCost: number | null;
+  timeBasis?: Route["timeBasis"];
+  planningMode?: Route["planningMode"];
+  roadProvenance?: Route["roadProvenance"];
   stops: BackendChargingStop[];
   fallback?: boolean;
 };
 
 type BackendRecommendation = {
   recommendationId?: string;
+  catalogProvenance?: CatalogProvenance;
+  assumptions?: PlanningAssumptions;
   feasible?: boolean;
   blockingGap?: Route["blockingGap"];
   bestRoute: BackendRouteOption | null;
@@ -75,19 +82,22 @@ function mapStation(station: BackendStation, requestedConnector?: string): Stati
     id: station.id,
     name: station.name,
     location,
-    connectorType: station.connectorTypes?.find(connector => connector === requestedConnector)
+    connectorType: station.connectorTypes?.find(connector => connector.toLowerCase() === requestedConnector?.trim().toLowerCase())
       || station.connectorType || "Unknown",
-    speedKW: station.speedKW ?? station.maxPowerKw ?? 0,
+    speedKW: station.sourcePowerKw ?? station.speedKW ?? station.maxPowerKw ?? 0,
     listedPowerKW: station.sourcePowerKw,
     isSynthetic: station.dataSource === "synthetic",
     listingVerifiedAt: station.verified_at,
+    sourceUrl: station.sourceUrl,
+    fieldProvenance: station.fieldProvenance,
     status: "unknown"
   };
 }
 
 function formatMinutes(minutes: number) {
-  const hours = Math.floor(minutes / 60);
-  const mins = Math.round(minutes % 60);
+  const rounded = Math.round(minutes);
+  const hours = Math.floor(rounded / 60);
+  const mins = rounded % 60;
   return hours > 0 ? `${hours}h ${mins}m` : `${mins}m`;
 }
 
@@ -98,6 +108,8 @@ function mapRoute(
   recommendationFallback: boolean,
   plan: RouteRequest
 ): Route {
+  const plannedMinutes = option.plannedMinutes ?? option.totalTravelMinutes ?? option.totalDriveMinutes ?? 0;
+  const chargingCost = option.totalChargingCost ?? null;
   return {
     id: option.id,
     plan,
@@ -112,19 +124,22 @@ function mapRoute(
     recommendationId,
     name: option.label,
     distance: `${Math.round(option.totalDistanceKm)} km`,
-    time: formatMinutes(option.totalTravelMinutes),
-    waitMinutes: option.totalWaitMinutes,
-    cost: `₹${Math.round(option.totalChargingCost)}`,
-    chargingStops: option.stops.map(({ station, chargingMinutes, waitMinutes, arrivalSoc, departureSoc, forecast }) => ({
+    distanceKm: option.totalDistanceKm,
+    time: formatMinutes(plannedMinutes),
+    plannedMinutes,
+    totalTravelMinutes: option.totalTravelMinutes,
+    waitMinutes: option.totalWaitMinutes ?? null,
+    chargingCost,
+    timeBasis: option.timeBasis,
+    planningMode: option.planningMode,
+    roadProvenance: option.roadProvenance,
+    cost: chargingCost === null ? "Unknown" : `₹${Math.round(chargingCost)}`,
+    chargingStops: option.stops.map(({ station, listedConnectorPowerKw, forecast, ...stop }) => ({
       ...mapStation(station, plan.vehicle?.connectorType),
-      waitMinutes,
-      stopDuration: `${Math.round(chargingMinutes)}m`,
-      SoCAtArrival: `${arrivalSoc}`,
-      SoCAtDeparture: `${departureSoc}`,
-      forecast: forecast && {
-        availablePorts: forecast.availablePorts,
-        predictedPricePerKwh: forecast.predictedPricePerKwh,
-      },
+      ...stop,
+      listedPowerKW: listedConnectorPowerKw ?? station.sourcePowerKw,
+      speedKW: listedConnectorPowerKw ?? station.sourcePowerKw ?? station.speedKW ?? station.maxPowerKw ?? 0,
+      forecast: option.planningMode === "demo" ? forecast : null,
     })),
     path: option.geometry,
     fallback: recommendationFallback || option.fallback === true,
@@ -151,7 +166,12 @@ function mapRecommendation(payload: BackendRecommendation, plan: RouteRequest): 
       if (route.id === payload.bestRoute?.id) {
         feasible = payload.feasible === false ? false : feasible ?? payload.feasible;
       }
-      return { ...mapRoute(route, feasible, payload.recommendationId, recommendationFallback, plan), blockingGap: feasible === false ? payload.blockingGap : undefined };
+      return {
+        ...mapRoute(route, feasible, payload.recommendationId, recommendationFallback, plan),
+        catalogProvenance: payload.catalogProvenance,
+        assumptions: payload.assumptions,
+        blockingGap: feasible === false ? payload.blockingGap : undefined,
+      };
     }),
   };
 }
@@ -181,21 +201,9 @@ export const api = {
     return mapRecommendation(await handleResponse<BackendRecommendation>(res), request);
   },
 
-  getStationForecast: async (id: string): Promise<StationForecast> => {
-    const res = await fetch(`${API_BASE}/forecast/station/${id}`);
-    const data = await handleResponse<{ forecast: any }>(res);
-    return {
-      stationId: id,
-      forecast: data.forecast
-        ? [
-            {
-              hour: new Date(data.forecast.timestamp).getHours(),
-              occupancy: Math.round((1 - data.forecast.availabilityRatio) * 100),
-              waitMinutes: Math.round(data.forecast.predictedWaitMinutes)
-            }
-          ]
-        : []
-    };
+  getStationForecast: async (id: string, demo = false): Promise<StationForecast> => {
+    const res = await fetch(`${API_BASE}/forecast/station/${encodeURIComponent(id)}?demo=${demo}`);
+    return handleResponse<StationForecast>(res);
   },
 
   submitSelectionFeedback: async (recommendationId: string | undefined, routeId: string): Promise<void> => {

@@ -230,13 +230,15 @@ export const Results = () => {
           </div>
 
           {selectedRoute && selectedRoute.feasible !== true && <RouteFeasibilityNotice route={selectedRoute} />}
-          {selectedRoute?.feasible && selectedRoute.approximateGeometry && <p>Map geometry is approximate.</p>}
+          {selectedRoute?.feasible && selectedRoute.approximateGeometry && <p>Offline estimate uses straight-line geometry and modeled distances. Road access and detours are unverified.</p>}
           {selectedRoute?.feasible && selectedRoute.fallback && (
             <FallbackRouteBanner />
           )}
-          {routes.some(route => route.feasible === true && route.chargingStops.length > 0) && (
+          {(selectedRoute?.planningMode === "demo" || routes.some(route => route.feasible === true && route.chargingStops.length > 0)) && (
             <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">
-              Current port availability and operator rates are unknown for these route estimates. Free-port counts, wait times and rates below are simulated.
+              {selectedRoute?.planningMode === "demo"
+                ? "Demo route with simulated availability, waits and rates."
+                : "Availability at arrival is unknown. Confirm access and operating hours with the operator."}
             </p>
           )}
 
@@ -275,7 +277,9 @@ export const Results = () => {
                           {r.name}
                         </h3>
                       </div>
-                      {r.roadSource && <p className="text-xs text-slate-500">Road source · {r.roadSource.toUpperCase()}</p>}
+                      {r.roadSource && <p className="text-xs text-slate-500">
+                        Road source · {r.roadSource.toUpperCase()}{r.roadProvenance?.versionStatus === "unpinned" ? " · Unpinned" : ""}
+                      </p>}
                       {r.fallback && (
                         <span className="inline-block mt-1 text-[10px] font-semibold bg-amber-50 text-amber-700 px-2 py-0.5 rounded border border-amber-200">
                           Alternative Route
@@ -294,7 +298,7 @@ export const Results = () => {
                     <div className="bg-white/80 p-2.5 rounded-lg border border-slate-100 flex items-center gap-2">
                       <Clock size={15} className="text-slate-400 shrink-0" />
                       <div>
-                        <span className="text-[10px] text-slate-400 block font-medium">Travel Time</span>
+                        <span className="text-[10px] text-slate-400 block font-medium">{r.totalTravelMinutes === null ? "Drive + Charge" : "Planned Time"}</span>
                         <span className="text-xs font-bold text-slate-900">{r.time}</span>
                       </div>
                     </div>
@@ -320,7 +324,7 @@ export const Results = () => {
                     <div className="bg-white/80 p-2.5 rounded-lg border border-slate-100 flex items-center gap-2">
                       <DollarSign size={15} className="text-emerald-600 shrink-0" />
                       <div>
-                        <span className="text-[10px] text-slate-400 block font-medium">Est. Cost</span>
+                        <span className="text-[10px] text-slate-400 block font-medium">Charging Cost</span>
                         <span className="text-xs font-bold text-slate-900">{r.cost}</span>
                       </div>
                     </div>
@@ -328,13 +332,22 @@ export const Results = () => {
 
                   {stopsCount > 0 && (
                     <div className="mb-3 space-y-2 text-xs text-slate-600">
-                      {r.waitMinutes != null && <p>Simulated charging wait · {Math.round(r.waitMinutes)} min</p>}
+                      <p>{r.waitMinutes == null
+                        ? "Charging wait unknown"
+                        : `${r.planningMode === "demo" ? "Simulated wait" : "Planning wait buffer"} · ${Math.round(r.waitMinutes)} min`}</p>
                       <ul className="space-y-1.5">
                         {r.chargingStops.map(stop => (
                           <li key={stop.id}>
                             <span className="font-semibold text-slate-700">{stop.name}</span>
                             {stop.isSynthetic && <span className="block">Synthetic station</span>}
                             {stop.listingVerifiedAt && <span className="block">Listing verified · {stop.listingVerifiedAt.slice(0, 10)}</span>}
+                            {stop.postedQuote && <a className="block underline" href={stop.postedQuote.sourceUrl}
+                              target="_blank" rel="noreferrer" onClick={(event) => event.stopPropagation()}>
+                              Posted quote · {tariffFormat.format(stop.postedQuote.inrPerKwh)}/kWh plus listed fees
+                            </a>}
+                            {stop.costBasis === "user_assumption" && stop.pricePerKwh != null && (
+                              <span className="block">Assumed rate · {tariffFormat.format(stop.pricePerKwh)}/kWh</span>
+                            )}
                             {stop.forecast?.availablePorts != null && (
                               <span className="block">Simulated availability · {stop.forecast.availablePorts} free {stop.forecast.availablePorts === 1 ? 'port' : 'ports'}</span>
                             )}
@@ -382,7 +395,7 @@ export const Results = () => {
               );
             })}
           </div>
-          {selectedRoute?.feasible === true && <div className="mt-6 p-4 bg-white border border-slate-200 rounded-lg shadow-sm">
+          {selectedRoute?.feasible === true && selectedRoute.planningMode !== "demo" && <div className="mt-6 p-4 bg-white border border-slate-200 rounded-lg shadow-sm">
             <h3 className="mb-3 text-lg font-bold text-slate-900">Trip Feedback</h3>
             <form onSubmit={handleFeedbackSubmit}>
               <div className="mb-4">

@@ -80,10 +80,10 @@ export const RouteDetails = () => {
     timelineSegments.push({ type: 'drive', duration: leg.durationMinutes, label: 'Driving' });
     const stop = route.chargingStops[i];
     if (stop) {
-      chartData.push({ distance, soc: Number(Number(stop.SoCAtArrival).toFixed(2)), name: stop.name + ' arrival' },
-        { distance, soc: Number(Number(stop.SoCAtDeparture).toFixed(2)), name: stop.name + ' departure' });
-      timelineSegments.push({ type: 'wait', duration: stop.waitMinutes ?? 0, label: 'Queue' },
-        { type: 'charge', duration: parseFloat(stop.stopDuration ?? '0'), label: stop.name });
+      chartData.push({ distance, soc: stop.arrivalSoc, name: stop.name + ' arrival' },
+        { distance, soc: stop.departureSoc, name: stop.name + ' departure' });
+      if (stop.waitMinutes != null) timelineSegments.push({ type: 'wait', duration: stop.waitMinutes, label: 'Wait buffer' });
+      if (stop.chargingMinutes != null) timelineSegments.push({ type: 'charge', duration: stop.chargingMinutes, label: stop.name });
     }
   }
   chartData.push({ distance, soc: route.finalSoc ?? undefined, name: 'Destination' });
@@ -91,13 +91,14 @@ export const RouteDetails = () => {
   const timeBreakdown = [
     { name: 'Driving', type: 'drive', color: '#2563eb' },
     { name: 'Charging', type: 'charge', color: '#f59e0b' },
-    { name: 'Queue', type: 'wait', color: '#64748b' },
-  ].map(item => ({ ...item, value: timelineSegments.filter(seg => seg.type === item.type)
+    { name: route.planningMode === 'demo' ? 'Simulated wait' : 'Wait buffer', type: 'wait', color: '#64748b' },
+  ].filter(item => item.type !== 'wait' || route.waitMinutes !== null).map(item => ({ ...item, value: timelineSegments.filter(seg => seg.type === item.type)
     .reduce((sum, seg) => sum + seg.duration, 0) }));
 
   return (
     <div className="min-h-screen pb-16 px-6 md:px-10 max-w-6xl mx-auto space-y-8 pt-6">
-      {route.approximateGeometry && <p>Map geometry is approximate.</p>}
+      {route.approximateGeometry && <p>Offline estimate uses approximate distances. Road access and detours are unverified.</p>}
+      {route.planningMode === "demo" && <p>Demo route with simulated availability, waits and rates.</p>}
       {/* Top Bar */}
       <div className="flex items-center justify-between">
         <button 
@@ -122,7 +123,7 @@ export const RouteDetails = () => {
             <div className="flex flex-wrap items-center gap-6 text-xs">
               <div className="space-y-0.5">
                 <span className="text-slate-400 font-medium">Route Type</span>
-                <p className="font-semibold text-slate-700">Fast Highway Route</p>
+                <p className="font-semibold text-slate-700">{route.roadProvenance?.source ?? route.roadSource ?? "Unknown"}</p>
               </div>
               <div className="h-6 w-px bg-slate-200" />
               <div className="space-y-0.5">
@@ -140,7 +141,7 @@ export const RouteDetails = () => {
               <div className="h-6 w-px bg-slate-200" />
               <div className="space-y-0.5">
                 <span className="text-slate-400 font-medium">Charger Network</span>
-                <p className="font-semibold text-slate-700">Fast Chargers Available</p>
+                <p className="font-semibold text-slate-700">{route.chargingStops.length === 0 ? "No planned stops" : route.planningMode === "demo" ? "Simulated availability" : "Availability unknown"}</p>
               </div>
             </div>
           </div>
@@ -150,7 +151,7 @@ export const RouteDetails = () => {
              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
                 <div>
                    <h3 className="text-lg font-display font-bold text-slate-900">Trip Timeline</h3>
-                   <p className="text-xs text-slate-500 font-normal">Estimated driving segments and charging stop sequence</p>
+                   <p className="text-xs text-slate-500 font-normal">{route.waitMinutes === null ? "Estimated driving and charging. Wait is unknown." : "Estimated driving, charging and planned waits."}</p>
                 </div>
                 <div className="flex items-center gap-4 text-xs font-medium">
                   {timeBreakdown.map(item => <span key={item.type} className="text-slate-600">
@@ -164,7 +165,7 @@ export const RouteDetails = () => {
                    <motion.div 
                     key={i}
                     initial={{ width: 0 }}
-                    animate={{ width: `${(seg.duration / totalMinutes) * 100}%` }}
+                    animate={{ width: `${totalMinutes > 0 ? (seg.duration / totalMinutes) * 100 : 0}%` }}
                     transition={{ duration: 0.8, delay: i * 0.05, ease: "easeOut" }}
                     className={`h-full relative group cursor-help transition-all border-r border-white/20 ${seg.type === 'drive' ? 'bg-blue-600' : seg.type === 'wait' ? 'bg-slate-500' : 'bg-amber-500'}`}
                    >
@@ -270,8 +271,8 @@ export const RouteDetails = () => {
                     </div>
                   </div>
                   <div className="grid grid-cols-3 gap-6 text-xs w-full md:w-auto pt-3 md:pt-0 border-t md:border-t-0 border-slate-100">
-                    <Metric label="Estimated charging time" value={stop.stopDuration || "Unknown"} icon={<Clock size={14} />} />
-                    <Metric label="Battery Level" value={`${Number(stop.SoCAtArrival).toFixed(1)}% → ${Number(stop.SoCAtDeparture).toFixed(1)}%`} icon={<Battery size={14} />} />
+                    <Metric label="Estimated charging time" value={stop.chargingMinutes == null ? "Unknown" : `${stop.chargingMinutes} min`} icon={<Clock size={14} />} />
+                    <Metric label="Battery Level" value={stop.arrivalSoc == null || stop.departureSoc == null ? "Unknown" : `${stop.arrivalSoc.toFixed(1)}% → ${stop.departureSoc.toFixed(1)}%`} icon={<Battery size={14} />} />
                     <Metric label="Listed peak power" value={stop.listedPowerKW ? `${stop.listedPowerKW} kW` : "Unknown"} icon={<Zap size={14} />} />
                   </div>
                 </div>
@@ -361,7 +362,7 @@ export const RouteDetails = () => {
                    <Sliders size={16} className="text-blue-600" />
                    <h3 className="text-base font-display font-bold text-slate-900">Trip Simulator</h3>
                 </div>
-                <p className="text-xs text-slate-500 font-normal">Vary starting charge and energy use with the planned stops, waits and tariffs held fixed.</p>
+                <p className="text-xs text-slate-500 font-normal">Vary starting charge and energy use using the same stops and prices. Changes in wait and quote validity are outside this scenario.</p>
              </div>
 
              <div className="space-y-5">
@@ -412,7 +413,8 @@ export const RouteDetails = () => {
                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
                       <span className="text-xs text-slate-500 font-medium block mb-1">Cost Delta</span>
                       <span className={`text-base font-bold ${simulation?.costDelta && simulation.costDelta > 0 ? 'text-amber-600' : 'text-emerald-600'}`}>
-                         {simulation.costDelta < 0 ? '−₹' : simulation.costDelta > 0 ? '+₹' : '₹'}{Math.abs(simulation?.costDelta || 0).toFixed(2)}
+                         {simulation.costDelta == null ? "Unknown"
+                           : `${simulation.costDelta < 0 ? '−₹' : simulation.costDelta > 0 ? '+₹' : '₹'}${Math.abs(simulation.costDelta).toFixed(2)}`}
                       </span>
                    </div>
                 </div>
@@ -423,7 +425,7 @@ export const RouteDetails = () => {
                       <span className="font-bold block">Feasibility Status</span>
                       <p className="font-normal text-xs leading-relaxed">
                          {simulation?.isFeasible 
-                           ? `Route is achievable with a ${simulation.lowestSOC}% minimum battery reserve.`
+                           ? `Modeled minimum charge is ${simulation.lowestSOC}%. This meets the entered reserve.`
                            : `Caution: Battery may drop below safety margins with higher consumption.`}
                       </p>
                    </div>

@@ -19,6 +19,9 @@ import { LOADING_MESSAGES } from '../lib/loadingMessages';
 
 export const Home = () => {
   const navigate = useNavigate();
+  const [wait, setWait] = React.useState("");
+  const [price, setPrice] = React.useState("");
+  const [demo, setDemo] = React.useState(false);
   const { 
     origin, setOrigin, 
     destination, setDestination, 
@@ -68,7 +71,19 @@ export const Home = () => {
     }
 
     try {
-      const result = await planTrip();
+      const assumedWaitMinutesPerStop = wait === "" ? null : Number(wait);
+      const assumedPriceInrPerKwh = price === "" ? null : Number(price);
+      if (!demo && ((assumedWaitMinutesPerStop != null && (!Number.isFinite(assumedWaitMinutesPerStop)
+          || assumedWaitMinutesPerStop < 0 || assumedWaitMinutesPerStop > 1440))
+          || (assumedPriceInrPerKwh != null && (!Number.isFinite(assumedPriceInrPerKwh) || assumedPriceInrPerKwh < 0)))) {
+        setError("Enter a wait buffer between 0 and 1440 minutes and a nonnegative charging rate.");
+        return;
+      }
+      const result = await planTrip({
+        planningMode: demo ? "demo" : "normal",
+        assumedWaitMinutesPerStop: demo ? null : assumedWaitMinutesPerStop,
+        assumedPriceInrPerKwh: demo ? null : assumedPriceInrPerKwh,
+      });
       if (result.routes.length > 0 && result.selectedRouteId) {
         navigate('/results');
       }
@@ -163,27 +178,39 @@ export const Home = () => {
                 </div>
               </InputGroup>
 
-              {/* Charging Power Preference */}
-              <InputGroup label="Maximum Charging Speed" icon={<Zap size={16} />}>
-                <div className="grid grid-cols-2 gap-2">
-                  {[150, 200, 250, 350].map((power) => (
-                    <button 
-                      key={power}
-                      type="button"
-                      disabled={isLoading}
-                      onClick={() => setVehicle({...vehicle, maxChargingPowerKw: power})}
-                      className={`py-2.5 px-3 rounded-xl text-xs font-semibold border transition-all disabled:opacity-50 disabled:cursor-not-allowed ${
-                        vehicle.maxChargingPowerKw === power 
-                          ? 'bg-slate-900 text-white border-slate-900 shadow-xs' 
-                          : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300 hover:bg-slate-50'
-                      }`}
-                    >
-                      {power} kW
-                    </button>
-                  ))}
-                </div>
-              </InputGroup>
             </div>
+
+            <fieldset className="space-y-3 border-t border-slate-100 pt-3">
+              <legend className="px-1 text-sm font-bold text-slate-900">Vehicle assumptions</legend>
+              <p className="text-xs text-slate-500">These editable values describe a generic CCS2 vehicle. Enter your usable battery capacity, efficiency and charging limit.</p>
+              <div className="grid md:grid-cols-3 gap-3">
+                {([
+                  ["batteryCapacityKwh", "Usable capacity (kWh)"],
+                  ["efficiencyKmPerKwh", "Efficiency (km/kWh)"],
+                  ["maxChargingPowerKw", "Charge limit (kW)"],
+                ] as const).map(([key, label]) => (
+                  <PlanningInput key={key} label={label} value={vehicle[key] || ""} disabled={isLoading}
+                    onChange={(value) => setVehicle({ ...vehicle, [key]: Number(value) })} />
+                ))}
+              </div>
+            </fieldset>
+
+            <fieldset className="space-y-3 border-t border-slate-100 pt-3">
+              <legend className="px-1 text-sm font-bold text-slate-900">Charging assumptions</legend>
+              {!demo && (
+                <>
+                  <p className="text-xs text-slate-500">Leave the wait blank if unknown. Your rate applies where a complete posted quote is unavailable.</p>
+                  <div className="grid md:grid-cols-2 gap-3">
+                    <PlanningInput label="Wait buffer per stop (min)" value={wait} disabled={isLoading} onChange={setWait} />
+                    <PlanningInput label="Assumed charging rate (₹/kWh)" value={price} disabled={isLoading} onChange={setPrice} />
+                  </div>
+                </>
+              )}
+              <label className="flex items-center gap-2 text-xs font-medium text-slate-700">
+                <input type="checkbox" checked={demo} disabled={isLoading} onChange={(event) => setDemo(event.target.checked)} />
+                Run demo with simulated availability, waits and rates
+              </label>
+            </fieldset>
 
             {/* Find Routes Button */}
             <div className="pt-4 border-t border-slate-100">
@@ -251,7 +278,7 @@ export const Home = () => {
               </div>
               <div className="flex items-center gap-1.5 text-slate-600">
                 <Info size={13} className="text-slate-400 shrink-0" />
-                <span>Provides driving time, charging duration, and cost estimates</span>
+                <span>Estimates driving and charging time using your assumptions</span>
               </div>
             </div>
           </div>
@@ -272,3 +299,17 @@ const InputGroup = ({ label, icon, htmlFor, children }: { label: string; icon: R
 );
 
 
+
+const PlanningInput = ({ label, value, onChange, disabled }: {
+  label: string;
+  value: string | number;
+  onChange: (value: string) => void;
+  disabled: boolean;
+}) => (
+  <label className="space-y-1 text-xs font-medium text-slate-700">
+    <span>{label}</span>
+    <input className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm"
+      type="number" min="0" step="any" value={value} disabled={disabled}
+      onChange={(event) => onChange(event.target.value)} />
+  </label>
+);

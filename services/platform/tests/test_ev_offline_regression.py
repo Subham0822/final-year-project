@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 from unittest.mock import patch
 
 from services.platform import routing
-from services.platform.domain import road_distance_km
+from services.platform.domain import average_speed, road_distance_km
 from services.platform.models import Coordinates, TripRequest, VehicleInput
 from services.platform.repository import load_stations
 from services.platform.tests.offline_osrm import offline_osrm
@@ -76,7 +76,7 @@ def _forecast_resolver(station_id: str, offset_minutes: float) -> dict:
 
 def _fake_route_segment(a: dict, b: dict, fallback_hour: int) -> dict:
     distance = road_distance_km(a, b)
-    speed = routing.average_speed(fallback_hour)
+    speed = average_speed(fallback_hour)
     return {
         "distanceKm": round(distance, 2),
         "durationMinutes": round((distance / speed) * 60, 2),
@@ -89,7 +89,7 @@ def _fake_route_waypoints(waypoints: list[dict], fallback_hour: int = 12) -> dic
     legs = []
     total_distance = 0.0
     total_duration = 0.0
-    speed = routing.average_speed(fallback_hour)
+    speed = average_speed(fallback_hour)
     for start, end in zip(waypoints, waypoints[1:]):
         distance = road_distance_km(start, end)
         duration = (distance / speed) * 60
@@ -113,6 +113,7 @@ class EVOfflineRegressionTests(unittest.TestCase):
 
     def test_battery_soc_and_charging_calculation(self):
         request = _request(starting_soc=80, reserve_soc=15)
+        request.planningMode = "demo"
         station = _station()
         stop = routing.build_stop(
             request,
@@ -180,8 +181,9 @@ class EVOfflineRegressionTests(unittest.TestCase):
             all(stop["station"]["connectorType"] == "CCS2" for stop in stops)
         )
 
-    def test_charging_stop_feasibility_rejects_unavailable_or_incompatible(self):
+    def test_demo_charging_stop_rejects_unavailable_or_incompatible(self):
         request = _request(starting_soc=80, reserve_soc=15)
+        request.planningMode = "demo"
         station = _station()
         forecast_no_ports = {**_forecast(station["id"]), "availablePorts": 0}
 
@@ -258,6 +260,21 @@ class EVOfflineRegressionTests(unittest.TestCase):
                 self.assertIs(finalized[0], expected)
                 self.assertIs(finalized[-1], blocked)
                 self.assertFalse(blocked["isParetoOptimal"])
+
+    def test_known_cost_ranks_first_and_unknown_cost_is_not_fabricated(self):
+        request = _request().model_copy(update={"mode": "cheapest"})
+        quoted = routing.route_option(request, "Quoted", [], [], 100, 100, 120, "osrm")
+        unknown = routing.route_option(request, "Unknown", [], [], 100, 100, 90, "osrm")
+        quoted["totalChargingCost"] = 500
+        unknown["totalChargingCost"] = None
+        ranked = routing.finalize_routes([quoted, unknown], request)
+        self.assertIs(ranked[0], quoted)
+        self.assertNotIn("cheapest", [route["routeCategory"] for route in ranked])
+        self.assertEqual(routing.tradeoff_chart(ranked), [])
+        quoted["totalChargingCost"] = None
+        ranked = routing.finalize_routes(ranked, request)
+        self.assertTrue(all(route["routeCategory"] != "cheapest" for route in ranked))
+        self.assertTrue(all(route["totalChargingCost"] is None for route in ranked))
 
     def test_direct_route_reports_battery_charge_at_destination(self):
         request = _request(starting_soc=95)

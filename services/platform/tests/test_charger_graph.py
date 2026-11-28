@@ -34,7 +34,8 @@ class ChargerGraphTests(unittest.TestCase):
         with patch.object(routing, "route_segment", self.road):
             return routing.recommend_route(self.trip, self.stations, forecast or self.forecast)
 
-    def test_backtracks_and_prices_at_final_arrivals(self):
+    def test_demo_backtracks_and_prices_at_final_arrivals(self):
+        self.trip.planningMode = "demo"
         result = self.plan()
         r = result["bestRoute"]
         self.assertTrue(result["feasible"])
@@ -65,7 +66,8 @@ class ChargerGraphTests(unittest.TestCase):
                 self.assertIsNone(route["providerDriveMinutes"])
                 self.assertEqual(route["roadLegs"][0]["providerDriveMinutes"], 20)
 
-    def test_unusable_bridge_blocks_route(self):
+    def test_demo_unusable_bridge_blocks_route(self):
+        self.trip.planningMode = "demo"
         for patch_fields in (dict(liveStatus="Planned For Future Date"), dict(isOperational=False),
                              dict(liveStatus="Closed"), dict(availablePorts=0), dict(totalPorts=0)):
             with self.subTest(patch_fields=patch_fields):
@@ -73,6 +75,30 @@ class ChargerGraphTests(unittest.TestCase):
                     self.assertFalse(self.plan()["feasible"])
         for unavailable in (None, dict(_forecast("B"), availablePorts=0)):
             self.assertFalse(self.plan(lambda name, eta: unavailable if name == "B" else self.forecast(name, eta))["feasible"])
+
+    def test_normal_ignores_simulated_and_historical_outages(self):
+        with patch.dict(self.stations[2], dict(isOperational=False, availablePorts=0, totalPorts=0)):
+            route = self.plan(lambda *_: self.fail("Normal planning requested a forecast"))["bestRoute"]
+        self.assertTrue(route["feasible"])
+        self.assertEqual([stop["station"]["id"] for stop in route["stops"]], ["A", "B", "C"])
+        self.assertEqual(route["providerDriveMinutes"], 80)
+        self.assertIsNone(route["totalWaitMinutes"])
+        self.assertIsNone(route["totalChargingCost"])
+        self.assertIsNone(route["totalTravelMinutes"])
+        self.assertGreater(route["plannedMinutes"], route["totalDriveMinutes"])
+        for stop in route["stops"]:
+            self.assertEqual(stop["availabilityState"], "unknown")
+            self.assertIsNone(stop["forecast"])
+            self.assertIsNone(stop["chargingCost"])
+            self.assertIsNone(stop["waitMinutes"])
+
+    def test_normal_respects_evidence_based_restrictions(self):
+        for evidence in (dict(sourceAccessTypeId=2), dict(stationType="mobile"),
+                         dict(catalogStatus="planned"), dict(dataSource="synthetic")):
+            with self.subTest(evidence=evidence), patch.dict(self.stations[2], evidence):
+                route = self.plan()["bestRoute"]
+                self.assertFalse(route["feasible"])
+                self.assertIsNone(route["totalChargingCost"])
 
     def test_exact_reserve_and_ac(self):
         self.stations = []

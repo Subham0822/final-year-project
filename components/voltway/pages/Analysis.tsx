@@ -135,7 +135,7 @@ export const Analysis = () => {
               <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 space-y-1">
                 <div className="flex items-center gap-1.5 text-slate-400">
                   <Clock size={14} />
-                  <span className="text-[11px] font-medium text-slate-500">Travel Time</span>
+                  <span className="text-[11px] font-medium text-slate-500">{routeForAnalysis.totalTravelMinutes === null ? "Drive + Charge" : "Planned Time"}</span>
                 </div>
                 <p className="text-sm font-bold text-slate-900">{routeForAnalysis.time}</p>
               </div>
@@ -211,7 +211,7 @@ export const Analysis = () => {
                   <Gauge size={16} className="text-blue-600" />
                   <div>
                     <span className="text-xs font-semibold text-slate-800 block">Efficiency Score</span>
-                    <span className="text-[10px] text-slate-500">Based on time & cost</span>
+                    <span className="text-[10px] text-slate-500">Cost included when comparable</span>
                   </div>
                 </div>
                 <span className="text-base font-bold text-slate-900">{efficiencyScore} / 100</span>

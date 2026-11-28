@@ -75,7 +75,7 @@ def call_service(
     try:
         return fetch_json(url, method=method, payload=payload, timeout=timeout)
     except urllib.error.HTTPError as error:
-        status = error.code if error.code in {400, 404} else 502
+        status = error.code if error.code in {400, 404, 503} else 502
         raise HTTPException(status_code=status, detail=f"{service_name} returned {error.code}") from error
     except (urllib.error.URLError, TimeoutError, ValueError) as error:
         raise HTTPException(status_code=503, detail=f"{service_name} is unavailable") from error
@@ -101,14 +101,10 @@ def route_recommend(payload: TripRequest):
         payload=payload.model_dump(mode="json"),
         timeout=45,
     )
+    if payload.planningMode == "demo":
+        return api_success(result)
     recommendation_id = log_recommendation(payload.model_dump(mode="json"), result)
-    # Extract diagnostics if present
-    if isinstance(result, dict) and "_diagnostics" in result:
-        # Pass diagnostics through in the response
-        result_with_id = {**result, "recommendationId": recommendation_id}
-        return api_success(result_with_id)
-    else:
-        return api_success({**result, "recommendationId": recommendation_id})
+    return api_success({**result, "recommendationId": recommendation_id})
 
 
 @app.get("/stations")
@@ -161,14 +157,13 @@ def forecast_for_station(
     station_id: str,
     departure_time: str = Query(..., alias="departureTime"),
     offset_minutes: float = Query(0, alias="offsetMinutes"),
+    demo: bool = Query(False),
 ):
     result = call_service(
         "forecasting-service",
-        f"{FORECASTING_SERVICE_URL}/forecast/station/{station_id}?{urlencode({'departureTime': departure_time, 'offsetMinutes': offset_minutes})}",
+        f"{FORECASTING_SERVICE_URL}/forecast/station/{station_id}?{urlencode({'departureTime': departure_time, 'offsetMinutes': offset_minutes, 'demo': str(demo).lower()})}",
         timeout=3,
     )
-    if not result.get("forecast"):
-        raise HTTPException(status_code=404, detail="Station not found")
     return api_success(result)
 
 
@@ -221,6 +216,7 @@ def analytics_training_data():
     return api_success({
         "generatedAt": datetime.now(UTC).isoformat(),
         "scope": "publicSource",
+        "labelOrigin": "public",
         "status": "noApprovedPublicTripData",
         "samples": training_dataset(),
     })

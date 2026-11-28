@@ -1,3 +1,4 @@
+import type { CatalogProvenance, CostBasis, PlanningAssumptions, PlanningMode, PostedQuote, RoadProvenance, SimulationScenario, TimeBasis, WaitBasis } from "@/lib/types";
 export interface Location {
   lat: number;
   lng: number;
@@ -17,14 +18,25 @@ export interface Station {
   isSynthetic?: boolean;
   listingVerifiedAt?: string | null;
   status: 'available' | 'busy' | 'offline' | 'unknown';
-  waitMinutes?: number;
-  stopDuration?: string;
-  SoCAtArrival?: string;
-  SoCAtDeparture?: string;
+  waitMinutes?: number | null;
+  waitBasis?: WaitBasis;
+  chargingMinutes?: number;
+  chargedEnergyKwh?: number;
+  estimatedBilledEnergyKwh?: number | null;
+  chargingPowerKw?: number;
+  arrivalSoc?: number;
+  departureSoc?: number;
+  chargingCost?: number | null;
+  costBasis?: CostBasis;
+  pricePerKwh?: number | null;
+  postedQuote?: PostedQuote | null;
+  sourceUrl?: string | null;
+  fieldProvenance?: Record<string, string> | null;
+  availabilityState?: "unknown" | "simulated";
   forecast?: {
     availablePorts?: number;
     predictedPricePerKwh?: number;
-  };
+  } | null;
 }
 
 export interface Route {
@@ -35,7 +47,7 @@ export interface Route {
   providerDriveMinutes?: number | null;
   providerEtaVersion?: number;
   totalDriveMinutes?: number;
-  roadLegs?: { distanceKm: number; durationMinutes: number; energyKwh: number; providerDriveMinutes?: number | null; routeSource?: string }[];
+  roadLegs?: { distanceKm: number; durationMinutes: number; energyKwh: number; providerDriveMinutes?: number | null; routeSource?: string; provenance?: RoadProvenance }[];
   finalSoc?: number | null;
   roadSource?: string;
   blockingGap?: { code: string; detail: string };
@@ -43,7 +55,16 @@ export interface Route {
   name: string;
   distance: string;
   time: string;
-  waitMinutes?: number;
+  waitMinutes: number | null;
+  distanceKm: number;
+  plannedMinutes: number;
+  totalTravelMinutes: number | null;
+  chargingCost: number | null;
+  timeBasis?: TimeBasis;
+  planningMode?: PlanningMode;
+  roadProvenance?: RoadProvenance;
+  catalogProvenance?: CatalogProvenance;
+  assumptions?: PlanningAssumptions;
   cost: string;
   chargingStops: Station[];
   path: Location[];
@@ -67,16 +88,14 @@ export interface RouteRequest {
   reserveSoc: number;
   safetyBufferSoc: number;
   mode: "balanced";
-  simulationScenario: "baseline";
-}
-
-export interface ForecastEntry {
-  hour: number;
-  occupancy: number;
-  waitMinutes: number;
+  simulationScenario: SimulationScenario;
+  planningMode?: PlanningMode;
+  assumedWaitMinutesPerStop?: number | null;
+  assumedPriceInrPerKwh?: number | null;
 }
 
 export interface StationForecast {
-  stationId: string;
-  forecast: ForecastEntry[];
+  forecast: { timestamp: string; availablePorts: number; predictedWaitMinutes: number } | null;
+  availabilityState: "unknown" | "simulated";
+  isSimulated: boolean;
 }

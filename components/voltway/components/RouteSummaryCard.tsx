@@ -61,7 +61,7 @@ export const RouteSummaryCard: React.FC<RouteSummaryCardProps> = ({
           <p className="text-base font-bold text-slate-900">{route.distance}</p>
         </div>
         <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 space-y-0.5">
-          <span className="text-xs text-slate-500 font-medium block">{ROUTE_METRICS.travelTime.label}</span>
+          <span className="text-xs text-slate-500 font-medium block">{route.totalTravelMinutes === null ? "Drive + Charge" : ROUTE_METRICS.travelTime.label}</span>
           <p className="text-base font-bold text-slate-900">{route.time}</p>
         </div>
         <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 space-y-0.5">

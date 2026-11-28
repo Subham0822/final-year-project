@@ -18,25 +18,21 @@ export type Station = {
   coordinates: Coordinates;
   chargerType: string;
   connectorType: string;
-  connectorTypes?: string[];
-  maxPowerKw: number;
-  totalPorts: number;
-  basePricePerKwh: number;
-  busyFactor: number;
-  priceSensitivity: number;
-  demandProfile: "metro_peak" | "commuter_corridor" | "business_district" | "destination_leisure";
-  areaType: "urban" | "highway" | "suburban";
-  reliabilityScore: number;
-  peakHourCongestionFactor?: number;
-  operatorTrustScore?: number;
-  historicalDemandProfile?: number[];
-  connectorCompatibility?: string[];
-  amenityScore: number;
-  liveStatus?: string | null;
-  liveStatusTypeId?: number | null;
-  statusUpdatedAt?: string | null;
-  isOperational?: boolean;
-  dataSource?: string;
+  connectorTypes?: string[] | null;
+  sourcePowerKw?: number | null;
+  sourcePortCount?: number | null;
+  sourceUrl?: string | null;
+  sourceIds?: string[] | null;
+  sourceVerifiedAt?: string | null;
+  verified_at?: string | null;
+  fieldProvenance?: Record<string, string> | null;
+  historicalStatus?: string | null;
+  historicalStatusTypeId?: number | null;
+  historicalStatusUpdatedAt?: string | null;
+  historicalOperational?: boolean | null;
+  dataSource?: string | null;
+  availabilityState: "unknown";
+  availablePorts: null;
 };
 
 export type VehicleInput = {
@@ -58,6 +54,51 @@ export type LiveContext = {
   refreshToken?: string;
 };
 
+export type PlanningMode = "normal" | "demo";
+export type CostBasis = "unknown" | "no_charging" | "posted_quote" | "user_assumption" | "simulated";
+export type WaitBasis = Exclude<CostBasis, "posted_quote">;
+export type TimeBasis = "drive_and_charge_excludes_unknown_wait" | "planned_with_wait" | "preview_drive_only";
+
+export type RoadProvenance = {
+  source: string;
+  profile?: string;
+  dataVersion: string | null;
+  versionStatus: "pinned" | "unpinned" | "operator_declared";
+  etaBasis?: "provider_estimate" | "time_band_assumption_v1";
+};
+
+export type CatalogProvenance = {
+  datasetVersion: string;
+  sourceRevision: string | null;
+  catalogSha256: string;
+  isSynthetic: boolean;
+};
+
+export type PlanningAssumptions = {
+  version: string;
+  vehicleBasis: "user_assumption";
+  vehicle: VehicleInput;
+  waitMinutesPerStop: number | null;
+  priceInrPerKwh: number | null;
+  chargingTimeFactor: number;
+  billingEfficiency: number;
+};
+
+export type PostedQuote = {
+  connectorType: string;
+  sourceUrl: string;
+  paymentPlan: string;
+  effectiveFrom: string;
+  validUntil: string;
+  currency: "INR";
+  taxTreatment: "included";
+  feeCoverage: "complete";
+  inrPerKwh: number;
+  sessionFeeInr: number;
+  parkingFeeInr: number;
+  idleFeeInrPerMinute: 0;
+};
+
 export type TripRequest = {
   origin: Coordinates & { label?: string };
   destination: Coordinates & { label?: string };
@@ -69,6 +110,9 @@ export type TripRequest = {
   vehicle: VehicleInput;
   mode: RecommendationMode;
   preferences?: OptimizationPreferences;
+  planningMode?: PlanningMode;
+  assumedWaitMinutesPerStop?: number | null;
+  assumedPriceInrPerKwh?: number | null;
   simulationScenario?: SimulationScenario;
   liveContext?: LiveContext;
 };
@@ -104,7 +148,10 @@ export type ForecastSnapshot = {
   validation?: {
     source?: string;
   };
-  source?: "heuristic" | "ml";
+  labelOrigin: "synthetic";
+  isSimulated: true;
+  isRealtime: false;
+  forecastSource: "heuristic_simulation";
 };
 
 export type ChargingStop = {
@@ -113,9 +160,17 @@ export type ChargingStop = {
   departureSoc: number;
   chargedEnergyKwh: number;
   chargingMinutes: number;
-  chargingCost: number;
-  waitMinutes: number;
-  forecast: ForecastSnapshot;
+  chargingCost: number | null;
+  costBasis: CostBasis;
+  postedQuote: PostedQuote | null;
+  pricePerKwh: number | null;
+  waitMinutes: number | null;
+  waitBasis: WaitBasis;
+  availabilityState: "unknown" | "simulated";
+  chargingPowerKw: number;
+  listedConnectorPowerKw: number;
+  estimatedBilledEnergyKwh: number | null;
+  forecast: ForecastSnapshot | null;
   lowBufferRisk?: boolean;
   tightReachability?: boolean;
 };
@@ -150,10 +205,10 @@ export type RouteSegmentPrediction = {
 
 export type RouteObjectives = {
   timeMinutes: number;
-  cost: number;
+  cost: number | null;
   batteryUsageKwh: number;
   batteryUsagePercent: number;
-  waitTimeMinutes: number;
+  waitTimeMinutes: number | null;
 };
 
 export type RouteTradeoffPoint = {
@@ -185,6 +240,9 @@ export type RejectedRouteComparison = {
 };
 
 export type LiveNetworkSnapshot = {
+  isRealtime: false;
+  isSimulated: boolean;
+  availabilityState: "unknown" | "simulated";
   refreshedAt: string;
   trafficLevel: "light" | "moderate" | "heavy" | null;
   trafficMultiplier: number | null;
@@ -216,15 +274,17 @@ export type RouteOption = {
   providerDriveMinutes?: number | null;
   providerEtaVersion?: number;
   totalChargingMinutes: number;
-  totalWaitMinutes: number;
-  totalTravelMinutes: number;
-  totalChargingCost: number;
+  totalWaitMinutes: number | null;
+  totalTravelMinutes: number | null;
+  plannedMinutes: number;
+  timeBasis: TimeBasis;
+  totalChargingCost: number | null;
+  planningMode: PlanningMode;
+  roadProvenance: RoadProvenance;
   detourKm: number;
-  finalSoc?: number;
-  minimumArrivalSoc?: number;
+  finalSoc?: number | null;
+  minimumArrivalSoc?: number | null;
   safetyBufferSoc?: number;
-  trafficDelayMinutes?: number;
-  averageCongestion?: number;
   totalEnergyKwh?: number;
   availabilityProbability?: number | null;
   warnings?: string[];
@@ -237,8 +297,8 @@ export type RouteOption = {
   explanation: {
     distanceScore: number;
     timeScore: number;
-    priceScore: number;
-    availabilityScore: number;
+    priceScore: number | null;
+    availabilityScore: number | null;
     detourScore: number;
     trafficScore?: number;
     congestionScore?: number;
@@ -255,7 +315,7 @@ export type RouteOption = {
     summary: string;
     tradeoffSummary?: string;
   };
-  routeSource: "heuristic" | "osrm" | "mapbox" | "google";
+  routeSource: "heuristic" | "osrm" | "mapbox" | "google" | "mixed";
   stops: ChargingStop[];
 };
 
@@ -269,8 +329,11 @@ export type RecommendationResponse = {
   fallback?: boolean;
   reason?: string;
   generatedAt: string;
-  routeSource: "heuristic" | "osrm" | "mapbox" | "google";
+  routeSource: "heuristic" | "osrm" | "mapbox" | "google" | "mixed";
   simulationScenario?: SimulationScenario;
+  planningMode: PlanningMode;
+  catalogProvenance: CatalogProvenance;
+  assumptions: PlanningAssumptions;
   optimization: {
     strategy: "pareto-dynamic-weighted";
     preferences: OptimizationPreferences;
@@ -355,6 +418,8 @@ export type AnalyticsSummary = {
     actualWaitMinutes: number | null;
     mode: RecommendationMode;
     notes: string | null;
+    outcomeSource: "measured" | "synthetic" | "unknown";
+    fieldStudyEligible: boolean;
   }>;
   trainingExportUrl: string;
 };

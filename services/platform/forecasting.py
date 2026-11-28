@@ -34,7 +34,7 @@ def forecast_cache_key(station_id: str, departure_time: datetime, offset_minutes
     return stable_hash_payload(
         {
             "stationId": station_id,
-            "version": 3,
+            "version": 4,
             "departureTime": departure_time.isoformat(),
             "offsetMinutes": round(offset_minutes, 2),
         }
@@ -96,6 +96,8 @@ def forecast_station(station: Station, departure: datetime, arrival_minutes: flo
         "demandIndex": round(demand_index, 2),
         "isSimulated": True,
         "forecastSource": "heuristic_simulation",
+        "labelOrigin": "synthetic",
+        "isRealtime": False,
         "priceSource": price_source_used,
         "dataFreshness": "static_source_plus_simulation",
     }

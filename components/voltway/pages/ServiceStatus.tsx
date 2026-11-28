@@ -198,7 +198,7 @@ export const ServiceStatus = () => {
               <p className="text-sm text-slate-600 mt-1">
                 {isFullyReady
                   ? 'The backend is fully operational. Route calculations and ML forecasts will respond instantly.'
-                  : 'Please wait a few moments while uvicorn finishes loading ML models, datasets, and network graphs.'}
+                  : 'Please wait a few moments while uvicorn finishes starting the planning services.'}
               </p>
             </div>
           </div>
@@ -215,7 +215,7 @@ export const ServiceStatus = () => {
         {(data?.services || [
           { id: 'api-gateway', name: 'API Gateway', port: 8000, description: 'Main reverse proxy & microservices coordinator', status: 'starting', latencyMs: null },
           { id: 'data-service', name: 'Data Service', port: 8001, description: 'Station catalog, geospatial queries & connector database', status: 'starting', latencyMs: null },
-          { id: 'forecasting-service', name: 'Forecasting Service', port: 8002, description: 'ML queue, wait time & charging demand forecasting', status: 'starting', latencyMs: null },
+          { id: 'forecasting-service', name: 'Forecasting Service', port: 8002, description: 'Explicit demo station scenarios', status: 'starting', latencyMs: null },
           { id: 'routing-service', name: 'Routing Service', port: 8003, description: 'Multi-criteria Dijkstra, OSRM & battery consumption engine', status: 'starting', latencyMs: null },
         ]).map((service, index) => {
           const isOnline = service.status === 'online';

@@ -5,8 +5,11 @@ from time import monotonic
 from datetime import UTC, datetime, timedelta
 from typing import Any, Callable
 
-from .domain import average_speed, clamp, haversine_distance_km, heuristic_segment, parse_datetime, road_distance_km, route_segment, route_waypoints
+from .domain import (ROAD_PROVIDERS, clamp, haversine_distance_km, parse_datetime,
+                     road_distance_km, route_segment, route_waypoints, routing_provenance, traffic_multiplier)
 from .models import TripRequest
+from .posted_tariffs import BILLING_EFFICIENCY, posted_tariff
+from .repository import station_listing
 
 FALLBACK_EXPLANATION = (
     "Generated using fallback routing because complete charging coverage was unavailable."
@@ -14,6 +17,7 @@ FALLBACK_EXPLANATION = (
 MAX_ROAD_CHECKS = 36
 MAX_STOPS = 18
 MAX_EXPANSIONS = 128
+CHARGING_TIME_FACTOR = 1.12
 
 
 def _sanitize_for_json(obj: Any) -> Any:
@@ -41,10 +45,10 @@ def usable_range_km(request: TripRequest, soc: float) -> float:
 
 def weights(mode: str) -> dict[str, float]:
     if mode == "fastest":
-        return {"distance": 0.18, "time": 0.34, "price": 0.12, "availability": 0.2, "detour": 0.16}
+        return {"distance": 0.18, "time": 0.34, "price": 0.12, "detour": 0.16}
     if mode == "cheapest":
-        return {"distance": 0.16, "time": 0.16, "price": 0.34, "availability": 0.18, "detour": 0.16}
-    return {"distance": 0.2, "time": 0.26, "price": 0.2, "availability": 0.18, "detour": 0.16}
+        return {"distance": 0.16, "time": 0.16, "price": 0.34, "detour": 0.16}
+    return {"distance": 0.2, "time": 0.26, "price": 0.2, "detour": 0.16}
 
 
 def optimization_preferences(request: TripRequest) -> dict[str, int]:
@@ -71,12 +75,12 @@ def route_variant(stops: list[dict[str, Any]]) -> str:
     return "multi-stop"
 
 
-def route_objectives(route: dict[str, Any], request: TripRequest) -> dict[str, float]:
+def route_objectives(route: dict[str, Any], request: TripRequest) -> dict[str, float | None]:
     drive_energy_kwh = route.get("drivingEnergyKwh", route["totalDistanceKm"] / request.vehicle.efficiencyKmPerKwh)
     battery_usage_kwh = round(drive_energy_kwh, 2)
     battery_usage_percent = round(min(100, (battery_usage_kwh / request.vehicle.batteryCapacityKwh) * 100), 1)
     return {
-        "timeMinutes": route["totalTravelMinutes"],
+        "timeMinutes": route["plannedMinutes"],
         "cost": route["totalChargingCost"],
         "batteryUsageKwh": battery_usage_kwh,
         "batteryUsagePercent": battery_usage_percent,
@@ -84,20 +88,9 @@ def route_objectives(route: dict[str, Any], request: TripRequest) -> dict[str, f
     }
 
 
-def dominates(a: dict[str, float], b: dict[str, float]) -> bool:
-    not_worse = (
-        a["timeMinutes"] <= b["timeMinutes"]
-        and a["cost"] <= b["cost"]
-        and a["batteryUsageKwh"] <= b["batteryUsageKwh"]
-        and a["waitTimeMinutes"] <= b["waitTimeMinutes"]
-    )
-    strictly_better = (
-        a["timeMinutes"] < b["timeMinutes"]
-        or a["cost"] < b["cost"]
-        or a["batteryUsageKwh"] < b["batteryUsageKwh"]
-        or a["waitTimeMinutes"] < b["waitTimeMinutes"]
-    )
-    return not_worse and strictly_better
+def dominates(a: dict[str, float | None], b: dict[str, float | None], dimensions: list[str]) -> bool:
+    return (all(a[key] <= b[key] for key in dimensions)
+            and any(a[key] < b[key] for key in dimensions))
 
 
 def normalize_score(value: float, minimum: float, maximum: float) -> float:
@@ -107,7 +100,7 @@ def normalize_score(value: float, minimum: float, maximum: float) -> float:
 
 
 def tradeoff_chart(routes: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    if not routes:
+    if not routes or any(route["objectives"]["cost"] is None for route in routes):
         return []
     times = [route["objectives"]["timeMinutes"] for route in routes]
     costs = [route["objectives"]["cost"] for route in routes]
@@ -133,26 +126,35 @@ def tradeoff_chart(routes: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def finalize_routes(routes: list[dict[str, Any]], request: TripRequest) -> list[dict[str, Any]]:
+    feasible_routes = [route for route in routes if route.get("feasible", True)]
+    comparison_pool = feasible_routes or routes
+    for route in routes:
+        route["objectives"] = route_objectives(route, request)
+    columns = {
+        key: [route["objectives"][key] for route in comparison_pool]
+        for key in ("timeMinutes", "cost", "batteryUsageKwh", "waitTimeMinutes")
+    }
+    comparable = {key: values for key, values in columns.items() if None not in values}
     if request.mode == "cheapest":
-        routes.sort(key=lambda route: (route["totalChargingCost"], route["totalTravelMinutes"]))
+        routes.sort(key=lambda route: (route["totalChargingCost"] is None,
+                                       route["totalChargingCost"] or 0, route["plannedMinutes"]))
     elif request.mode == "fastest":
-        routes.sort(key=lambda route: (route["totalTravelMinutes"], route["totalChargingCost"]))
+        routes.sort(key=lambda route: route["plannedMinutes"])
     else:
         prefs = optimization_preferences(request)
-        metrics = [route_objectives(route, request) for route in routes]
-        for route, values in zip(routes, metrics):
-            penalty = 0.0
-            for key, objective in (("time", "timeMinutes"), ("cost", "cost"), ("batteryUsage", "batteryUsageKwh"), ("waitTime", "waitTimeMinutes")):
-                column = [item[objective] for item in metrics]
-                penalty += prefs[key] * normalize_score(values[objective], min(column), max(column))
-            route["score"] = round(100 - penalty, 2)
+        objective_weights = {"timeMinutes": prefs["time"], "cost": prefs["cost"],
+                             "batteryUsageKwh": prefs["batteryUsage"], "waitTimeMinutes": prefs["waitTime"]}
+        weight_sum = sum(objective_weights[key] for key in comparable)
+        for route in comparison_pool:
+            penalty = sum(objective_weights[key] * normalize_score(route["objectives"][key], min(values), max(values))
+                          for key, values in comparable.items())
+            route["score"] = round(100 * (1 - penalty / weight_sum), 2) if weight_sum else 100
         routes.sort(key=lambda route: -route["score"])
-    # Keep feasible routes ahead of previews while preserving the mode's ordering.
     routes.sort(key=lambda route: route.get("feasible", True), reverse=True)
 
-    feasible_routes = [route for route in routes if route.get("feasible", True)]
-    fastest = min(feasible_routes, key=lambda route: route["totalTravelMinutes"], default=None)
-    cheapest = min(feasible_routes, key=lambda route: route["totalChargingCost"], default=None)
+    fastest = min(feasible_routes, key=lambda route: route["plannedMinutes"], default=None)
+    known_costs = [route for route in feasible_routes if route["totalChargingCost"] is not None]
+    cheapest = min(known_costs, key=lambda route: route["totalChargingCost"], default=None)
     for index, route in enumerate(routes):
         route["routeCategory"] = None
         if route.get("feasible", True):
@@ -164,51 +166,44 @@ def finalize_routes(routes: list[dict[str, Any]], request: TripRequest) -> list[
                 route["routeCategory"] = "cheapest"
         route["routeVariant"] = route_variant(route["stops"])
         route["weightedScore"] = route["score"]
-        route["objectives"] = route_objectives(route, request)
-        route["availabilityProbability"] = round(
-            sum(stop["forecast"]["availabilityRatio"] for stop in route["stops"]) / len(route["stops"]),
-            2,
-        ) if route["stops"] else None
+        cost = route["totalChargingCost"]
+        wait = route["totalWaitMinutes"]
+        time_basis = "drive and charge" if wait is None else "planned travel"
         route["explanation"]["tradeoffSummary"] = (
-            f"{route['label']} balances {route['totalTravelMinutes']} minutes of travel, "
-            f"INR {round(route['totalChargingCost'])} charging cost, and {route['totalWaitMinutes']} minutes of queue exposure."
+            f"{route['plannedMinutes']} min {time_basis}, "
+            f"{'charging cost unknown' if cost is None else f'INR {round(cost)} estimated charging cost'}."
         )
         route["explanation"]["chosenBecause"] = [
-            f"Travel time: {route['totalTravelMinutes']} min",
-            f"Charging cost: INR {round(route['totalChargingCost'])}",
+            f"Route distance: {route['totalDistanceKm']} km",
             f"Charging stops: {len(route['stops'])}",
         ]
 
     for route in routes:
-        dominance_count = len([candidate for candidate in routes if candidate.get("feasible", True) and candidate["id"] != route["id"] and dominates(candidate["objectives"], route["objectives"])])
+        dominance_count = 0
+        if route.get("feasible", True):
+            dominance_count = sum(candidate is not route and
+                                  dominates(candidate["objectives"], route["objectives"], list(comparable))
+                                  for candidate in feasible_routes)
         route["dominanceCount"] = dominance_count
         route["isParetoOptimal"] = route.get("feasible", True) and dominance_count == 0
         route["paretoRank"] = dominance_count + 1
     return routes
 
 
-def live_snapshot(routes: list[dict[str, Any]]) -> dict[str, Any]:
-    stops = [stop for route in routes for stop in route["stops"]]
-    if not stops:
-        return {
-            "isSimulated": True,
-            "refreshedAt": datetime.now(UTC).isoformat(),
-            "trafficLevel": None,
-            "trafficMultiplier": None,
-            "averageAvailabilityRatio": None,
-            "averagePredictedPricePerKwh": None,
-            "monitoredStations": 0,
-        }
-    average_availability = sum(stop["forecast"]["availabilityRatio"] for stop in stops) / len(stops)
-    average_price = sum(stop["forecast"]["predictedPricePerKwh"] for stop in stops) / len(stops)
+def live_snapshot(routes: list[dict[str, Any]], demo: bool) -> dict[str, Any]:
+    forecasts = [stop["forecast"] for route in routes for stop in route["stops"] if stop["forecast"]]
     return {
-        "isSimulated": True,
+        "isSimulated": demo,
+        "isRealtime": False,
+        "availabilityState": "simulated" if forecasts else "unknown",
         "refreshedAt": datetime.now(UTC).isoformat(),
-        "trafficLevel": "heavy" if average_availability < 0.45 else "moderate" if average_availability < 0.7 else "light",
-        "trafficMultiplier": round(1 + (1 - average_availability) * 0.5, 2),
-        "averageAvailabilityRatio": round(average_availability, 2),
-        "averagePredictedPricePerKwh": round(average_price, 2),
-        "monitoredStations": len(stops),
+        "trafficLevel": None,
+        "trafficMultiplier": None,
+        "averageAvailabilityRatio": round(sum(f["availabilityRatio"] for f in forecasts) / len(forecasts), 2)
+        if forecasts else None,
+        "averagePredictedPricePerKwh": round(sum(f["predictedPricePerKwh"] for f in forecasts) / len(forecasts), 2)
+        if forecasts else None,
+        "monitoredStations": 0,
     }
 
 
@@ -239,10 +234,27 @@ def build_stop(
     return stop
 
 
-def eligible(station, connector):
+def connector_power(station, connector):
+    equipment = station.get("equipment")
+    if not equipment:
+        if station.get("dataSource") in {"openchargemap", "public_station_listing"}:
+            return (station.get("sourcePowerKw") or 0) if len(station.get("connectorTypes") or []) == 1 else 0
+        return station.get("maxPowerKw") or 0
+    return max((item.get("sourcePowerKw") or 0 for item in equipment
+                if station_matches_connector(item, connector)), default=0)
+
+
+def eligible(station, connector, demo=False):
+    if not station_matches_connector(station, connector):
+        return False
+    if not demo:
+        return (station.get("dataSource") != "synthetic"
+                and station.get("stationType") != "mobile"
+                and station.get("sourceAccessTypeId") != 2  # OCM private access
+                and station.get("catalogStatus") not in {"planned", "decommissioned", "removed"}
+                and connector_power(station, connector) > 0)
     status = str(station.get("liveStatus") or "").lower()
-    return (station_matches_connector(station, connector)
-            and station.get("isOperational") is not False
+    return (station.get("isOperational") is not False
             and station.get("liveStatusTypeId") not in {30, 100, 150, 200}
             and not any(word in status for word in ("closed", "planned", "unavailable", "not operational", "decommission", "offline"))
             and station.get("availablePorts") != 0
@@ -250,68 +262,78 @@ def eligible(station, connector):
             and (station.get("maxPowerKw") or 0) > 0)
 
 
-def charge_for_leg(request, station, arrival_soc, required_soc, forecast):
+def charge_for_leg(request, station, arrival_soc, required_soc, forecast, arrival_time=None):
+    demo = request.planningMode == "demo"
+    connector = request.vehicle.connectorType
     if (arrival_soc < request.reserveSoc - 1e-9 or required_soc + request.reserveSoc > 100 + 1e-9
-            or not eligible(station, request.vehicle.connectorType)
-            or not forecast or (forecast.get("availablePorts") or 0) <= 0):
+            or not eligible(station, connector, demo)
+            or (demo and (not forecast or (forecast.get("availablePorts") or 0) <= 0))):
         return None
     required_departure_soc = max(arrival_soc, min(100, request.reserveSoc + required_soc + 12))
     charged_energy = max(0, (required_departure_soc - arrival_soc) / 100 * request.vehicle.batteryCapacityKwh)
-    charging_power = min(request.vehicle.maxChargingPowerKw, station["maxPowerKw"])
-    charging_minutes = round((charged_energy / charging_power) * 60 * 1.12) if charged_energy > 0 else 0
-    charging_cost = round(charged_energy * forecast["predictedPricePerKwh"], 2)
+    listed_power = station["maxPowerKw"] if demo else connector_power(station, connector)
+    charging_power = min(request.vehicle.maxChargingPowerKw, listed_power)
+    charging_minutes = math.ceil((charged_energy / charging_power) * 60 * CHARGING_TIME_FACTOR) if charged_energy > 0 else 0
+    billed_energy = charged_energy / BILLING_EFFICIENCY
+    quote = None
+    price_per_kwh = None
+    if charged_energy == 0:
+        cost, cost_basis, wait, wait_basis = 0, "no_charging", 0, "no_charging"
+    elif demo:
+        price_per_kwh = forecast["predictedPricePerKwh"]
+        cost, cost_basis = charged_energy * price_per_kwh, "simulated"
+        wait, wait_basis = forecast["predictedWaitMinutes"], "simulated"
+    else:
+        wait = request.assumedWaitMinutesPerStop
+        wait_basis = "user_assumption" if wait is not None else "unknown"
+        # The catalog quote must cover the entire modeled charging window.
+        start = (arrival_time or parse_datetime(request.departureTime)) + timedelta(minutes=wait or 0)
+        quote = posted_tariff(station, connector, start, charging_minutes)
+        if quote:
+            price_per_kwh = quote.inrPerKwh
+            cost = billed_energy * price_per_kwh + quote.sessionFeeInr + quote.parkingFeeInr
+            cost_basis = "posted_quote"
+        elif request.assumedPriceInrPerKwh is not None:
+            price_per_kwh = request.assumedPriceInrPerKwh
+            cost, cost_basis = billed_energy * price_per_kwh, "user_assumption"
+        else:
+            cost, cost_basis = None, "unknown"
 
     return {
-        "station": station,
+        "station": station_listing(station),
         "arrivalSoc": arrival_soc,
         "departureSoc": required_departure_soc,
         "chargedEnergyKwh": round(charged_energy, 2),
+        "estimatedBilledEnergyKwh": round(billed_energy, 2) if not demo else None,
+        "chargingPowerKw": charging_power,
+        "listedConnectorPowerKw": listed_power,
         "chargingMinutes": charging_minutes,
-        "chargingCost": charging_cost,
-        "waitMinutes": forecast["predictedWaitMinutes"],
-        "forecast": forecast,
+        "chargingCost": round(cost, 2) if cost is not None else None,
+        "costBasis": cost_basis,
+        "pricePerKwh": price_per_kwh,
+        "postedQuote": quote.model_dump(mode="json") if quote else None,
+        "waitMinutes": wait,
+        "waitBasis": wait_basis,
+        "availabilityState": "simulated" if demo else "unknown",
+        "forecast": forecast if demo else None,
     }
 
 
 def _extract_leg_infos(overall_info: dict[str, Any], waypoints: list[dict[str, float]], departure_hour: int) -> list[dict[str, Any]]:
-    """Extract per-leg distance and duration from a multi-waypoint route response.
-
-    If the response includes leg data (Google Routes or OSRM multi-waypoint
-    queries both do), use those distances directly instead of making separate
-    per-leg calls.  Falls back to individual route_waypoints calls only when leg
-    data is missing or mismatched.  Leg source attribution follows the overall
-    route source so Google legs are not mislabelled as ``osrm``.
-    """
+    """Reuse supplied leg distances and retain each provider's original duration."""
     if len(waypoints) == 2:
-        # Single leg — the overall info IS the leg info
         return [overall_info]
-
-    # Legs are only present when a road provider supplied them; anything other
-    # than Google is reported as OSRM to preserve the existing attribution.
-    leg_source = "google" if overall_info.get("source") == "google" else "osrm"
-
-    # Try to extract legs from the road-provider response
-    if "legs" in overall_info and len(overall_info["legs"]) == len(waypoints) - 1:
-        leg_infos = []
-        for leg in overall_info["legs"]:
-            leg_distance_km = round(leg["distance"] / 1000.0, 2)
-            # Use traffic-adjusted duration consistent with average_speed
-            speed = average_speed(departure_hour)
-            leg_duration_minutes = round((leg_distance_km / speed) * 60, 2) if speed > 0 else round((leg_distance_km / 32) * 60, 2)
-            leg_infos.append({
-                "distanceKm": leg_distance_km,
-                "durationMinutes": leg_duration_minutes,
-                "source": leg_source,
-            })
-        return leg_infos
-
-    # Fallback: legs not available in OSRM response — make individual calls
-    # (these will be served from cache if already fetched)
-    leg_infos = []
-    for i in range(len(waypoints) - 1):
-        leg_info = route_waypoints([waypoints[i], waypoints[i + 1]], fallback_hour=departure_hour)
-        leg_infos.append(leg_info)
-    return leg_infos
+    source = overall_info["source"]
+    if source in ROAD_PROVIDERS and len(overall_info.get("legs", [])) == len(waypoints) - 1:
+        multiplier = traffic_multiplier(departure_hour) if source == "osrm" else 1
+        return [
+            {"distanceKm": round(leg["distance"] / 1000, 2),
+             "durationMinutes": round(leg["duration"] / 60 * multiplier, 2),
+             "providerDriveMinutes": leg["duration"] / 60,
+             "source": source}
+            for leg in overall_info["legs"]
+        ]
+    return [route_waypoints([a, b], fallback_hour=departure_hour) for a, b in zip(waypoints, waypoints[1:])]
 
 
 def build_success_response(
@@ -333,13 +355,23 @@ def build_success_response(
         "generatedAt": datetime.now(UTC).isoformat(),
         "routeSource": final_candidates[0]["routeSource"],
         "simulationScenario": request.simulationScenario,
+        "planningMode": request.planningMode,
+        "assumptions": {
+            "version": "india-planning-v1",
+            "vehicleBasis": "user_assumption",
+            "vehicle": request.vehicle.model_dump(),
+            "waitMinutesPerStop": request.assumedWaitMinutesPerStop,
+            "priceInrPerKwh": request.assumedPriceInrPerKwh,
+            "chargingTimeFactor": CHARGING_TIME_FACTOR,
+            "billingEfficiency": BILLING_EFFICIENCY,
+        },
         "optimization": {
             "strategy": "pareto-dynamic-weighted",
             "preferences": optimization_preferences(request),
             "frontierSize": len(pareto_routes),
-            "tradeoffChart": tradeoff_chart(pareto_routes or final_candidates),
+            "tradeoffChart": tradeoff_chart(final_candidates),
         },
-        "liveSnapshot": live_snapshot(final_candidates),
+        "liveSnapshot": live_snapshot(final_candidates, request.planningMode == "demo"),
     }
     if fallback:
         response["fallback"] = True
@@ -358,21 +390,17 @@ def route_option(
     route_source: str,
 ) -> dict[str, Any]:
     total_charging_minutes = sum(stop["chargingMinutes"] for stop in stops)
-    total_wait_minutes = sum(stop["waitMinutes"] for stop in stops)
-    total_travel_minutes = round(total_drive_minutes + total_charging_minutes + total_wait_minutes)
-    total_cost = round(sum(stop["chargingCost"] for stop in stops), 2)
+    waits = [stop["waitMinutes"] for stop in stops]
+    costs = [stop["chargingCost"] for stop in stops]
+    total_wait_minutes = sum(waits) if None not in waits else None
+    planned_minutes = round(total_drive_minutes + total_charging_minutes + (total_wait_minutes or 0))
+    total_cost = round(sum(costs), 2) if None not in costs else None
     detour = round(max(0, total_distance_km - direct_distance_km), 2)
     route_weights = weights(request.mode)
-    avg_availability = 0.92 if not stops else sum(stop["forecast"]["availabilityRatio"] for stop in stops) / len(stops)
-    raw_score = (
-        100
-        - total_distance_km * route_weights["distance"]
-        - total_travel_minutes * route_weights["time"]
-        - total_cost * route_weights["price"]
-        - detour * route_weights["detour"]
-        + avg_availability * 100 * route_weights["availability"]
-    )
-    score = round(clamp(raw_score, 1, 99), 1)
+    score = round(clamp(100 - total_distance_km * route_weights["distance"]
+                        - planned_minutes * route_weights["time"] - detour * route_weights["detour"], 1, 99), 1)
+    ratios = [stop["forecast"]["availabilityRatio"] for stop in stops if stop["forecast"]]
+    avg_availability = round(sum(ratios) / len(ratios), 2) if ratios else None
     return {
         "id": f"{label.lower().replace(' ', '-')}-{'-'.join(stop['station']['id'] for stop in stops) or 'direct'}",
         "label": label,
@@ -385,27 +413,27 @@ def route_option(
         "providerEtaVersion": 1,
         "totalChargingMinutes": total_charging_minutes,
         "totalWaitMinutes": total_wait_minutes,
-        "totalTravelMinutes": total_travel_minutes,
+        "totalTravelMinutes": planned_minutes if total_wait_minutes is not None else None,
+        "plannedMinutes": planned_minutes,
+        "timeBasis": "drive_and_charge_excludes_unknown_wait" if total_wait_minutes is None else "planned_with_wait",
+        "planningMode": request.planningMode,
+        "roadProvenance": routing_provenance(route_source),
         "totalChargingCost": total_cost,
         "detourKm": detour,
         "finalSoc": round(stops[-1]["departureSoc"] if stops else request.startingSoc, 2),
         "minimumArrivalSoc": round(min([stop["arrivalSoc"] for stop in stops], default=request.startingSoc), 2),
         "safetyBufferSoc": request.safetyBufferSoc or request.reserveSoc,
-        "trafficDelayMinutes": total_wait_minutes,
-        "averageCongestion": round(1 - avg_availability, 2),
+        "availabilityProbability": avg_availability,
         "score": score,
         "routeSource": route_source,
         "explanation": {
             "distanceScore": round(max(0, 100 - total_distance_km * route_weights["distance"]), 1),
-            "timeScore": round(max(0, 100 - total_travel_minutes * route_weights["time"]), 1),
-            "priceScore": round(max(0, 100 - total_cost * route_weights["price"]), 1),
-            "availabilityScore": round(min(100, (avg_availability * 20 * route_weights["availability"]) * 4), 1),
+            "timeScore": round(max(0, 100 - planned_minutes * route_weights["time"]), 1),
+            "priceScore": round(max(0, 100 - total_cost * route_weights["price"]), 1) if total_cost is not None else None,
+            "availabilityScore": avg_availability,
             "detourScore": round(max(0, 100 - detour * route_weights["detour"]), 1),
-            "trafficScore": round(max(0, 100 - total_wait_minutes * 0.8), 1),
-            "congestionScore": round(max(0, 100 - (1 - avg_availability) * 100), 1),
-            "summary": "Direct route avoids charging uncertainty."
-            if not stops
-            else f"Route prioritizes available chargers and dynamic price efficiency under the {request.mode} profile.",
+            "summary": "Direct route within modeled reserve."
+            if not stops else "Compatible charging stops within modeled reserve.",
         },
         "stops": stops,
     }
@@ -432,12 +460,13 @@ def estimated_hops(stations, destination, range_km):
     return hops
 
 
-def recommend_route(request: TripRequest, stations: list[dict], forecast_resolver: Callable):
+def recommend_route(request: TripRequest, stations: list[dict], forecast_resolver: Callable | None = None):
     """Explore alternate charger chains depth-first, validating each directed road leg."""
     origin, destination = request.origin.model_dump(), request.destination.model_dump()
     deadline = monotonic() + 26  # Leave room for the final provider call inside the gateway timeout.
     departure = parse_datetime(request.departureTime)
-    catalog = [s for s in stations if eligible(s, request.vehicle.connectorType)]
+    demo = request.planningMode == "demo"
+    catalog = [s for s in stations if eligible(s, request.vehicle.connectorType, demo)]
     candidates = []
     roads = {}
     expansions = 0
@@ -503,10 +532,11 @@ def recommend_route(request: TripRequest, stations: list[dict], forecast_resolve
             options = []
             for power in ((.75, 1.25, 1.8) if request.simulateAcUsage else (0,)):
                 needed = (energy + power * minutes / 60) * 100 / request.vehicle.batteryCapacityKwh
-                stop = charge_for_leg(request, station, arrival_soc, needed, forecast) if station else None
+                stop = charge_for_leg(request, station, arrival_soc, needed, forecast,
+                                      departure + timedelta(minutes=elapsed)) if station else None
                 if station and stop is None:
                     continue
-                leave = elapsed + (stop["waitMinutes"] + stop["chargingMinutes"] if stop else 0)
+                leave = elapsed + ((stop["waitMinutes"] or 0) + stop["chargingMinutes"] if stop else 0)
                 hour = (departure + timedelta(minutes=leave)).hour
                 actual_power = (1.8 if 11 <= hour <= 17 else 1.25 if 8 <= hour <= 21 else .75) if request.simulateAcUsage else 0
                 consumption = energy + actual_power * minutes / 60
@@ -521,13 +551,15 @@ def recommend_route(request: TripRequest, stations: list[dict], forecast_resolve
             next_legs = legs + [dict(leg, energyKwh=consumption, arrivalSoc=round(soc, 2))]
             eta = leave + minutes
             if target:
-                prediction = forecast_resolver(target["id"], eta)
-                if not prediction or any(prediction.get(k) is None for k in ("availablePorts", "availabilityRatio", "predictedWaitMinutes", "predictedPricePerKwh")):
-                    record_gap(point, end, "unknown_forecast", f'Arrival forecast unavailable for {target["name"]}.')
-                    continue
-                if prediction["availablePorts"] <= 0:
-                    record_gap(point, end, "no_ports", f'No ports predicted at {target["name"]} on arrival.')
-                    continue
+                prediction = None
+                if demo:
+                    prediction = forecast_resolver(target["id"], eta) if forecast_resolver else None
+                    if not prediction or any(prediction.get(k) is None for k in ("availablePorts", "availabilityRatio", "predictedWaitMinutes", "predictedPricePerKwh")):
+                        record_gap(point, end, "unknown_forecast", f'Arrival forecast unavailable for {target["name"]}.')
+                        continue
+                    if prediction["availablePorts"] <= 0:
+                        record_gap(point, end, "no_ports", f'No ports predicted at {target["name"]} on arrival.')
+                        continue
                 explore(end, target, soc, eta, prediction, next_stops, next_legs)
             else:
                 geometry = list(next_legs[0]["geometry"])
@@ -545,13 +577,14 @@ def recommend_route(request: TripRequest, stations: list[dict], forecast_resolve
                     road_leg = {k: segment[k] for k in ("distanceKm", "durationMinutes", "energyKwh", "arrivalSoc")}
                     raw = segment.get("providerDriveMinutes")
                     road_leg["routeSource"] = segment["source"]
+                    road_leg["provenance"] = routing_provenance(segment["source"])
                     road_leg["providerDriveMinutes"] = (
-                        raw if segment["source"] in {"google", "osrm"}
+                        raw if segment["source"] in ROAD_PROVIDERS
                         and type(raw) in (int, float) and math.isfinite(raw) and raw >= 0 else None
                     )
                     candidate["roadLegs"].append(road_leg)
                 raw_minutes = [leg["providerDriveMinutes"] for leg in candidate["roadLegs"]]
-                if candidate["routeSource"] in {"google", "osrm"} and None not in raw_minutes:
+                if None not in raw_minutes:
                     candidate["providerDriveMinutes"] = sum(raw_minutes)
                 candidates.append(candidate)
                 if station:
@@ -564,7 +597,9 @@ def recommend_route(request: TripRequest, stations: list[dict], forecast_resolve
             gap["detail"] += " The search limit was reached."
         preview = route_option(request, "Route preview", direct["geometry"], [], direct["distanceKm"],
                                direct["distanceKm"], direct["durationMinutes"], direct["source"])
-        preview.update(feasible=False, finalSoc=None, minimumArrivalSoc=None)
+        preview.update(feasible=False, finalSoc=None, minimumArrivalSoc=None,
+                       totalChargingCost=None, totalWaitMinutes=None, totalTravelMinutes=None,
+                       timeBasis="preview_drive_only", providerDriveMinutes=direct.get("providerDriveMinutes"))
         preview["explanation"]["summary"] = gap["detail"]
         candidates.append(preview)
     result = build_success_response(request, finalize_routes(candidates, request), direct["distanceKm"], direct["source"])

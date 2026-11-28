@@ -113,14 +113,22 @@ export async function requestStationNetwork(
 export async function requestStationForecast(
   stationId: string,
   departureTime: string,
-  offsetMinutes = 0
-): Promise<{ forecast: ForecastSnapshot | null }> {
+  offsetMinutes = 0,
+  demo = false
+) {
   const query = new URLSearchParams({
     departureTime,
-    offsetMinutes: String(offsetMinutes)
+    offsetMinutes: String(offsetMinutes),
+    demo: String(demo)
   });
 
-  return requestJson<{ forecast: ForecastSnapshot | null }>(`/forecast/station/${encodeURIComponent(stationId)}?${query.toString()}`);
+  return requestJson<{
+    forecast: ForecastSnapshot | null;
+    isSimulated: boolean;
+    availabilityState: "unknown" | "simulated";
+    waitMinutes?: null;
+    priceInrPerKwh?: null;
+  }>(`/forecast/station/${encodeURIComponent(stationId)}?${query.toString()}`);
 }
 
 export async function requestForecastBatch(payload: unknown) {

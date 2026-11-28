@@ -99,9 +99,9 @@ def clear_route_cache() -> None:
             "total_time": 0.0,
             "slowest_call": 0.0,
             "call_times": [],
-            "google_attempts": 0,
-            "google_successes": 0,
-            "google_errors": 0,
+            "mapbox_attempts": 0,
+            "mapbox_successes": 0,
+            "mapbox_errors": 0,
         }
     )
 

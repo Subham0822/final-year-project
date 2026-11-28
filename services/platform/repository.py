@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 from dataclasses import asdict, dataclass
@@ -48,6 +49,7 @@ class Station:
     sourcePowerKw: float | None = None
     sourcePortCount: int | None = None
     sourceBilling: dict[str, Any] | None = None
+    postedTariffs: list[dict[str, Any]] | None = None
     equipment: list[dict[str, Any]] | None = None
     stationType: str | None = None
     catalogStatus: str | None = None
@@ -68,6 +70,26 @@ class Station:
         return asdict(self)
 
 
+def station_listing(station: dict[str, Any]) -> dict[str, Any]:
+    """Separate dated listing fields from transient or simulated conditions."""
+    fields = (
+        "id", "name", "operator", "city", "state", "coordinates", "address", "chargerType",
+        "connectorType", "connectorTypes", "sourcePowerKw", "sourcePortCount", "sourceUrl",
+        "sourceIds", "sourceAliases", "sourceDataProviderId", "sourceAccessTypeId", "sourceVerifiedAt",
+        "verified_at", "equipment", "dataSource", "fieldProvenance", "listingEvidence", "catalogStatus",
+        "sourceBilling", "sourceUsageCost", "sourcePricePerKwh", "stationType",
+    )
+    return {
+        **{key: station.get(key) for key in fields},
+        "historicalStatus": station.get("liveStatus"),
+        "historicalStatusTypeId": station.get("liveStatusTypeId"),
+        "historicalStatusUpdatedAt": station.get("statusUpdatedAt"),
+        "historicalOperational": station.get("isOperational"),
+        "availabilityState": "unknown",
+        "availablePorts": None,
+    }
+
+
 def _station_file() -> Path:
     data_dir = Path(__file__).resolve().parents[2] / "data"
     default_path = data_dir / "stations.india.json"
@@ -83,20 +105,36 @@ def _station_file() -> Path:
 @lru_cache(maxsize=1)
 def load_dataset_payload() -> dict[str, Any]:
     file_path = _station_file()
-    raw = json.loads(file_path.read_text(encoding="utf-8"))
+    content = file_path.read_bytes()
+    digest = hashlib.sha256(content).hexdigest()
+    raw = json.loads(content)
+    demo_enabled = os.getenv("VOLTPATH_ENABLE_STATION_DEMO") == "1"
     if isinstance(raw, list):
-        is_synthetic = file_path == Path(__file__).resolve().parents[2] / "data" / "stations.synthetic.json"
-        return {
-            "metadata": {
-                "provider": "Synthetic station fixture" if is_synthetic else "Seed Dataset",
-                "isSynthetic": is_synthetic,
-                "source": str(file_path.name),
-                "totalImported": len(raw),
-                "isRealtime": False,
-            },
-            "stations": raw,
-        }
-    return raw
+        if not demo_enabled:
+            raise ValueError("Unversioned station fixtures require VOLTPATH_ENABLE_STATION_DEMO=1")
+        raw = {"metadata": {"isSynthetic": True, "datasetVersion": "synthetic-fixture-v1", "provider": "Synthetic station fixture"}, "stations": raw}
+    if (not isinstance(raw, dict) or not isinstance(raw.get("metadata"), dict)
+            or not isinstance(raw.get("stations"), list)
+            or any(not isinstance(row, dict) for row in raw["stations"])):
+        raise ValueError("Station catalogs require metadata and a station record list")
+    metadata = raw["metadata"]
+    stations = raw["stations"]
+    synthetic = metadata.get("isSynthetic") is True
+    if synthetic:
+        if not demo_enabled:
+            raise ValueError("Synthetic station catalogs require VOLTPATH_ENABLE_STATION_DEMO=1")
+    else:
+        bundled_catalog = Path(__file__).resolve().parents[2] / "data" / "stations.india.json"
+        if file_path != bundled_catalog and digest != os.getenv("STATION_DATASET_APPROVED_SHA256"):
+            raise ValueError("A custom normal station catalog requires its reviewed SHA-256")
+        if (not metadata.get("datasetVersion") or not metadata.get("sourceRevision")
+                or metadata.get("isRealtime") is not False
+                or any(row.get("dataSource") not in {"openchargemap", "public_station_listing"}
+                       or not row.get("sourceIds") or not row.get("sourceUrl") for row in stations)):
+            raise ValueError("Normal station catalogs require versioned listing provenance")
+    return {**raw, "metadata": {**metadata, "catalogSha256": digest, "isSynthetic": synthetic,
+                                "origin": "synthetic" if synthetic else "public",
+                                "isRealtime": False}}
 
 
 def get_dataset_metadata() -> dict[str, Any]:
@@ -157,7 +195,7 @@ def nearby_stations(lat: float, lng: float, radius_km: float = 300, connector_ty
             continue
         distance = round(road_distance_km(center, station.coordinates), 2)
         if distance <= radius_km:
-            matches.append({"station": station.to_dict(), "distanceKm": distance})
+            matches.append({"station": station_listing(station.to_dict()), "distanceKm": distance})
     matches.sort(key=lambda item: item["distanceKm"])
     return {"stations": matches}
 

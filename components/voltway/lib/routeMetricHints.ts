@@ -5,24 +5,24 @@ export const ROUTE_METRICS = {
     tooltip: 'Sum of road segments from your origin to destination.',
   },
   travelTime: {
-    label: 'Travel Time',
+    label: 'Planned Time',
     hint: 'Estimated including charging.',
-    tooltip: 'Driving time plus charging stops—not driving time alone.',
+    tooltip: 'Estimated driving and charging time. The estimate includes wait only when a buffer is available.',
   },
   chargingStops: {
     label: 'Charging Stops',
     hint: 'Planned sessions on this route.',
-    tooltip: 'Stations where charging is recommended to complete the trip safely.',
+    tooltip: 'Stations where charging is recommended to stay within the modeled reserve.',
   },
   estimatedCost: {
     label: 'Estimated Cost',
     hint: 'Projected charging spend.',
-    tooltip: 'Approximate cost based on energy delivered at each stop.',
+    tooltip: 'Estimate from a complete posted quote or the entered rate and modeled billed energy.',
   },
   confidence: {
     label: 'Heuristic score',
-    hint: 'Route reliability score.',
-    tooltip: 'Rule-based estimate from planned battery margins and charger characteristics.',
+    hint: 'Modeled route score.',
+    tooltip: 'Rule-based score from modeled battery margins, stops and geometry.',
   },
   chargingDependency: {
     label: 'Charging Dependency',
@@ -31,7 +31,7 @@ export const ROUTE_METRICS = {
   },
   efficiency: {
     label: 'Efficiency Index',
-    hint: 'Time vs cost balance.',
+    hint: 'Relative time and comparable cost.',
     tooltip: 'How this option compares to other routes for the same trip.',
   },
   risk: {

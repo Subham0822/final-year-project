@@ -6,8 +6,8 @@ VoltPath AI is a final-year project prototype for planning intercity EV trips in
 
 - A bounded search for direct and multi-stop routes. Feasibility depends on the vehicle, energy reserve on each road leg and compatible catalog coverage.
 - Balanced, fastest and cheapest ranking, with a map and battery and charging estimates.
-- Google Routes when configured, with OSRM and heuristic fallback. Provider road geometry and approximate geometry can both appear, independently of whether the battery model finds a route feasible.
-- Simulated charging wait and price based on projected arrival time, demand profiles and traffic assumptions.
+- OSRM road routing with optional Mapbox fallback. When road providers are unavailable, the app returns an approximate preview.
+- Explicit demo mode for synthetic wait, availability and price scenarios. Normal planning leaves unsupported values unknown.
 
 ## Data and estimates
 
@@ -15,9 +15,9 @@ VoltPath AI is a final-year project prototype for planning intercity EV trips in
 | --- | --- |
 | Charger location and connector | The data service reads a local JSON catalog. The catalog has 1,853 stations. It combines 1,837 stations retained from the pinned Open Charge Map India export with 16 additional public-listing stations. The 1,872 figure counts fetched OCM records before deduplication and quarantine. |
 | Reported operational status | The catalog carries historical operational flags for 1,802 stations. Those entries reflect the registry snapshot. Current operator status, opening hours and compatible-port occupancy require separate verification. |
-| Price | The catalog includes 958 base rates derived from historical listings and 895 estimated base rates. The forecast applies a simulated time-of-day adjustment even when the base price came from the registry. A current tariff requires a timestamped operator source with clear currency and units. |
-| Available ports, wait and forecast price | The current forecasting path derives these from profiles and assumptions. It returns `isSimulated: true`. The forecast timestamp represents projected arrival. Forecast confidence is a model score. |
-| Road distance and time | Google Routes or OSRM may provide road geometry, distance and time. Heuristic fallback values are approximate. Historical traffic modeling and simulator scenarios do not observe conditions during the trip. |
+| Price | The catalog includes 958 base rates derived from historical listings and 895 estimated base rates. Normal route estimates require a complete posted quote valid for the modeled session, or a user-provided price assumption. |
+| Available ports, wait and forecast price | Unknown in normal planning unless supported by evidence or an explicit user assumption. The demo forecast uses profiles and simulated labels. Its timestamp represents projected arrival. |
+| Road distance and time | OSRM and Mapbox can provide road geometry, distance and time. The raw provider ETA is retained separately from the planned duration. Heuristic fallback values are approximate. Historical traffic modeling and simulator scenarios do not observe conditions during the trip. |
 | Trip outcomes | The gateway writes recommendations, selections and submitted outcomes to local SQLite. Reported outcomes may support later evaluation when they can be matched to the original predictions. The Compose configuration mounts a named volume for gateway telemetry. |
 
 The active data service uses `data/stations.india.json` or a file configured with `STATION_DATASET_PATH`. The legacy engine in `services/ai/` defaults missing OCM connector information to CCS2. The current charger-data verification covers the platform services, and the legacy engine is unsupported for charger-data validation.
@@ -57,9 +57,9 @@ uvicorn services.api_gateway.main:app --reload --port 8000
 
 Redis can be supplied separately. The services continue with Redis caching disabled when Redis is unavailable. The full Compose stack and these terminals use the same ports, so running both together can cause address conflicts.
 
-### Optional Google Routes setup
+### Optional Mapbox fallback
 
-For Compose, copy `.env.example` to the ignored `.env` file and set `ROUTING_PROVIDER=google` and the backend-only `GOOGLE_MAPS_API_KEY` there. For the terminal setup, export the key and provider in the routing service's terminal before starting it. The other services and Next.js do not need the key. Use `ROUTING_PROVIDER=osrm` or leave the key empty to use the OSRM/heuristic path. Keep provider credentials in the local runtime configuration. The routing service also accepts `GOOGLE_ROUTES_URL`, `GOOGLE_ROUTES_TIMEOUT_SECONDS`, `OSRM_URL` and `OSRM_TIMEOUT_SECONDS`. See `.env.example` for the checkpoint defaults and variable names.
+OSRM is the primary road provider. Set the backend-only `MAPBOX_ACCESS_TOKEN` for fallback routing. Without a usable road response, routes show approximate preview geometry. Use `ROUTING_PROVIDER=offline` for previews with no network calls. See `.env.example` for provider configuration.
 
 ## Health checks and tests
 
@@ -68,13 +68,13 @@ For Compose, copy `.env.example` to the ignored `.env` file and set `ROUTING_PRO
 - From the repository root, run the platform and frontend regression suites:
 
 ```sh
-env -u GOOGLE_MAPS_API_KEY -u OPEN_CHARGE_MAP_API_KEY \
-  REDIS_URL=redis://127.0.0.1:1/0 OSRM_URL=http://127.0.0.1:1 \
-  python3 -m unittest discover -s services/platform/tests
-node --experimental-strip-types --test tests/route-feasibility.test.mjs
+python3 -m pytest services/platform/tests services/ai/tests tests
+python3 -m scripts.check_multistop
+node --experimental-strip-types --test tests/*.test.mjs
+npx tsc --noEmit
 ```
 
-The Node test command was checked with Node 22.11.0. The platform checks exercise mocks and local fixtures and require no live account.
+The Node test command was checked with Node 22.11.0. The platform checks exercise mocks and local fixtures and require no live account. Install pytest and the dependencies in `services/ai/requirements.txt` to run the legacy AI tests.
 
 ## Project layout
 

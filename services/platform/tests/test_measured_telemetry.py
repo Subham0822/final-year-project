@@ -84,6 +84,14 @@ class MeasuredTelemetry(unittest.TestCase):
         self.submit(observation=self.obs)
         self.assert_excluded("syntheticStation")
 
+    def test_demo_plan_cannot_enter_the_measured_field_study(self):
+        self.route["planningMode"] = "demo"
+        self.submit(observation=self.obs, actualTravelMinutes=28)
+        self.assert_excluded("simulatedScenario")
+        recent = analytics_summary()["recentOutcomes"][0]
+        self.assertEqual(recent["outcomeSource"], "measured")
+        self.assertFalse(recent["fieldStudyEligible"])
+
     def test_all_rows_and_unknowns(self):
         for actual in range(7):
             self.submit(observation={**self.obs, "journeyId": str(uuid4())}, actualTravelMinutes=actual)

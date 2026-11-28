@@ -69,7 +69,7 @@ def evidence_state(raw, model, now):
     return {"state": "verified", **record.model_dump(mode="json")}
 
 
-def station_observations(station_id: str, now: datetime | None = None) -> dict:
+def station_observations(station_id: str, now: datetime | None = None, *, synthetic: bool = False) -> dict:
     path = os.getenv("STATION_OBSERVATIONS_PATH")
     unknown = {
         "mapping": "unknown",
@@ -77,7 +77,7 @@ def station_observations(station_id: str, now: datetime | None = None) -> dict:
         "tariff": {"state": "unknown"},
         "connectors": [],
     }
-    if not path:
+    if synthetic or not path:
         return unknown
     try:
         catalog = json.loads(Path(path).read_text(encoding="utf-8"))

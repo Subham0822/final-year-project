@@ -41,8 +41,17 @@ class TripRequest(BaseModel):
     vehicle: VehicleInput
     mode: Literal["balanced", "fastest", "cheapest"] = "balanced"
     preferences: OptimizationPreferences | None = None
+    planningMode: Literal["normal", "demo"] = "normal"
+    assumedWaitMinutesPerStop: float | None = Field(default=None, ge=0, le=1440, allow_inf_nan=False)
+    assumedPriceInrPerKwh: float | None = Field(default=None, ge=0, allow_inf_nan=False)
     simulationScenario: Literal["baseline", "peak_traffic", "high_station_demand", "price_surge"] = "baseline"
     liveContext: LiveContext | None = None
+
+    @model_validator(mode="after")
+    def check_simulation_scope(self) -> "TripRequest":
+        if self.planningMode != "demo" and self.simulationScenario != "baseline":
+            raise ValueError("simulationScenario requires planningMode=demo")
+        return self
 
     @field_validator("departureTime")
     @classmethod
@@ -73,6 +82,7 @@ class ForecastBatchItem(BaseModel):
 
 
 class ForecastBatchRequest(BaseModel):
+    demo: bool = False
     departureTime: str
     items: list[ForecastBatchItem]
 

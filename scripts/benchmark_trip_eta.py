@@ -32,7 +32,7 @@ def benchmark(samples, cutoff, *, field_study=False):
             exclusions["beforeHoldout"] += 1
             continue
         provider = route.get("providerDriveMinutes")
-        if route.get("routeSource") not in ("google", "osrm") or not _number(provider):
+        if route.get("routeSource") not in ("google", "osrm", "mapbox", "mixed") or not _number(provider):
             exclusions["missingProviderDuration"] += 1
             continue
         distance, heuristic = route.get("totalDistanceKm"), route.get("totalDriveMinutes")

@@ -556,6 +556,8 @@ def forecast_station(station: Station, departure: datetime, arrival_minutes: flo
         "comparison": prediction["comparison"],
         "validation": prediction["validation"],
         "source": "synthetic_demo",
+        "labelOrigin": "synthetic",
+        "isRealtime": False,
         "dataFreshness": "simulation",
         "isSimulated": True,
     }
@@ -974,8 +976,8 @@ def recommend_route(request: TripRequest) -> dict[str, Any]:
 
 
 def nearby_stations(lat: float, lng: float, radius_km: float) -> dict[str, Any]:
-    matches, live, provider = _nearby_live_stations({"lat": lat, "lng": lng}, radius_km)
-    return {"stations": matches, "live": live, "provider": provider}
+    matches, _, provider = _nearby_live_stations({"lat": lat, "lng": lng}, radius_km)
+    return {"stations": matches, "live": False, "provider": provider, "scope": "synthetic_demo"}
 
 
 def station_forecast(station_id: str, departure_time: datetime, offset_minutes: float) -> dict[str, Any] | None:

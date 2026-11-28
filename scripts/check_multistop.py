@@ -2,14 +2,12 @@
 import argparse
 import json
 import time
-from contextlib import nullcontext
 from unittest.mock import patch
 
 from services.platform import domain, routing
 from services.platform.models import TripRequest
 from services.platform.repository import load_stations
 from services.platform.tests.offline_osrm import offline_osrm
-from services.routing_service.main import build_forecast_resolver
 
 
 def check(public=False):
@@ -25,14 +23,22 @@ def check(public=False):
             return domain.route_segment(*args)
         with (patch.object(routing, "route_segment", paced_segment) if public else offline_osrm(),
               patch.object(routing, "MAX_ROAD_CHECKS", 10 if public else routing.MAX_ROAD_CHECKS)):
-            result = routing.recommend_route(trip, stations, build_forecast_resolver(trip.departureTime))
+            result = routing.recommend_route(trip, stations)
             route = result["bestRoute"]
             print(json.dumps(dict(trip=name, roads="public OSRM" if public else "offline fixture",
                                   feasible=result["feasible"], distance=route["totalDistanceKm"], source=route["routeSource"],
                                   stops=[s["station"]["id"] for s in route["stops"]], minimumSoc=route["minimumArrivalSoc"],
+                                  waitMinutes=route["totalWaitMinutes"], chargingCostInr=route["totalChargingCost"],
+                                  availability=[stop["availabilityState"] for stop in route["stops"]],
                                   gap=result.get("blockingGap"), calls=domain.get_osrm_diagnostics()["network_calls"])))
             if not public:
-                assert route["minimumArrivalSoc"] >= trip.reserveSoc if result["feasible"] else result["blockingGap"]["code"]
+                assert result["feasible"]
+                assert route["minimumArrivalSoc"] >= trip.reserveSoc
+                assert route["providerDriveMinutes"] == sum(leg["providerDriveMinutes"] for leg in route["roadLegs"])
+                if name == "Bengaluru–Bhubaneswar":
+                    assert len(route["stops"]) >= 3
+                    assert route["totalWaitMinutes"] is route["totalChargingCost"] is None
+                    assert all(stop["availabilityState"] == "unknown" for stop in route["stops"])
 
 
 if __name__ == "__main__":

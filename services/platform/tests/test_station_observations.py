@@ -33,10 +33,22 @@ def detail(now=NOW):
     return station_observations("ocm-308879", now)["connectors"][0]
 
 
-def test_detail_uses_canonical_station_and_preserves_forecast_input(snapshot):
-    from services.platform.repository import Station
+def test_synthetic_station_cannot_resolve_observations(monkeypatch):
+    monkeypatch.setenv("STATION_OBSERVATIONS_PATH", "/this-path-must-not-be-read")
+    observation = station_observations("ocm-479129", synthetic=True)
+    assert observation == {
+        "mapping": "unknown", "availability": {"state": "unknown"},
+        "tariff": {"state": "unknown"}, "connectors": [],
+    }
+
+
+def test_detail_uses_canonical_station_and_preserves_unknown_conditions(snapshot):
     response = station_by_id("zeon-kolar-highway-star")
-    assert Station(**response["station"]).id == "ocm-308879"
+    assert response["station"]["id"] == "ocm-308879"
+    assert response["station"]["availabilityState"] == "unknown"
+    assert response["station"]["availablePorts"] is None
+    assert "basePricePerKwh" not in response["station"]
+    assert "liveStatus" not in response["station"]
     assert response["observations"]["mapping"] == "mapped"
     assert station_by_id("nonexistent-station") == {"station": None}
 

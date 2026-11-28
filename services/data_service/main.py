@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 from fastapi import FastAPI, Query
 
 from services.platform.models import ServiceHealth
-from services.platform.repository import get_dataset_metadata, get_station, list_stations, nearby_stations
+from services.platform.repository import get_dataset_metadata, get_station, list_stations, nearby_stations, station_listing
 from services.platform.station_observations import station_observations
 
 app = FastAPI(
@@ -27,7 +27,7 @@ def dataset_metadata() -> dict[str, object]:
 
 @app.get("/stations")
 def stations(connector_type: str | None = Query(default=None, alias="connectorType")) -> dict[str, object]:
-    return {"stations": list_stations(connector_type)}
+    return {"stations": [station_listing(station) for station in list_stations(connector_type)]}
 
 
 @app.get("/stations/nearby")
@@ -66,8 +66,8 @@ def station_by_id(station_id: str) -> dict[str, object]:
     if station is None:
         return {"station": None}
     return {
-        "station": station.to_dict(),
-        "observations": station_observations(station.id),
+        "station": station_listing(station.to_dict()),
+        "observations": station_observations(station.id, synthetic=station.dataSource == "synthetic"),
         "planningPriceBasis": station.planning_price_basis,
     }
 

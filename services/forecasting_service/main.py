@@ -9,7 +9,7 @@ from services.platform.domain import parse_datetime
 from services.platform.forecasting import forecast_cache_key, forecast_station
 from services.platform.http import try_fetch_json
 from services.platform.models import ForecastBatchRequest, ServiceHealth
-from services.platform.repository import Station, get_station
+from services.platform.repository import get_dataset_metadata, get_station
 
 DATA_SERVICE_URL = os.getenv("DATA_SERVICE_URL", "http://127.0.0.1:8001")
 FORECAST_TTL_SECONDS = int(os.getenv("FORECAST_CACHE_TTL_SECONDS", "900"))
@@ -23,29 +23,23 @@ app = FastAPI(
 )
 
 
-def resolve_station(station_id: str) -> Station | None:
-    station = get_station(station_id)
-    if station:
-        return station
-
-    payload = try_fetch_json(f"{DATA_SERVICE_URL}/stations/{station_id}", timeout=2.5)
-    if payload and payload.get("station"):
-        return Station(**payload["station"])
-    return None
-
-
-def resolve_forecast(station_id: str, departure_time: str, offset_minutes: float) -> dict[str, object] | None:
+def resolve_forecast(station_id: str, departure_time: str, offset_minutes: float, demo: bool = False) -> dict[str, object] | None:
     parsed_departure = parse_datetime(departure_time)
-    cache_key = forecast_cache_key(station_id, parsed_departure, offset_minutes)
+    station = get_station(station_id)
+    if station is None:
+        return None
+    if not demo:
+        return {"forecast": None, "isSimulated": False,
+                "availabilityState": "unknown", "waitMinutes": None, "priceInrPerKwh": None}
+
+    release = get_dataset_metadata()["catalogSha256"]
+    cache_key = f"explicit-demo-v1:{release}:{forecast_cache_key(station_id, parsed_departure, offset_minutes)}"
     cached = cache.get_json(cache_key)
     if cached:
         return cached
 
-    station = resolve_station(station_id)
-    if station is None:
-        return None
-
-    payload = {"forecast": forecast_station(station, parsed_departure, offset_minutes)}
+    payload = {"forecast": forecast_station(station, parsed_departure, offset_minutes),
+               "isSimulated": True, "availabilityState": "simulated"}
     cache.set_json(cache_key, payload, FORECAST_TTL_SECONDS)
     return payload
 
@@ -66,8 +60,9 @@ def forecast_for_station(
     station_id: str,
     departure_time: str = Query(..., alias="departureTime"),
     offset_minutes: float = Query(0, alias="offsetMinutes"),
+    demo: bool = Query(False),
 ):
-    result = resolve_forecast(station_id, departure_time, offset_minutes)
+    result = resolve_forecast(station_id, departure_time, offset_minutes, demo)
     if not result:
         raise HTTPException(status_code=404, detail="Station not found")
     return result
@@ -77,12 +72,12 @@ def forecast_for_station(
 def forecast_batch(payload: ForecastBatchRequest) -> dict[str, object]:
     results = []
     for item in payload.items:
-        result = resolve_forecast(item.stationId, payload.departureTime, item.offsetMinutes)
+        result = resolve_forecast(item.stationId, payload.departureTime, item.offsetMinutes, payload.demo)
         results.append(
             {
                 "stationId": item.stationId,
                 "offsetMinutes": item.offsetMinutes,
-                "forecast": result["forecast"] if result else None,
+                **(result or {"forecast": None, "availabilityState": "unknown"}),
             }
         )
     return {"results": results}

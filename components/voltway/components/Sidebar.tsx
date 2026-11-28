@@ -41,7 +41,7 @@ export const Sidebar = () => {
             <span className="text-xs font-semibold text-slate-200">Trip Optimization</span>
           </div>
           <p className="text-[11px] text-slate-400 leading-relaxed">
-            Optimized for fast-charging speeds, battery safety margins, and minimal wait times.
+            Plans compatible stops using your vehicle and battery reserve assumptions.
           </p>
         </div>
       </div>

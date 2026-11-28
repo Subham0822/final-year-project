@@ -44,7 +44,7 @@ test("the envelope supplies a missing best-route flag only", async t => {
 
 test("route cards receive the wait and the station estimates used by the planner", async t => {
   const route = {
-    ...direct, totalWaitMinutes: 25, stops: [{
+    ...direct, planningMode: "demo", totalWaitMinutes: 25, stops: [{
       station: { id: "s1", name: "Charger" },
       arrivalSoc: 25, departureSoc: 80, chargingMinutes: 20,
       forecast: { availablePorts: 2, predictedPricePerKwh: 23.21 }
@@ -60,11 +60,16 @@ test("route cards receive the wait and the station estimates used by the planner
 test("simulator uses planned reserve, start, destination, power and INR price", async () => {
   const { simulateRoute } = await import("../components/voltway/lib/simulator.ts");
   const plan = { startingSoc: 90, reserveSoc: 12, vehicle: { batteryCapacityKwh: 75, maxChargingPowerKw: 50 } };
-  const route = { plan, finalSoc: 18, chargingStops: [{ SoCAtArrival: "30", SoCAtDeparture: "70",
-    speedKW: 100, forecast: { predictedPricePerKwh: 20 } }] };
+  const route = { plan, planningMode: "demo", finalSoc: 18, chargingStops: [{ arrivalSoc: 30, departureSoc: 70,
+    chargingPowerKw: 50, pricePerKwh: 20 }] };
   assert.deepEqual(simulateRoute(route, 90, 1), { timeDelta: 0, costDelta: 0, lowestSOC: 18, isFeasible: true });
   assert.equal(simulateRoute(route, 80, 1).costDelta, 150);
   assert.equal(simulateRoute(route, 80, 1).timeDelta, 10);
+  const unknownPrice = { ...route, planningMode: "normal", chargingStops: [
+    { ...route.chargingStops[0], pricePerKwh: null }
+  ] };
+  assert.equal(simulateRoute(unknownPrice, 80, 1).costDelta, null);
+  assert.equal(simulateRoute(unknownPrice, 80, 1).lowestSOC, 18);
   assert.equal(simulateRoute({ ...route, chargingStops: [] }, 80, 1).isFeasible, false);
   assert.equal(simulateRoute({ chargingStops: [] }, 90, 1), null);
 });
@@ -94,4 +99,24 @@ test("station data preserves known connector, source power and synthetic provena
   const { routes } = await api.recommendRoute({ vehicle: { connectorType: "CCS2" } });
   assert.equal(routes[0].chargingStops[0].connectorType, "CCS2");
   assert.equal(routes[0].chargingStops[0].listedPowerKW, 50);
+});
+
+test("normal routes preserve unknown wait and cost and only display the partial duration", async t => {
+  const route = {
+    ...direct, planningMode: "normal", totalChargingCost: null, totalWaitMinutes: null,
+    totalTravelMinutes: null, plannedMinutes: 105, stops: [{
+      station: { id: "s1", name: "Charger" }, arrivalSoc: 25, departureSoc: 80,
+      chargingMinutes: 20, chargingCost: null, waitMinutes: null,
+      forecast: { availablePorts: 0, predictedPricePerKwh: 10 }
+    }]
+  };
+  const { selectedRoute } = await recommend(t, route, [], {});
+  assert.equal(selectedRoute.cost, "Unknown");
+  assert.equal(selectedRoute.chargingCost, null);
+  assert.equal(selectedRoute.waitMinutes, null);
+  assert.equal(selectedRoute.totalTravelMinutes, null);
+  assert.equal(selectedRoute.plannedMinutes, 105);
+  assert.equal(selectedRoute.time, "1h 45m");
+  assert.equal(selectedRoute.chargingStops[0].forecast, null);
+  assert.equal(selectedRoute.chargingStops[0].arrivalSoc, 25);
 });
