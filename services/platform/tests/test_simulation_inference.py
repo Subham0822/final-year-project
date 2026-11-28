@@ -56,6 +56,7 @@ class Predictor:
             "synthetic_required_pack_kwh": lambda: row["distance_km"] * 0.15,
             "synthetic_available_probability": lambda: 0.2 if row["arrival_hour_ist"] >= 17 else 0.8,
             "synthetic_free_plugs": lambda: 0 if row["arrival_hour_ist"] >= 17 else 1,
+            "synthetic_occupied_plugs": lambda: row["listed_ccs2_plugs"] - 0.5,
             "synthetic_wait_minutes": lambda: 20 if row["arrival_hour_ist"] >= 17 else 3,
             "synthetic_active_charge_minutes": lambda: 25,
             "synthetic_tariff_paise_per_kwh": lambda: 19,
@@ -275,3 +276,113 @@ def test_gateway_envelope_preserves_prediction_without_logging_demo(service, mon
     assert body["data"]["prediction"]["basis"] == "simulation_bundle"
     assert "recommendationId" not in body["data"]
     log.assert_not_called()
+
+
+def test_underprediction_cannot_lower_charging_below_physics_reserve(service):
+    predict = service.predictor.predict
+    def underpredict(target, rows):
+        if target == "synthetic_required_pack_kwh":
+            return [1]
+        if target == "synthetic_drive_minutes":
+            return [0.9 * rows[0]["provider_minutes"]]
+        return predict(target, rows)
+
+    service.predictor.predict = underpredict
+    response = execute()
+    assert response["prediction"]["energyBasis"] == "max_simulation_and_physics_floor"
+    route = response["bestRoute"]
+    first, last = route["roadLegs"]
+    stop, = route["stops"]
+    assert last["modelEnergyKwh"] == 1
+    assert last["energyKwh"] == last["physicsEnergyFloorKwh"] > 23
+    assert stop["departureSoc"] > 66
+    arrival_using_physics = stop["departureSoc"] - 100 * last["physicsEnergyFloorKwh"] / 42
+    assert arrival_using_physics >= 15
+    assert route["finalSoc"] == pytest.approx(arrival_using_physics, abs=0.01)
+    assert first["durationMinutes"] < first["providerDriveMinutes"]
+    assert first["energyKwh"] == pytest.approx(
+        first["distanceKm"] / (1000 / 150) + 0.97 * first["providerDriveMinutes"] / 60,
+    )
+
+
+@pytest.mark.parametrize(("distance_delta", "raw_minutes_delta"), [(0.01, 0), (0, 1.1 / 60)])
+def test_reference_distance_and_eta_reject_outside_rounding(service, distance_delta, raw_minutes_delta):
+    def shifted(a, b, hour):
+        road = mock_road(a, b, hour)
+        if a["lat"] == ORIGIN["lat"] and b["lat"] == VIA["lat"]:
+            road["distanceKm"] += distance_delta
+            road["providerDriveMinutes"] += raw_minutes_delta
+        return road
+
+    service.roads.side_effect = shifted
+    response = execute()
+    assert response["prediction"]["reason"] == "unsupported_road_leg"
+    assert all("modelEnergyKwh" not in leg for route in [response["bestRoute"], *response["alternatives"]]
+               for leg in route["roadLegs"])
+
+
+def test_reference_model_uses_canonical_values_and_keeps_provider_facts(service):
+    def rounded_road(a, b, hour):
+        road = mock_road(a, b, hour)
+        if (a["lat"], b["lat"]) == (ORIGIN["lat"], VIA["lat"]):
+            road["providerDriveMinutes"] += 0.9 / 60
+        return road
+
+    service.roads.side_effect = rounded_road
+    response = execute()
+    assert response["prediction"]["basis"] == "simulation_bundle"
+    leg = response["alternatives"][0]["roadLegs"][0]
+    assert leg["distanceKm"] == 112.22
+    assert leg["providerDriveMinutes"] == pytest.approx(4951.9 / 60)
+    assert any(row["distance_km"] == 112.2245 and row["provider_minutes"] == pytest.approx(4951 / 60)
+               for target, row in service.predictor.calls if target == "synthetic_drive_minutes")
+
+
+def test_verified_bundle_cold_load_ranking_and_scope(service, monkeypatch):
+    import os
+
+    path = os.getenv("VOLTPATH_VERIFIED_BUNDLE")
+    if not path:
+        pytest.skip("VOLTPATH_VERIFIED_BUNDLE is required for the real-bundle smoke test")
+    monkeypatch.setenv("VOLTPATH_SIMULATION_BUNDLE", path)
+    monkeypatch.setattr(inference, "_loading", None)
+    monkeypatch.setattr(timeline, "get_bundle", inference.get_bundle)
+
+    cold = execute()
+    if cold["prediction"]["basis"] == "deterministic_demo":
+        # Cold startup may exceed the route budget. The adapter reuses the
+        # outcome of its one in-flight load when available.
+        assert cold["prediction"]["reason"] == "deadline"
+    predictor, digest = inference.get_bundle(path, monotonic() + 5)
+    assert predictor is inference.get_bundle(path, monotonic() + 1)[0]
+    assert inference._loading[1].done()
+
+    for hour in (5, 18):
+        response = execute(request_payload(f"2026-11-29T{hour:02d}:00:00+05:30"))
+        assert response["prediction"]["basis"] == "simulation_bundle", response["prediction"]
+        assert response["prediction"]["bundleSha256"] == digest
+        for route in (response["bestRoute"], *response["alternatives"]):
+            assert route["providerDriveMinutes"] == sum(leg["providerDriveMinutes"] for leg in route["roadLegs"])
+            assert route["minimumArrivalSoc"] >= 15
+            assert 2 <= route["simulationTimelinePasses"] <= 3
+            assert all(leg["energyKwh"] >= leg["physicsEnergyFloorKwh"] for leg in route["roadLegs"])
+            for stop in route["stops"]:
+                assert stop["forecast"]["timestamp"] == stop["expectedArrivalAt"]
+                assert stop["forecast"]["predictedOccupiedPorts"] >= 0
+                assert stop["forecast"]["modelWaitMinutes"] == 0
+                assert stop["waitMinutes"] > 0
+                assert stop["forecast"]["waitEstimateBasis"] == "deterministic_demo_baseline_stop"
+
+    def unsupported(a, b, hour):
+        leg = mock_road(a, b, hour)
+        if (a["lat"], b["lat"]) == (ORIGIN["lat"], VIA["lat"]):
+            leg["distanceKm"] += 0.01
+        return leg
+
+    service.roads.side_effect = unsupported
+    fallback = execute()
+    assert fallback["prediction"]["reason"] == "unsupported_road_leg"
+    assert fallback["bestRoute"]["expectedArrivalAt"]
+    assert "simulationTimelinePasses" not in fallback["bestRoute"]
+    assert all("simulationTimelinePasses" not in route for route in fallback["alternatives"])
+    assert inference.get_bundle(path, monotonic() + 1)[0] is predictor
