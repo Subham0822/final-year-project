@@ -1,0 +1,1371 @@
+{
+  "baseCommit": "2b88428281974cfd58e21772a7f6c9072a6d4ae1",
+  "corridorAdjudication": {
+    "baseVersion": "2026-11-28.2",
+    "limits": "A match at the same coordinates supports co-location. Generic CCS, nameplate ratings and number of listed plugs do not establish EVSE identity, access, simultaneous allocation, operation, actual delivered power or price. See the row-level audit for the ruling on nearby sites.",
+    "perSite": {
+      "bee-bpcl-balugaon": "matching_pin_rating_or_generic_ccs",
+      "statiq-10728": "operator_listing_only_no_identity_match",
+      "statiq-10750": "matching_pin_disputed_rating",
+      "statiq-11094": "operator_listing_only_no_identity_match",
+      "statiq-12108": "operator_only_exclusion_retained",
+      "statiq-12187": "operator_listing_only_no_identity_match",
+      "statiq-12206": "matching_pin_rating_or_generic_ccs",
+      "statiq-12217": "matching_pin_disputed_rating",
+      "statiq-12559": "operator_only_exclusion_retained",
+      "statiq-12744": "operator_listing_only_no_identity_match",
+      "statiq-18111": "operator_listing_only_no_identity_match",
+      "statiq-2054": "operator_listing_only_no_identity_match",
+      "statiq-4164": "matching_pin_registry_equipment_operator_template_empty",
+      "statiq-4176": "matching_pin_registry_equipment_operator_template_empty",
+      "statiq-6764": "operator_listing_only_no_identity_match",
+      "statiq-6950": "operator_only_exclusion_retained",
+      "statiq-7120": "matching_pin_exclusion_retained",
+      "statiq-7126": "matching_pin_rating_or_generic_ccs",
+      "statiq-7130": "matching_pin_exclusion_retained",
+      "statiq-8337": "operator_listing_only_no_identity_match",
+      "statiq-8786": "matching_pin_disputed_rating",
+      "statiq-8800": "matching_pin_disputed_rating",
+      "statiq-8946": "operator_listing_only_no_identity_match",
+      "zeon-kolar-highway-star": "operator_listing_only_no_identity_match",
+      "zeon-ongole-guntur-chennai-hwy": "operator_listing_only_no_identity_match",
+      "zeon-tirupati-ekante-bliss": "operator_listing_only_no_identity_match"
+    },
+    "powerConflictsKw": {
+      "statiq-10750": {
+        "bee": 60,
+        "confirmedDeliveredPower": null,
+        "operatorPage": 120
+      },
+      "statiq-12217": {
+        "bee": 60,
+        "confirmedDeliveredPower": null,
+        "operatorPage": 120
+      },
+      "statiq-8786": {
+        "bee": 60,
+        "confirmedDeliveredPower": null,
+        "operatorPage": 120
+      },
+      "statiq-8800": {
+        "bee": 60,
+        "confirmedDeliveredPower": null,
+        "operatorPage": 120
+      }
+    }
+  },
+  "description": "Frozen audit receipts and release decisions. Any corrected or newly acquired evidence gets a new version.",
+  "localInputsSha256": {
+    "data/corridor.bengaluru-bhubaneswar.json": "b0cede29876f05b06c07aa879df8acbcb44a59b26e51b91b154c21832bcbea44",
+    "data/stations.india.json": "ea79feebf87c051542698e44ea8b7225976513ce38d553eaad35ae5fcb876989"
+  },
+  "publishedArtifactsSha256": {
+    "data/india-reference-evidence.2026-11-28.1.json": "489fd5330472d3c0cfa2e602f4c56b3b95f4fbc8898b592c38ab6b245b3080d6",
+    "data/vehicle-presets.india.2026-11-28.1.json": "29183be6fe9a90b4e09039521b726a39d481d1856e1580909f8d594f2a1560e1"
+  },
+  "requests": {
+    "bee-29277": {
+      "acquiredAt": "2026-11-28T10:47:57+00:00",
+      "bytes": 7942286,
+      "contentRange": null,
+      "finalUrl": "https://beeindia.gov.in/WriteReadData/RTF1984/EV_PCS_Data_29277.pdf",
+      "lastModified": "Wed, 22 Apr 2026 09:26:09 GMT",
+      "limitBytes": 10000000,
+      "mediaType": "application/pdf",
+      "reviewedAt": "2026-11-28T10:47:50+00:00",
+      "sampleFilename": "bee-29277.raw",
+      "scope": "full_response",
+      "sha256": "f519218fa96a04f57b3c56e919a8045133e7df1307a77710cca0076ab25b6882",
+      "sourceGroup": "bee",
+      "status": 200,
+      "url": "https://beeindia.gov.in/WriteReadData/RTF1984/EV_PCS_Data_29277.pdf"
+    },
+    "bee-index": {
+      "acquiredAt": "2026-11-28T10:48:57+00:00",
+      "bytes": 307781,
+      "contentRange": null,
+      "finalUrl": "https://beeindia.gov.in/show_content.php?lang=1&level=2&lid=67&ls_id=345",
+      "lastModified": null,
+      "limitBytes": 800000,
+      "mediaType": "text/html; charset=utf-8",
+      "reviewedAt": "2026-11-28T10:48:52+00:00",
+      "sampleFilename": "bee-index.raw",
+      "scope": "full_response",
+      "sha256": "b3ca17dad280f31c5f7c9424415e70fd23adafefba5a2207dbf9ea8a3731a716",
+      "sourceGroup": "bee",
+      "status": 200,
+      "url": "https://beeindia.gov.in/show_content.php?lang=1&level=2&lid=67&ls_id=345"
+    },
+    "bee-registry": {
+      "acquiredAt": "2026-11-28T10:47:54+00:00",
+      "bytes": 7942286,
+      "contentRange": null,
+      "finalUrl": "https://www.beeindia.gov.in/WriteReadData/RTF1984/RTF-PDF-e1b78a871e013df5_1776149188.pdf",
+      "lastModified": "Tue, 14 Apr 2026 06:46:28 GMT",
+      "limitBytes": 15000000,
+      "mediaType": "application/pdf",
+      "reviewedAt": "2026-11-28T10:47:50+00:00",
+      "sampleFilename": "bee-registry.raw",
+      "scope": "full_response",
+      "sha256": "f519218fa96a04f57b3c56e919a8045133e7df1307a77710cca0076ab25b6882",
+      "sourceGroup": "bee",
+      "status": 200,
+      "url": "https://www.beeindia.gov.in/WriteReadData/RTF1984/RTF-PDF-e1b78a871e013df5_1776149188.pdf"
+    },
+    "bee-rights": {
+      "acquiredAt": "2026-11-28T10:47:51+00:00",
+      "bytes": 282038,
+      "contentRange": null,
+      "finalUrl": "https://www.beeindia.gov.in/show_content.php?lang=1&level=1&lid=232&ls_id=379",
+      "lastModified": null,
+      "limitBytes": 600000,
+      "mediaType": "text/html; charset=utf-8",
+      "reviewedAt": "2026-11-28T10:47:50+00:00",
+      "sampleFilename": "bee-rights.raw",
+      "scope": "full_response",
+      "sha256": "dc4f3e617af95d675e3c55e4e33ab53e2bd506f26e6dcd4560302d7ad1544c6c",
+      "sourceGroup": "bee",
+      "status": 200,
+      "url": "https://www.beeindia.gov.in/show_content.php?lang=1&level=1&lid=232&ls_id=379"
+    },
+    "delhi": {
+      "error": "<urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1020)>",
+      "limitBytes": 1000000,
+      "reviewedAt": "2026-11-28T10:47:50+00:00",
+      "sourceGroup": "delhiCharging",
+      "url": "https://ev.delhi.gov.in/"
+    },
+    "delhi-action": {
+      "error": "<urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1020)>",
+      "limitBytes": 3000000,
+      "reviewedAt": "2026-11-28T10:47:50+00:00",
+      "sourceGroup": "delhiCharging",
+      "url": "https://ev.delhi.gov.in/files/Charging%20Action%20Plan%20of%20Delhi.pdf"
+    },
+    "delhi-avl": {
+      "acquiredAt": "2026-11-28T10:47:51+00:00",
+      "bytes": 32768,
+      "contentRange": "bytes 0-32767/1817382484",
+      "finalUrl": "https://zenodo.org/records/21738157/files/july_19_corrected.zip?download=1",
+      "lastModified": null,
+      "limitBytes": 32768,
+      "mediaType": "application/octet-stream",
+      "reviewedAt": "2026-11-28T10:47:50+00:00",
+      "sampleFilename": "delhi-avl.raw",
+      "scope": "byte_range",
+      "sha256": "86a1a0c72f5632a3c098af1217346bfc6721e5ee40023ff40d1496f2a99ebb60",
+      "sourceGroup": "delhiBus",
+      "status": 206,
+      "url": "https://zenodo.org/records/21738157/files/july_19_corrected.zip?download=1"
+    },
+    "delhi-avl-terms": {
+      "acquiredAt": "2026-11-28T10:50:26+00:00",
+      "bytes": 48292,
+      "contentRange": null,
+      "finalUrl": "https://otd.delhi.gov.in/static/assets/terms-and-conditions.pdf",
+      "lastModified": "Tue, 16 May 2023 18:27:52 GMT",
+      "limitBytes": 1000000,
+      "mediaType": "application/pdf",
+      "reviewedAt": "2026-11-28T10:50:25+00:00",
+      "sampleFilename": "delhi-avl-terms.raw",
+      "scope": "full_response",
+      "sha256": "095a3a13b4a8caa6f74fc1b179aeced1248e4ada727135bdecb00844a61ad50b",
+      "sourceGroup": "delhiBus",
+      "status": 200,
+      "url": "https://otd.delhi.gov.in/static/assets/terms-and-conditions.pdf"
+    },
+    "delhi-listing": {
+      "error": "<urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1020)>",
+      "limitBytes": 1500000,
+      "reviewedAt": "2026-11-28T10:48:52+00:00",
+      "sourceGroup": "delhiCharging",
+      "url": "https://ev.delhi.gov.in/charging_station"
+    },
+    "delhi-notice": {
+      "acquiredAt": "2026-11-28T10:50:27+00:00",
+      "bytes": 3088699,
+      "contentRange": null,
+      "finalUrl": "https://www.bsesdelhi.com/documents/73527/75029/Mandatory_EV.pdf",
+      "lastModified": "Fri, 14 Jul 2023 07:30:58 GMT",
+      "limitBytes": 3500000,
+      "mediaType": "application/pdf",
+      "reviewedAt": "2026-11-28T10:50:25+00:00",
+      "sampleFilename": "delhi-notice.raw",
+      "scope": "full_response",
+      "sha256": "a949edd58088dcf9d5da495570b8eee2ad7141b2b3d3b1c495f4ef005b158fca",
+      "sourceGroup": "delhiCharging",
+      "status": 200,
+      "url": "https://www.bsesdelhi.com/documents/73527/75029/Mandatory_EV.pdf"
+    },
+    "delhi-open-ev": {
+      "error": "<urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1020)>",
+      "limitBytes": 500000,
+      "reviewedAt": "2026-11-28T10:50:25+00:00",
+      "sourceGroup": "delhiCharging",
+      "url": "https://ev.delhi.gov.in/openev/"
+    },
+    "delhi-policy": {
+      "error": "<urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1020)>",
+      "limitBytes": 1000000,
+      "reviewedAt": "2026-11-28T10:47:50+00:00",
+      "sourceGroup": "delhiCharging",
+      "url": "https://ev.delhi.gov.in/policy-update"
+    },
+    "ev-yatra": {
+      "error": "<urlopen error timed out>",
+      "limitBytes": 1000000,
+      "reviewedAt": "2026-11-28T10:47:50+00:00",
+      "sourceGroup": "evYatra",
+      "url": "https://evyatra.beeindia.gov.in/"
+    },
+    "geofabrik": {
+      "acquiredAt": "2026-11-28T10:47:54+00:00",
+      "bytes": 97402,
+      "contentRange": null,
+      "finalUrl": "https://download.geofabrik.de/asia/india/index.html",
+      "lastModified": "Sat, 28 Nov 2026 10:30:41 GMT",
+      "limitBytes": 500000,
+      "mediaType": "text/html",
+      "reviewedAt": "2026-11-28T10:47:51+00:00",
+      "sampleFilename": "geofabrik.raw",
+      "scope": "full_response",
+      "sha256": "9ebdd394f4f72787b7a61fa6f09ebdaa1a747db687a742e62f4e6698ed581d21",
+      "sourceGroup": "roadData",
+      "status": 200,
+      "url": "https://download.geofabrik.de/asia/india.html"
+    },
+    "geofabrik-md5": {
+      "acquiredAt": "2026-11-28T10:48:54+00:00",
+      "bytes": 55,
+      "contentRange": null,
+      "finalUrl": "https://download.geofabrik.de/asia/india/india-261127.osm.pbf.md5",
+      "lastModified": "Sat, 28 Nov 2026 00:33:27 GMT",
+      "limitBytes": 512,
+      "mediaType": "application/octet-stream",
+      "reviewedAt": "2026-11-28T10:48:52+00:00",
+      "sampleFilename": "geofabrik-md5.raw",
+      "scope": "full_response",
+      "sha256": "e2a146ba1040b1d50f2d284ce21587cd33d1cbb2c4813f6a810833d31cd732eb",
+      "sourceGroup": "roadData",
+      "status": 200,
+      "url": "https://download.geofabrik.de/asia/india/india-261127.osm.pbf.md5"
+    },
+    "geofabrik-pbf": {
+      "acquiredAt": "2026-11-28T10:50:25+00:00",
+      "bytes": 4096,
+      "contentRange": "bytes 0-4095/1718412538",
+      "finalUrl": "https://download.geofabrik.de/asia/india/india-261127.osm.pbf",
+      "lastModified": "Sat, 28 Nov 2026 00:33:25 GMT",
+      "limitBytes": 4096,
+      "mediaType": "application/octet-stream",
+      "reviewedAt": "2026-11-28T10:50:25+00:00",
+      "sampleFilename": "geofabrik-pbf.raw",
+      "scope": "byte_range",
+      "sha256": "9cc14879215f104bd0bac358f02c9485c5342dc1c6a6f580c420f1f15b2207f2",
+      "sourceGroup": "roadData",
+      "status": 206,
+      "url": "https://download.geofabrik.de/asia/india/india-261127.osm.pbf"
+    },
+    "gupta": {
+      "acquiredAt": "2026-11-28T10:47:51+00:00",
+      "bytes": 7805,
+      "contentRange": null,
+      "finalUrl": "https://zenodo.org/api/records/18818786",
+      "lastModified": null,
+      "limitBytes": 400000,
+      "mediaType": "application/json",
+      "reviewedAt": "2026-11-28T10:47:50+00:00",
+      "sampleFilename": "gupta.raw",
+      "scope": "full_response",
+      "sha256": "7ce0bb02c327d4bf948007286e732456807106ac6aed9b9e71ac4bc36b436d30",
+      "sourceGroup": "mergedListing",
+      "status": 200,
+      "url": "https://zenodo.org/api/records/18818786"
+    },
+    "gupta-csv": {
+      "acquiredAt": "2026-11-28T10:48:57+00:00",
+      "bytes": 253307,
+      "contentRange": null,
+      "finalUrl": "https://zenodo.org/api/records/18818786/files/EV_merged_India_full.csv/content",
+      "lastModified": null,
+      "limitBytes": 300000,
+      "mediaType": "text/plain; charset=utf-8",
+      "reviewedAt": "2026-11-28T10:48:52+00:00",
+      "sampleFilename": "gupta-csv.raw",
+      "scope": "full_response",
+      "sha256": "05ca4da56d22bea473a46eb3de8e9d87b64d99f2296b313119013db1ad951522",
+      "sourceGroup": "mergedListing",
+      "status": 200,
+      "url": "https://zenodo.org/api/records/18818786/files/EV_merged_India_full.csv/content"
+    },
+    "igc": {
+      "acquiredAt": "2026-11-28T10:47:53+00:00",
+      "bytes": 81036,
+      "contentRange": null,
+      "finalUrl": "https://www.theigc.org/initiatives/data-and-tools",
+      "lastModified": null,
+      "limitBytes": 1000000,
+      "mediaType": "text/html; charset=utf-8",
+      "reviewedAt": "2026-11-28T10:47:50+00:00",
+      "sampleFilename": "igc.raw",
+      "scope": "full_response",
+      "sha256": "7da4e6c0857c8a8e3ad5c08ce2995ff542424ec34d93c01024036869e222256d",
+      "sourceGroup": "igc",
+      "status": 200,
+      "url": "https://www.theigc.org/initiatives/data-and-tools"
+    },
+    "igc-eiil": {
+      "acquiredAt": "2026-11-28T10:48:55+00:00",
+      "bytes": 138613,
+      "contentRange": null,
+      "finalUrl": "https://www.theigc.org/initiatives/energy-insights-and-innovation-lab",
+      "lastModified": null,
+      "limitBytes": 1000000,
+      "mediaType": "text/html; charset=utf-8",
+      "reviewedAt": "2026-11-28T10:48:52+00:00",
+      "sampleFilename": "igc-eiil.raw",
+      "scope": "full_response",
+      "sha256": "d2fe408eaa10b19867e0ac02ac993a851279adaebaac4d3b4acecba8b805515f",
+      "sourceGroup": "igc",
+      "status": 200,
+      "url": "https://www.theigc.org/initiatives/energy-insights-and-innovation-lab"
+    },
+    "ocm-terms": {
+      "acquiredAt": "2026-11-28T10:47:53+00:00",
+      "bytes": 22212,
+      "contentRange": null,
+      "finalUrl": "https://www.openchargemap.org/about/terms",
+      "lastModified": null,
+      "limitBytes": 500000,
+      "mediaType": "text/html; charset=utf-8",
+      "reviewedAt": "2026-11-28T10:47:51+00:00",
+      "sampleFilename": "ocm-terms.raw",
+      "scope": "full_response",
+      "sha256": "e27e3f5c63d46cb64e1dc5d72e34d5cd1da7a6d54bc4e4e9a77760f85289422e",
+      "sourceGroup": "ocm",
+      "status": 200,
+      "url": "https://www.openchargemap.org/about/terms"
+    },
+    "osm-balugaon-map": {
+      "acquiredAt": "2026-11-28T10:47:53+00:00",
+      "bytes": 239498,
+      "contentRange": null,
+      "finalUrl": "https://api.openstreetmap.org/api/0.6/map?bbox=85.203,19.745,85.212,19.753",
+      "lastModified": null,
+      "limitBytes": 2000000,
+      "mediaType": "application/xml; charset=utf-8",
+      "reviewedAt": "2026-11-28T10:47:51+00:00",
+      "sampleFilename": "osm-balugaon-map.raw",
+      "scope": "full_response",
+      "sha256": "7ea98fec5260a8b2004f621d376f8ebce15c838b8cf68de1d928d0b68c1be0e5",
+      "sourceGroup": "roadData",
+      "status": 200,
+      "url": "https://api.openstreetmap.org/api/0.6/map?bbox=85.203,19.745,85.212,19.753"
+    },
+    "osm-copyright": {
+      "acquiredAt": "2026-11-28T10:47:52+00:00",
+      "bytes": 21314,
+      "contentRange": null,
+      "finalUrl": "https://www.openstreetmap.org/copyright",
+      "lastModified": null,
+      "limitBytes": 500000,
+      "mediaType": "text/html; charset=utf-8",
+      "reviewedAt": "2026-11-28T10:47:51+00:00",
+      "sampleFilename": "osm-copyright.raw",
+      "scope": "full_response",
+      "sha256": "708216fed3ac95f15595c22b13b56ed30a8fda3336de262b833c5792944bd7de",
+      "sourceGroup": "roadData",
+      "status": 200,
+      "url": "https://www.openstreetmap.org/copyright"
+    },
+    "osrm-balugaon": {
+      "acquiredAt": "2026-11-28T10:47:54+00:00",
+      "bytes": 872,
+      "contentRange": null,
+      "finalUrl": "https://routing.openstreetmap.de/routed-car/route/v1/driving/84.619084,19.029866;85.207598,19.749316;85.726762,20.223621?overview=false&steps=false&alternatives=false",
+      "lastModified": null,
+      "limitBytes": 500000,
+      "mediaType": "application/json; charset=UTF-8",
+      "reviewedAt": "2026-11-28T10:47:53+00:00",
+      "sampleFilename": "osrm-balugaon.raw",
+      "scope": "full_response",
+      "sha256": "8fe06286b00214df22cf386164e9639757afd73819152e3e292f2f9fd381f99e",
+      "sourceGroup": "roadProvider",
+      "status": 200,
+      "url": "https://routing.openstreetmap.de/routed-car/route/v1/driving/84.619084,19.029866;85.207598,19.749316;85.726762,20.223621?overview=false&steps=false&alternatives=false"
+    },
+    "osrm-balugaon-reverse": {
+      "acquiredAt": "2026-11-28T10:47:54+00:00",
+      "bytes": 870,
+      "contentRange": null,
+      "finalUrl": "https://routing.openstreetmap.de/routed-car/route/v1/driving/85.726762,20.223621;85.207598,19.749316;84.619084,19.029866?overview=false&steps=false&alternatives=false",
+      "lastModified": null,
+      "limitBytes": 500000,
+      "mediaType": "application/json; charset=UTF-8",
+      "reviewedAt": "2026-11-28T10:47:53+00:00",
+      "sampleFilename": "osrm-balugaon-reverse.raw",
+      "scope": "full_response",
+      "sha256": "10daad40847502cfb1c5b287df6254f1b14ba76ad278bb2af501f80e603642ca",
+      "sourceGroup": "roadProvider",
+      "status": 200,
+      "url": "https://routing.openstreetmap.de/routed-car/route/v1/driving/85.726762,20.223621;85.207598,19.749316;84.619084,19.029866?overview=false&steps=false&alternatives=false"
+    },
+    "osrm-eastbound": {
+      "acquiredAt": "2026-11-28T10:47:54+00:00",
+      "bytes": 4478,
+      "contentRange": null,
+      "finalUrl": "https://routing.openstreetmap.de/routed-car/route/v1/driving/77.5946,12.9716;78.2093594,13.1388375;79.435998,13.656372;79.888895,14.077779;79.980796,14.912063;80.04808384392803,15.464456431642164;80.729307,16.510724;81.724373,17.022984;82.8377,17.54561;83.358173,17.832658;84.166377,18.534513;84.619084,19.029866;84.831762,19.298988;85.726762,20.223621;85.856018,20.2915;85.8245,20.2961?overview=false&steps=false&alternatives=false",
+      "lastModified": null,
+      "limitBytes": 500000,
+      "mediaType": "application/json; charset=UTF-8",
+      "reviewedAt": "2026-11-28T10:47:52+00:00",
+      "sampleFilename": "osrm-eastbound.raw",
+      "scope": "full_response",
+      "sha256": "333a6716a3900bc895d1bc46861820cfba0f1907e412c107c108e3f920b84fc1",
+      "sourceGroup": "roadProvider",
+      "status": 200,
+      "url": "https://routing.openstreetmap.de/routed-car/route/v1/driving/77.5946,12.9716;78.2093594,13.1388375;79.435998,13.656372;79.888895,14.077779;79.980796,14.912063;80.04808384392803,15.464456431642164;80.729307,16.510724;81.724373,17.022984;82.8377,17.54561;83.358173,17.832658;84.166377,18.534513;84.619084,19.029866;84.831762,19.298988;85.726762,20.223621;85.856018,20.2915;85.8245,20.2961?overview=false&steps=false&alternatives=false"
+    },
+    "osrm-provider": {
+      "acquiredAt": "2026-11-28T10:51:10+00:00",
+      "bytes": 7096,
+      "contentRange": null,
+      "finalUrl": "https://routing.openstreetmap.de/",
+      "lastModified": "Wed, 26 Aug 2026 19:19:12 GMT",
+      "limitBytes": 400000,
+      "mediaType": "text/html",
+      "reviewedAt": "2026-11-28T10:51:09+00:00",
+      "sampleFilename": "osrm-provider.raw",
+      "scope": "full_response",
+      "sha256": "ba0da17230f985f6cb587fc54c4f4347c46d1cdd06880233c82a7df2e6e5577f",
+      "sourceGroup": "roadProvider",
+      "status": 200,
+      "url": "https://routing.openstreetmap.de/"
+    },
+    "osrm-westbound": {
+      "acquiredAt": "2026-11-28T10:47:54+00:00",
+      "bytes": 4480,
+      "contentRange": null,
+      "finalUrl": "https://routing.openstreetmap.de/routed-car/route/v1/driving/85.8245,20.2961;85.856018,20.2915;85.726762,20.223621;84.831762,19.298988;84.619084,19.029866;84.166377,18.534513;83.358173,17.832658;82.8377,17.54561;81.724373,17.022984;80.729307,16.510724;80.04808384392803,15.464456431642164;79.980796,14.912063;79.888895,14.077779;79.435998,13.656372;78.2093594,13.1388375;77.5946,12.9716?overview=false&steps=false&alternatives=false",
+      "lastModified": null,
+      "limitBytes": 500000,
+      "mediaType": "application/json; charset=UTF-8",
+      "reviewedAt": "2026-11-28T10:47:52+00:00",
+      "sampleFilename": "osrm-westbound.raw",
+      "scope": "full_response",
+      "sha256": "0688b04c5a15a9134cb50b7e04026a01ad95a1e9bbf3fa9dbca7edb94cabaa91",
+      "sourceGroup": "roadProvider",
+      "status": 200,
+      "url": "https://routing.openstreetmap.de/routed-car/route/v1/driving/85.8245,20.2961;85.856018,20.2915;85.726762,20.223621;84.831762,19.298988;84.619084,19.029866;84.166377,18.534513;83.358173,17.832658;82.8377,17.54561;81.724373,17.022984;80.729307,16.510724;80.04808384392803,15.464456431642164;79.980796,14.912063;79.888895,14.077779;79.435998,13.656372;78.2093594,13.1388375;77.5946,12.9716?overview=false&steps=false&alternatives=false"
+    },
+    "statiq-10728": {
+      "acquiredAt": "2026-11-28T10:47:59+00:00",
+      "bytes": 343465,
+      "contentRange": null,
+      "finalUrl": "https://www.statiq.in/MOTILAL-RUPCHAND-ev-charging-station-id-10728",
+      "lastModified": null,
+      "limitBytes": 1500000,
+      "mediaType": "text/html; charset=utf-8",
+      "reviewedAt": "2026-11-28T10:47:54+00:00",
+      "sampleFilename": "statiq-10728.raw",
+      "scope": "full_response",
+      "sha256": "1216b47c14025176a0b1f56dc5270d6bbd4eee5da77644c260e60e164a41c420",
+      "sourceGroup": "statiq",
+      "status": 200,
+      "url": "https://www.statiq.in/MOTILAL-RUPCHAND-ev-charging-station-id-10728"
+    },
+    "statiq-10750": {
+      "acquiredAt": "2026-11-28T10:48:05+00:00",
+      "bytes": 344493,
+      "contentRange": null,
+      "finalUrl": "https://www.statiq.in/VIZAG-AUTOMOBILES-SERVICE-STATION-ev-charging-station-id-10750",
+      "lastModified": null,
+      "limitBytes": 1500000,
+      "mediaType": "text/html; charset=utf-8",
+      "reviewedAt": "2026-11-28T10:47:55+00:00",
+      "sampleFilename": "statiq-10750.raw",
+      "scope": "full_response",
+      "sha256": "1ab782cda7c40ff910c356e357aa91fd3f004ea1b6a5c91acbb469586c1d2b3b",
+      "sourceGroup": "statiq",
+      "status": 200,
+      "url": "https://www.statiq.in/VIZAG-AUTOMOBILES-SERVICE-STATION-ev-charging-station-id-10750"
+    },
+    "statiq-11094": {
+      "acquiredAt": "2026-11-28T10:48:02+00:00",
+      "bytes": 344380,
+      "contentRange": null,
+      "finalUrl": "https://www.statiq.in/DSR-ENERGY-STATION-ev-charging-station-id-11094",
+      "lastModified": null,
+      "limitBytes": 1500000,
+      "mediaType": "text/html; charset=utf-8",
+      "reviewedAt": "2026-11-28T10:47:54+00:00",
+      "sampleFilename": "statiq-11094.raw",
+      "scope": "full_response",
+      "sha256": "2d9671b2fc01936e13adb80db7ea1594efa4aee7fa944fb169147f33ebb0af9d",
+      "sourceGroup": "statiq",
+      "status": 200,
+      "url": "https://www.statiq.in/DSR-ENERGY-STATION-ev-charging-station-id-11094"
+    },
+    "statiq-12108": {
+      "acquiredAt": "2026-11-28T10:48:08+00:00",
+      "bytes": 338384,
+      "contentRange": null,
+      "finalUrl": "https://www.statiq.in/AP-%7C-Vizag-%7C-Mango-Hyundai-ev-charging-station-id-12108",
+      "lastModified": null,
+      "limitBytes": 1500000,
+      "mediaType": "text/html; charset=utf-8",
+      "reviewedAt": "2026-11-28T10:48:00+00:00",
+      "sampleFilename": "statiq-12108.raw",
+      "scope": "full_response",
+      "sha256": "a5648f2cc47663e8994b0444eb6cf657ef722818466d86033f9e9e59afd7fefa",
+      "sourceGroup": "statiq",
+      "status": 200,
+      "url": "https://www.statiq.in/AP-%7C-Vizag-%7C-Mango-Hyundai-ev-charging-station-id-12108"
+    },
+    "statiq-12187": {
+      "acquiredAt": "2026-11-28T10:47:58+00:00",
+      "bytes": 347631,
+      "contentRange": null,
+      "finalUrl": "https://www.statiq.in/Krishna-Volvo-Vijayawada-%28Public%29-ev-charging-station-id-12187",
+      "lastModified": null,
+      "limitBytes": 1500000,
+      "mediaType": "text/html; charset=utf-8",
+      "reviewedAt": "2026-11-28T10:47:54+00:00",
+      "sampleFilename": "statiq-12187.raw",
+      "scope": "full_response",
+      "sha256": "5c27a32f00aaa003b7f0185a20dd4e96e30d72c1202ffd821cd0b560369553ec",
+      "sourceGroup": "statiq",
+      "status": 200,
+      "url": "https://www.statiq.in/Krishna-Volvo-Vijayawada-%28Public%29-ev-charging-station-id-12187"
+    },
+    "statiq-12206": {
+      "acquiredAt": "2026-11-28T10:47:59+00:00",
+      "bytes": 338485,
+      "contentRange": null,
+      "finalUrl": "https://www.statiq.in/bp-ghar-kannevalasa-ev-charging-station-id-12206",
+      "lastModified": null,
+      "limitBytes": 1500000,
+      "mediaType": "text/html; charset=utf-8",
+      "reviewedAt": "2026-11-28T10:47:57+00:00",
+      "sampleFilename": "statiq-12206.raw",
+      "scope": "full_response",
+      "sha256": "4f60d83f3bae6513978a330d20c3367afd2ffac8c96369f132fb8768d370d28c",
+      "sourceGroup": "statiq",
+      "status": 200,
+      "url": "https://www.statiq.in/bp-ghar-kannevalasa-ev-charging-station-id-12206"
+    },
+    "statiq-12217": {
+      "acquiredAt": "2026-11-28T10:48:01+00:00",
+      "bytes": 338005,
+      "contentRange": null,
+      "finalUrl": "https://www.statiq.in/shanti-filling-station-ev-charging-station-id-12217",
+      "lastModified": null,
+      "limitBytes": 1500000,
+      "mediaType": "text/html; charset=utf-8",
+      "reviewedAt": "2026-11-28T10:47:57+00:00",
+      "sampleFilename": "statiq-12217.raw",
+      "scope": "full_response",
+      "sha256": "a3515337eaaa6ac79c089aed890370dcee3fb7df7bab9a440dfb270036cd1838",
+      "sourceGroup": "statiq",
+      "status": 200,
+      "url": "https://www.statiq.in/shanti-filling-station-ev-charging-station-id-12217"
+    },
+    "statiq-12559": {
+      "acquiredAt": "2026-11-28T10:48:04+00:00",
+      "bytes": 345013,
+      "contentRange": null,
+      "finalUrl": "https://www.statiq.in/ID%28s1z46v%29Sri-dattathreya-filling-station-ev-charging-station-id-12559",
+      "lastModified": null,
+      "limitBytes": 1500000,
+      "mediaType": "text/html; charset=utf-8",
+      "reviewedAt": "2026-11-28T10:48:00+00:00",
+      "sampleFilename": "statiq-12559.raw",
+      "scope": "full_response",
+      "sha256": "be53506a92e81885ac354a418efde9822ea0c3e5cd1d59617c55bdf0f9a9533f",
+      "sourceGroup": "statiq",
+      "status": 200,
+      "url": "https://www.statiq.in/ID%28s1z46v%29Sri-dattathreya-filling-station-ev-charging-station-id-12559"
+    },
+    "statiq-12744": {
+      "acquiredAt": "2026-11-28T10:47:58+00:00",
+      "bytes": 342787,
+      "contentRange": null,
+      "finalUrl": "https://www.statiq.in/HPCL-Nalam-appalaraju-ev-charging-station-id-12744",
+      "lastModified": null,
+      "limitBytes": 1500000,
+      "mediaType": "text/html; charset=utf-8",
+      "reviewedAt": "2026-11-28T10:47:54+00:00",
+      "sampleFilename": "statiq-12744.raw",
+      "scope": "full_response",
+      "sha256": "e3991f8d350d59b6927160d99cfbf12d6e926416fc639d009f46ae4d30f346cf",
+      "sourceGroup": "statiq",
+      "status": 200,
+      "url": "https://www.statiq.in/HPCL-Nalam-appalaraju-ev-charging-station-id-12744"
+    },
+    "statiq-18111": {
+      "acquiredAt": "2026-11-28T10:48:05+00:00",
+      "bytes": 349587,
+      "contentRange": null,
+      "finalUrl": "https://www.statiq.in/statiq-x-tata-ev-murugan-idli-station-ev-charging-station-id-18111",
+      "lastModified": null,
+      "limitBytes": 1500000,
+      "mediaType": "text/html; charset=utf-8",
+      "reviewedAt": "2026-11-28T10:47:58+00:00",
+      "sampleFilename": "statiq-18111.raw",
+      "scope": "full_response",
+      "sha256": "1517ab82e0ccfac81385ebf161355e6921ea92f8ffb9453c3c92557bca189b2e",
+      "sourceGroup": "statiq",
+      "status": 200,
+      "url": "https://www.statiq.in/statiq-x-tata-ev-murugan-idli-station-ev-charging-station-id-18111"
+    },
+    "statiq-2054": {
+      "acquiredAt": "2026-11-28T10:48:00+00:00",
+      "bytes": 351345,
+      "contentRange": null,
+      "finalUrl": "https://www.statiq.in/nexus-esplanade-charging-station-ev-charging-station-id-2054",
+      "lastModified": null,
+      "limitBytes": 1500000,
+      "mediaType": "text/html; charset=utf-8",
+      "reviewedAt": "2026-11-28T10:47:58+00:00",
+      "sampleFilename": "statiq-2054.raw",
+      "scope": "full_response",
+      "sha256": "3100c567a9f56bb57f347289b2e0a53fe32bf2ffbe0f837d00b89b8487ce0a44",
+      "sourceGroup": "statiq",
+      "status": 200,
+      "url": "https://www.statiq.in/nexus-esplanade-charging-station-ev-charging-station-id-2054"
+    },
+    "statiq-4164": {
+      "acquiredAt": "2026-11-28T10:48:00+00:00",
+      "bytes": 303614,
+      "contentRange": null,
+      "finalUrl": "https://www.statiq.in/tata-power-tml-dion-automotives-25kw-ev-charging-station-id-4164",
+      "lastModified": null,
+      "limitBytes": 1500000,
+      "mediaType": "text/html; charset=utf-8",
+      "reviewedAt": "2026-11-28T10:47:58+00:00",
+      "sampleFilename": "statiq-4164.raw",
+      "scope": "full_response",
+      "sha256": "6cc667ae30207f9eaf8591485cca0954bd2f47779c60ec98ebb917873db263af",
+      "sourceGroup": "statiq",
+      "status": 200,
+      "url": "https://www.statiq.in/tata-power-tml-dion-automotives-25kw-ev-charging-station-id-4164"
+    },
+    "statiq-4176": {
+      "acquiredAt": "2026-11-28T10:48:16+00:00",
+      "bytes": 303624,
+      "contentRange": null,
+      "finalUrl": "https://www.statiq.in/Tata-Power--DN-Regalia-Mall-%2825kw%29-ev-charging-station-id-4176",
+      "lastModified": null,
+      "limitBytes": 1500000,
+      "mediaType": "text/html; charset=utf-8",
+      "reviewedAt": "2026-11-28T10:47:59+00:00",
+      "sampleFilename": "statiq-4176.raw",
+      "scope": "full_response",
+      "sha256": "3de0eb11ba66b1300bbe2b46b30fde46cd6501976c8ad4f1f400fa6d202436ba",
+      "sourceGroup": "statiq",
+      "status": 200,
+      "url": "https://www.statiq.in/Tata-Power--DN-Regalia-Mall-%2825kw%29-ev-charging-station-id-4176"
+    },
+    "statiq-6764": {
+      "acquiredAt": "2026-11-28T10:47:57+00:00",
+      "bytes": 324206,
+      "contentRange": null,
+      "finalUrl": "https://www.statiq.in/Marasa-Sarovar-Tirupati-Charging-Station-ev-charging-station-id-6764",
+      "lastModified": null,
+      "limitBytes": 1500000,
+      "mediaType": "text/html; charset=utf-8",
+      "reviewedAt": "2026-11-28T10:47:53+00:00",
+      "sampleFilename": "statiq-6764.raw",
+      "scope": "full_response",
+      "sha256": "544e8a7c601759dd89076cd26db937d71a71796ebf664171429832a221696613",
+      "sourceGroup": "statiq",
+      "status": 200,
+      "url": "https://www.statiq.in/Marasa-Sarovar-Tirupati-Charging-Station-ev-charging-station-id-6764"
+    },
+    "statiq-6950": {
+      "acquiredAt": "2026-11-28T10:48:02+00:00",
+      "bytes": 349048,
+      "contentRange": null,
+      "finalUrl": "https://www.statiq.in/Vijayawada-Club-ev-charging-station-id-6950",
+      "lastModified": null,
+      "limitBytes": 1500000,
+      "mediaType": "text/html; charset=utf-8",
+      "reviewedAt": "2026-11-28T10:48:00+00:00",
+      "sampleFilename": "statiq-6950.raw",
+      "scope": "full_response",
+      "sha256": "13882f940d65e2a33dcdb31756261297e6e4240c260449307098fd83058e87ba",
+      "sourceGroup": "statiq",
+      "status": 200,
+      "url": "https://www.statiq.in/Vijayawada-Club-ev-charging-station-id-6950"
+    },
+    "statiq-7120": {
+      "acquiredAt": "2026-11-28T10:48:01+00:00",
+      "bytes": 337171,
+      "contentRange": null,
+      "finalUrl": "https://www.statiq.in/2002031-BP-ONGOLE-ev-charging-station-id-7120",
+      "lastModified": null,
+      "limitBytes": 1500000,
+      "mediaType": "text/html; charset=utf-8",
+      "reviewedAt": "2026-11-28T10:47:59+00:00",
+      "sampleFilename": "statiq-7120.raw",
+      "scope": "full_response",
+      "sha256": "b9cb2ffa29239637a07c3e9c61eb51e053f3ad53686e2f69255709e50be03afc",
+      "sourceGroup": "statiq",
+      "status": 200,
+      "url": "https://www.statiq.in/2002031-BP-ONGOLE-ev-charging-station-id-7120"
+    },
+    "statiq-7126": {
+      "acquiredAt": "2026-11-28T10:47:59+00:00",
+      "bytes": 351926,
+      "contentRange": null,
+      "finalUrl": "https://www.statiq.in/2002422-BHAGABATI-HIGHWAY-SERVICE-STATION-ev-charging-station-id-7126",
+      "lastModified": null,
+      "limitBytes": 1500000,
+      "mediaType": "text/html; charset=utf-8",
+      "reviewedAt": "2026-11-28T10:47:58+00:00",
+      "sampleFilename": "statiq-7126.raw",
+      "scope": "full_response",
+      "sha256": "4126e27e6acd1d430d58d560bc34aa2a7f1518b18651dc332c5f10efc3b36b0d",
+      "sourceGroup": "statiq",
+      "status": 200,
+      "url": "https://www.statiq.in/2002422-BHAGABATI-HIGHWAY-SERVICE-STATION-ev-charging-station-id-7126"
+    },
+    "statiq-7130": {
+      "acquiredAt": "2026-11-28T10:48:13+00:00",
+      "bytes": 332577,
+      "contentRange": null,
+      "finalUrl": "https://www.statiq.in/2002584-MAA-ADISHAKTI-FILLING-STATION-ev-charging-station-id-7130",
+      "lastModified": null,
+      "limitBytes": 1500000,
+      "mediaType": "text/html; charset=utf-8",
+      "reviewedAt": "2026-11-28T10:47:59+00:00",
+      "sampleFilename": "statiq-7130.raw",
+      "scope": "full_response",
+      "sha256": "5cfbe4e207d9a4416ae093792b344332469836635e6becc9ac33f26f6bfcd326",
+      "sourceGroup": "statiq",
+      "status": 200,
+      "url": "https://www.statiq.in/2002584-MAA-ADISHAKTI-FILLING-STATION-ev-charging-station-id-7130"
+    },
+    "statiq-8337": {
+      "acquiredAt": "2026-11-28T10:48:04+00:00",
+      "bytes": 345294,
+      "contentRange": null,
+      "finalUrl": "https://www.statiq.in/Hyundai-Sampoorna-Bhavan-Charging-Station-ev-charging-station-id-8337",
+      "lastModified": null,
+      "limitBytes": 1500000,
+      "mediaType": "text/html; charset=utf-8",
+      "reviewedAt": "2026-11-28T10:47:53+00:00",
+      "sampleFilename": "statiq-8337.raw",
+      "scope": "full_response",
+      "sha256": "d54f50ea2c13765fe7d815ca05c79430b2c906a27eeb00f76c8244e1f71a406c",
+      "sourceGroup": "statiq",
+      "status": 200,
+      "url": "https://www.statiq.in/Hyundai-Sampoorna-Bhavan-Charging-Station-ev-charging-station-id-8337"
+    },
+    "statiq-8786": {
+      "acquiredAt": "2026-11-28T10:47:58+00:00",
+      "bytes": 323239,
+      "contentRange": null,
+      "finalUrl": "https://www.statiq.in/GSR-VANA-DURGA-FILLING-ST-ev-charging-station-id-8786",
+      "lastModified": null,
+      "limitBytes": 1500000,
+      "mediaType": "text/html; charset=utf-8",
+      "reviewedAt": "2026-11-28T10:47:54+00:00",
+      "sampleFilename": "statiq-8786.raw",
+      "scope": "full_response",
+      "sha256": "dac1219d35b70be0653c474cb75c125598d20e2b9acf695a4960f0a0454f1569",
+      "sourceGroup": "statiq",
+      "status": 200,
+      "url": "https://www.statiq.in/GSR-VANA-DURGA-FILLING-ST-ev-charging-station-id-8786"
+    },
+    "statiq-8800": {
+      "acquiredAt": "2026-11-28T10:48:00+00:00",
+      "bytes": 347995,
+      "contentRange": null,
+      "finalUrl": "https://www.statiq.in/KAVALI-POLICE-FUEL-STATION-ev-charging-station-id-8800",
+      "lastModified": null,
+      "limitBytes": 1500000,
+      "mediaType": "text/html; charset=utf-8",
+      "reviewedAt": "2026-11-28T10:47:54+00:00",
+      "sampleFilename": "statiq-8800.raw",
+      "scope": "full_response",
+      "sha256": "8cead0cb9d05a42e7ceb64efc8e89303bc01e5c5ce21f7cc4672e414580cf9c1",
+      "sourceGroup": "statiq",
+      "status": 200,
+      "url": "https://www.statiq.in/KAVALI-POLICE-FUEL-STATION-ev-charging-station-id-8800"
+    },
+    "statiq-8946": {
+      "acquiredAt": "2026-11-28T10:47:58+00:00",
+      "bytes": 345655,
+      "contentRange": null,
+      "finalUrl": "https://www.statiq.in/AP-%7C-Visakhapatnam-%7C-Lakshmi-Hyundai-ev-charging-station-id-8946",
+      "lastModified": null,
+      "limitBytes": 1500000,
+      "mediaType": "text/html; charset=utf-8",
+      "reviewedAt": "2026-11-28T10:47:56+00:00",
+      "sampleFilename": "statiq-8946.raw",
+      "scope": "full_response",
+      "sha256": "8c196f7520f5c32dafe9536f6e6092c357491a483240916771d3946ccb15f322",
+      "sourceGroup": "statiq",
+      "status": 200,
+      "url": "https://www.statiq.in/AP-%7C-Visakhapatnam-%7C-Lakshmi-Hyundai-ev-charging-station-id-8946"
+    },
+    "statiq-terms": {
+      "acquiredAt": "2026-11-28T10:47:53+00:00",
+      "bytes": 188013,
+      "contentRange": null,
+      "finalUrl": "https://www.statiq.in/termsandconditions-page",
+      "lastModified": null,
+      "limitBytes": 1000000,
+      "mediaType": "text/html; charset=utf-8",
+      "reviewedAt": "2026-11-28T10:47:51+00:00",
+      "sampleFilename": "statiq-terms.raw",
+      "scope": "full_response",
+      "sha256": "5776a64c62a0d76c9b2e3131885983ae80a2a450a31e2ba654578439f4149f75",
+      "sourceGroup": "statiq",
+      "status": 200,
+      "url": "https://www.statiq.in/termsandconditions-page"
+    },
+    "tata": {
+      "error": "<urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: Hostname mismatch, certificate is not valid for 'prod-ev.tatamotors.com'. (_ssl.c:1020)>",
+      "limitBytes": 1500000,
+      "reviewedAt": "2026-11-28T10:47:51+00:00",
+      "sourceGroup": "tata",
+      "url": "https://prod-ev.tatamotors.com/nexon/ev/specifications.html"
+    },
+    "tata-brochure": {
+      "error": "HTTP Error 404: Not Found",
+      "finalUrl": "https://ev.tata.cars/content/dam/tml/ev/products/nexon/year-2024/ev/promoting-vc/brochure/nexon-ev-mr-and-45-brochure.pdf",
+      "limitBytes": 10000000,
+      "reviewedAt": "2026-11-28T10:50:25+00:00",
+      "sourceGroup": "tata",
+      "status": 404,
+      "url": "https://ev.tatamotors.com/content/dam/tml/ev/products/nexon/year-2024/ev/promoting-vc/brochure/nexon-ev-mr-and-45-brochure.pdf"
+    },
+    "tata-current-brochure": {
+      "acquiredAt": "2026-11-28T10:51:14+00:00",
+      "bytes": 11356627,
+      "contentRange": null,
+      "finalUrl": "https://ev.tata.cars/content/dam/tml/ev/products/nexon/year-2026/ev/promoting-vc/brochures/october/nexon-ev-brochure.pdf",
+      "lastModified": "Mon, 12 Oct 2026 05:14:17 GMT",
+      "limitBytes": 16000000,
+      "mediaType": "application/pdf",
+      "reviewedAt": "2026-11-28T10:51:09+00:00",
+      "sampleFilename": "tata-current-brochure.raw",
+      "scope": "full_response",
+      "sha256": "5dd25e65c4b66d440be509631c1166ae6197e2b14fcdcafd186e5f205e9fb8d0",
+      "sourceGroup": "tata",
+      "status": 200,
+      "url": "https://ev.tata.cars/content/dam/tml/ev/products/nexon/year-2026/ev/promoting-vc/brochures/october/nexon-ev-brochure.pdf"
+    },
+    "tata-guide": {
+      "acquiredAt": "2026-11-28T10:48:57+00:00",
+      "bytes": 1174651,
+      "contentRange": null,
+      "finalUrl": "https://ev.tata.cars/support.html",
+      "lastModified": null,
+      "limitBytes": 1500000,
+      "mediaType": "text/html;charset=utf-8",
+      "reviewedAt": "2026-11-28T10:48:52+00:00",
+      "sampleFilename": "tata-guide.raw",
+      "scope": "full_response",
+      "sha256": "32b9690da8f44253927b92f397db9ddd3aa1cb0d0ee1414da0aaa3f4c89ad51d",
+      "sourceGroup": "tata",
+      "status": 200,
+      "url": "https://ev.tata.cars/support.html"
+    },
+    "tata-primary": {
+      "acquiredAt": "2026-11-28T10:47:52+00:00",
+      "bytes": 492213,
+      "contentRange": null,
+      "finalUrl": "https://ev.tata.cars/nexon/ev/specifications.html",
+      "lastModified": null,
+      "limitBytes": 1500000,
+      "mediaType": "text/html;charset=utf-8",
+      "reviewedAt": "2026-11-28T10:47:51+00:00",
+      "sampleFilename": "tata-primary.raw",
+      "scope": "full_response",
+      "sha256": "e1eeaccc12e67964e89a7ea8d5515761d920319deb30584c551a0143862a7862",
+      "sourceGroup": "tata",
+      "status": 200,
+      "url": "https://ev.tata.cars/nexon/ev/specifications.html"
+    },
+    "uber": {
+      "acquiredAt": "2026-11-28T10:47:51+00:00",
+      "bytes": 32768,
+      "contentRange": "bytes 0-32767/1003854410",
+      "finalUrl": "https://zenodo.org/records/10479336/files/uber.zip?download=1",
+      "lastModified": null,
+      "limitBytes": 32768,
+      "mediaType": "application/octet-stream",
+      "reviewedAt": "2026-11-28T10:47:50+00:00",
+      "sampleFilename": "uber.raw",
+      "scope": "byte_range",
+      "sha256": "6c27dbffd647664d751253cb76ab50c004d5113dadf90e3934493d54e4f3e81f",
+      "sourceGroup": "uber",
+      "status": 206,
+      "url": "https://zenodo.org/records/10479336/files/uber.zip?download=1"
+    },
+    "zeon-kolar-highway-star": {
+      "acquiredAt": "2026-11-28T10:47:54+00:00",
+      "bytes": 93209,
+      "contentRange": null,
+      "finalUrl": "https://zeoncharging.com/ev-charging-kolar-highway-star-46q5-gpq-vadagur-karnataka-india-563103",
+      "lastModified": null,
+      "limitBytes": 1500000,
+      "mediaType": "text/html; charset=utf-8",
+      "reviewedAt": "2026-11-28T10:47:53+00:00",
+      "sampleFilename": "zeon-kolar-highway-star.raw",
+      "scope": "full_response",
+      "sha256": "4d38a8a6cb8ea4694559efde9a71e01f96becb27bee5d44bcae193eea18b0389",
+      "sourceGroup": "zeon",
+      "status": 200,
+      "url": "https://zeoncharging.com/ev-charging-kolar-highway-star-46q5-gpq-vadagur-karnataka-india-563103"
+    },
+    "zeon-ongole-guntur-chennai-hwy": {
+      "acquiredAt": "2026-11-28T10:47:56+00:00",
+      "bytes": 86413,
+      "contentRange": null,
+      "finalUrl": "https://zeoncharging.com/ev-charging-ongole-zeon-charging-guntur-chennai-hwy-ongole-523272",
+      "lastModified": null,
+      "limitBytes": 1500000,
+      "mediaType": "text/html; charset=utf-8",
+      "reviewedAt": "2026-11-28T10:47:54+00:00",
+      "sampleFilename": "zeon-ongole-guntur-chennai-hwy.raw",
+      "scope": "full_response",
+      "sha256": "9cc8c8d2a8dc9af2aaa7d5ea8a297b8c46cd7b8b0406a25492eeedd3ff570b88",
+      "sourceGroup": "zeon",
+      "status": 200,
+      "url": "https://zeoncharging.com/ev-charging-ongole-zeon-charging-guntur-chennai-hwy-ongole-523272"
+    },
+    "zeon-terms": {
+      "acquiredAt": "2026-11-28T10:47:53+00:00",
+      "bytes": 70192,
+      "contentRange": null,
+      "finalUrl": "https://zeoncharging.com/terms_and_conditions",
+      "lastModified": null,
+      "limitBytes": 1000000,
+      "mediaType": "text/html; charset=utf-8",
+      "reviewedAt": "2026-11-28T10:47:51+00:00",
+      "sampleFilename": "zeon-terms.raw",
+      "scope": "full_response",
+      "sha256": "b0066bf31a74c04d7eb54b9dea8ebf45debbfe7cb8b5f6bbc32f62a1876ffab5",
+      "sourceGroup": "zeon",
+      "status": 200,
+      "url": "https://zeoncharging.com/terms_and_conditions"
+    },
+    "zeon-tirupati-ekante-bliss": {
+      "acquiredAt": "2026-11-28T10:47:55+00:00",
+      "bytes": 94199,
+      "contentRange": null,
+      "finalUrl": "https://zeoncharging.com/ev-charging-tirupati-ekante-bliss-renigunta-road-517501",
+      "lastModified": null,
+      "limitBytes": 1500000,
+      "mediaType": "text/html; charset=utf-8",
+      "reviewedAt": "2026-11-28T10:47:53+00:00",
+      "sampleFilename": "zeon-tirupati-ekante-bliss.raw",
+      "scope": "full_response",
+      "sha256": "2d0091c908285cce149a589ddba5316637cc34ae673718c49ed92b92f5d34764",
+      "sourceGroup": "zeon",
+      "status": 200,
+      "url": "https://zeoncharging.com/ev-charging-tirupati-ekante-bliss-renigunta-road-517501"
+    }
+  },
+  "reviewDateIndia": "2026-11-28",
+  "roadBaseline": {
+    "corridorGraphVersion": null,
+    "corridorProfileSha256": null,
+    "corridorSnapshotClass": "provider_estimate",
+    "nationwideOsmCandidate": {
+      "fullExtractVerified": false,
+      "graphBuilt": false,
+      "publisherMD5": "65a1c203a43d1fef948ac62e8af75d16",
+      "release": "india-261127"
+    },
+    "offlineFallback": {
+      "baseSpeedKph": 72,
+      "earthRadiusKm": 6371,
+      "fieldClass": "heuristic",
+      "hoursToSpeedDivisor": {
+        "00-05": 0.9,
+        "06-07": 1.0,
+        "08-10": 1.35,
+        "11-16": 1.12,
+        "17-21": 1.35,
+        "22-23": 0.9
+      },
+      "localHourZone": "Asia/Kolkata",
+      "maxSpeedKph": 88,
+      "minSpeedKph": 32,
+      "roadMultiplier": 1.18,
+      "sourceCommit": "2b88428281974cfd58e21772a7f6c9072a6d4ae1",
+      "sourcePath": "services/platform/domain.py",
+      "sourceSha256": "dcffa81ffec37aa6952e85277a1df56dfcbb54f206f704655d802836376c37d7"
+    },
+    "smallOsmSample": "osm-balugaon-map",
+    "snapshots": [
+      "osrm-eastbound",
+      "osrm-westbound",
+      "osrm-balugaon",
+      "osrm-balugaon-reverse"
+    ]
+  },
+  "sources": {
+    "bee": {
+      "access": "Public index and aliases for the same PDF; 1,159 pages; index describes coverage through 26 October 2025.",
+      "fieldClasses": {
+        "listing": [
+          "CPO category",
+          "site locality",
+          "published latitude and longitude",
+          "connector label",
+          "charger rating",
+          "connector rating",
+          "listed count"
+        ]
+      },
+      "limitations": "Site inspection times, gate access, concurrency, per-gun delivered power, operating state, wait, tariff and outcomes absent. Govt/Private describes CPO classification. Generic CCS stays generic. Exact matching coordinates are evidence of co-location, not EVSE identity.",
+      "publisher": "Bureau of Energy Efficiency, Ministry of Power, Government of India",
+      "receiptIds": [
+        "bee-index",
+        "bee-29277",
+        "bee-registry",
+        "bee-rights"
+      ],
+      "rights": "BEE policy permits accurate and prominently attributed reproduction, preserving the third-party exclusion. CPO-reported entries and any upstream rights remain distinct. Use limited factual listing comparisons. Full PDF redistribution, bulk ingestion and training rights were not qualified."
+    },
+    "delhiBus": {
+      "access": "HTTP 206, first 32 KiB of July 2019 archive. First DB decoded prefix contains SQLite header and vehicle_feed schema. Full member, row completeness and CRC not verified.",
+      "fieldClasses": {
+        "observed": [
+          "bus vehicle ID",
+          "position",
+          "reported speed",
+          "route/trip IDs",
+          "timestamps"
+        ]
+      },
+      "limitations": "Mode differs, includes bus stops/dwell, old city-only traces; no Indian passenger EV corridor outcome or complete member acquired.",
+      "publisher": "IIIT-Delhi / Delhi DoT, Zenodo record 21738157",
+      "receiptIds": [
+        "delhi-avl",
+        "delhi-avl-terms"
+      ],
+      "rights": "Release defers to Delhi Open Transit Data terms. Terms specify Content, purpose and time frame and reserve a permission decision; attribution and third-party notice requirements apply. No product training/redistribution rights established."
+    },
+    "delhiCharging": {
+      "access": "Direct HTTPS reads of the portal and other Delhi EV paths fail certificate validation. Government order of 12 September 2022 obtained as a bounded public PDF from BSES Delhi; exact portal requires registration/request, private key for dynamic data and authorization decision.",
+      "fieldClasses": {
+        "listing": [
+          "public locator displays operator/site, address, listed plug count and hours on indexed view"
+        ],
+        "unknown": [
+          "historical and dynamic released fields/semantics, coverage, observation time, access and allowed ML use"
+        ]
+      },
+      "limitations": "Indexed public locator and specifications do not supply historical session/event data. Administrative data fields in the Delhi action plan/order are requirements, not an acquired outcome sample.",
+      "publisher": "Transport Department, Government of NCT of Delhi",
+      "receiptIds": [
+        "delhi",
+        "delhi-action",
+        "delhi-listing",
+        "delhi-notice",
+        "delhi-open-ev",
+        "delhi-policy"
+      ],
+      "rights": "Order describes free navigation/map/app use. No blanket rights for storage, redistribution or ML training established. No registration/outreach in this scope."
+    },
+    "evYatra": {
+      "access": "Public homepage timed out; no documented, reachable public historical sample endpoint established.",
+      "fieldClasses": {
+        "unknown": [
+          "connector state/time",
+          "event history",
+          "effective retail rates"
+        ]
+      },
+      "limitations": "Policy materials or app access alone cannot establish connector-to-site identity, source timestamp or update cadence.",
+      "publisher": "Bureau of Energy Efficiency / EV Yatra",
+      "receiptIds": [
+        "ev-yatra"
+      ],
+      "rights": "Feed storage, redistribution and ML rights unverified."
+    },
+    "igc": {
+      "access": "Public research catalogue reachable. Its research dataset store is invitation-only, approval per dataset; no public session/payment download.",
+      "fieldClasses": {
+        "unknown": [
+          "actual fields and geography of individual EV sessions",
+          "charge boundaries and metered kWh",
+          "receipt and payment semantics"
+        ]
+      },
+      "limitations": "De-identified charging and payment data described; sample-level contents and eligible reuse remain unverified.",
+      "publisher": "International Growth Centre EIIL and Tata Power",
+      "receiptIds": [
+        "igc",
+        "igc-eiil"
+      ],
+      "rights": "Per-dataset agreement and approved access. Catalog citation only."
+    },
+    "mergedListing": {
+      "access": "Full 253,307-byte CSV; 1,547 rows. Publisher metadata and source list retrieved.",
+      "fieldClasses": {
+        "aggregate_observed": [
+          "joined state/year report counts"
+        ],
+        "listing": [
+          "site name/address",
+          "coordinates",
+          "encoded site type"
+        ]
+      },
+      "limitations": "1,203 distinct coordinate string pairs. No stable EVSE/connector identity, verified access, timestamped states, pricing or session outcome. Do not treat state counts as row outcomes.",
+      "publisher": "Pandey, Mishra, Raj, Thakur and Gupta; Zenodo record 18818786",
+      "receiptIds": [
+        "gupta",
+        "gupta-csv"
+      ],
+      "rights": "Deposit declares CC BY 4.0 and requests attribution of all upstream sources. Kaggle listing and two government aggregates have mixed upstream rights. Record-level lineage and applicable upstream permissions unresolved; no production import."
+    },
+    "ocm": {
+      "access": "Existing committed India catalog, upstream export pin 8e3bedca48ca94807d96b2f5e7ee02cffe63ae54, India import reference 25 August 2026. Current terms checked; raw full export not reacquired.",
+      "fieldClasses": {
+        "listing": [
+          "site aliases and coordinates",
+          "dated connector/equipment facts"
+        ],
+        "unknown": [
+          "current operation",
+          "historical quoted amounts without current applicability"
+        ]
+      },
+      "limitations": "OP ratings and status can differ across listing ages. Historical pins and plug counts cannot prove active EVSE identity, access or simultaneous capacity.",
+      "pinnedInputUrl": "https://github.com/openchargemap/ocm-export/tree/8e3bedca48ca94807d96b2f5e7ee02cffe63ae54",
+      "publisher": "Open Charge Map and named data providers",
+      "receiptIds": [
+        "ocm-terms"
+      ],
+      "rights": "CC BY 4.0 for user contributions. Third-party terms and visible provider attribution apply per record. Retain existing attributed listing context only within per-source rights. No blanket upstream right asserted."
+    },
+    "roadData": {
+      "access": "Dated India PBF plus checksum and bounded 4 KiB prefix; small OSM API XML map at the Balugaon site was acquired in full.",
+      "fieldClasses": {
+        "listing": [
+          "mapped nodes",
+          "ways",
+          "relations",
+          "highway/access/oneway tags"
+        ]
+      },
+      "limitations": "The viewport extract is local, may lack referenced relation members or connected network and cannot reproduce the corridor graph. The full dated PBF was not fetched or verified; the registered MD5 is the publisher checksum. No graph built here.",
+      "publisher": "OpenStreetMap contributors; nationwide extract processed by Geofabrik",
+      "receiptIds": [
+        "geofabrik",
+        "geofabrik-md5",
+        "geofabrik-pbf",
+        "osm-balugaon-map",
+        "osm-copyright"
+      ],
+      "rights": "ODbL 1.0 for OSM data. Credit © OpenStreetMap contributors, link copyright/license, and use Geofabrik credit for its processed extract. Follow ODbL for any shared covered derivative database. OSM XML may contain contributor metadata; it stays outside the repository."
+    },
+    "roadProvider": {
+      "access": "Four successful public route service calls. HTTP response bytes and exact directional URLs pinned. Offline evidence JSON replays provider-produced distances, durations and snaps.",
+      "fieldClasses": {
+        "provider_estimate": [
+          "route/leg distance in metres",
+          "raw drive duration in seconds",
+          "snapped coordinate",
+          "snap distance"
+        ]
+      },
+      "limitations": "Server did not provide a graph data version in these responses. Extract date, OSRM build and Lua profile hash unknown; requery can change. No traffic measurements, geometry/driveway validation or observed drive time.",
+      "publisher": "FOSSGIS e.V. public OSRM car service, © OpenStreetMap contributors",
+      "receiptIds": [
+        "osrm-provider",
+        "osrm-eastbound",
+        "osrm-westbound",
+        "osrm-balugaon",
+        "osrm-balugaon-reverse"
+      ],
+      "rights": "Attribute FOSSGIS routing and OSM contributors; retain OSM license link. Scope is four query-result facts as a planning reference, not a hosted production dependency or redistributed graph."
+    },
+    "statiq": {
+      "access": "Public site pages listed by exact corridor station ID; current HTML acquired in a bounded feasibility check. Some station pages now serve empty templates or lack equipment.",
+      "fieldClasses": {
+        "listing": [
+          "site identity",
+          "listed access category/hours",
+          "charger-level rating",
+          "plug types/counts"
+        ],
+        "unknown": [
+          "true connector status",
+          "verified access",
+          "effective retail tariff"
+        ]
+      },
+      "limitations": "Equipment is charger nameplate information. The embedded availability/error markers can differ and lack independently established observation time. Prices/zeroes are not verified tariffs. Public access descriptor and hours are unverified.",
+      "publisher": "Statiq (locator publisher, CPO for some locations)",
+      "receiptIds": [
+        "statiq-terms",
+        "statiq-10728",
+        "statiq-10750",
+        "statiq-11094",
+        "statiq-12108",
+        "statiq-12187",
+        "statiq-12206",
+        "statiq-12217",
+        "statiq-12559",
+        "statiq-12744",
+        "statiq-18111",
+        "statiq-2054",
+        "statiq-4164",
+        "statiq-4176",
+        "statiq-6764",
+        "statiq-6950",
+        "statiq-7120",
+        "statiq-7126",
+        "statiq-7130",
+        "statiq-8337",
+        "statiq-8786",
+        "statiq-8800",
+        "statiq-8946"
+      ],
+      "rights": "Website terms restrict automated access and data collection. Display source links and cite minimal factual discrepancies in this audit only. No approved harvesting, ongoing ingestion, bulk reuse or training; no raw HTML committed."
+    },
+    "tata": {
+      "access": "Primary Indian specifications and October 2026 brochure acquired. The older brochure redirected to HTTP 404. Current brochure PDF page 38 gives trim specifications.",
+      "fieldClasses": {
+        "specification": [
+          "rated battery-pack kWh",
+          "CCS2 standard",
+          "MIDC certified range and cycle",
+          "manufacturer DC charging test point"
+        ],
+        "unknown": [
+          "actual usable capacity",
+          "actual battery charge curve",
+          "trip energy/SOC"
+        ]
+      },
+      "limitations": "Brochure does not distinguish gross vs usable at 45 kWh. Estimated 10–80% charging time on a 60 kW charger is under test ambient conditions; 60 kW describes the charger.",
+      "publisher": "Tata Motors / Tata.ev",
+      "receiptIds": [
+        "tata",
+        "tata-primary",
+        "tata-brochure",
+        "tata-current-brochure",
+        "tata-guide"
+      ],
+      "rights": "Cite Tata Motors and link the specification. Use limited numerical facts with conditions; raw PDFs and marketing assets not committed. No training/redistribution license for measurement data confirmed."
+    },
+    "uber": {
+      "access": "HTTP 206, first 32 KiB of archive. Decoded first 8 KiB of Bengaluru ward/hour CSV; exact payload is a byte range and its checksum is for the range.",
+      "fieldClasses": {
+        "aggregate_observed": [
+          "ward-pair hour-of-day mean, geometric mean and spread of travel time"
+        ]
+      },
+      "limitations": "Quarter- and hour-binned 2019 Bengaluru data. No individual legs, dates, trip-level start/end or EV tags. Scope is intracity historical context. Full zip not obtained.",
+      "publisher": "Replication deposit for Uber Movement research, Zenodo record 10479336",
+      "receiptIds": [
+        "uber"
+      ],
+      "rights": "Publisher declares CC BY-NC 4.0. Retain citation and upstream attribution. Bounded research review only; no production use or product training qualification."
+    },
+    "zeon": {
+      "access": "Public individual listings and site terms retrieved for feasibility review.",
+      "fieldClasses": {
+        "listing": [
+          "published pin",
+          "listed hours",
+          "peak charger power",
+          "plug type/count"
+        ]
+      },
+      "limitations": "Peak power may be shared. No live connector state, actual queue or paid bill established.",
+      "publisher": "Zeon Charging",
+      "receiptIds": [
+        "zeon-terms",
+        "zeon-kolar-highway-star",
+        "zeon-ongole-guntur-chennai-hwy",
+        "zeon-tirupati-ekante-bliss"
+      ],
+      "rights": "Zeon terms restrict systematic retrieval and automated use of its application. Cite individual listing facts and deep links. Bulk reuse and automated ingestion/training have no established permission; no raw HTML committed."
+    }
+  },
+  "targetDecisions": {
+    "actualInrBill": {
+      "missingGate": "Linked metered kWh and final INR receipt, including tax/fees/credits, with legally usable records. Posted rates need verified units and effective dates for quotes.",
+      "prototypeDecision": "GO_UNKNOWN_OR_USER_QUOTE",
+      "sources": [
+        "delhiCharging",
+        "igc",
+        "statiq"
+      ],
+      "supervisedDecision": "HOLD"
+    },
+    "chargeTransferDuration": {
+      "missingGate": "Timed active energy transfer and linked EVSE/trim/SOC/power or metering for India, plus eligible rights. Plug duration or OEM anchors alone fail.",
+      "prototypeDecision": "GO_CONDITIONAL_ESTIMATE",
+      "sources": [
+        "tata",
+        "delhiCharging",
+        "igc"
+      ],
+      "supervisedDecision": "HOLD"
+    },
+    "connectorAvailability": {
+      "missingGate": "Timestamped connector-level observations, documented states and identity/coverage, and rights for display plus historical storage and intended use.",
+      "prototypeDecision": "GO_UNKNOWN",
+      "sources": [
+        "statiq",
+        "evYatra",
+        "delhiCharging"
+      ],
+      "supervisedDecision": "HOLD"
+    },
+    "driveEta": {
+      "missingGate": "Matched, legally reusable actual passenger-car departures/arrivals, driving-only time excluding stops and charging, with corridor coverage.",
+      "prototypeDecision": "GO_PROVIDER_ESTIMATE",
+      "sources": [
+        "roadProvider",
+        "uber",
+        "delhiBus"
+      ],
+      "supervisedDecision": "HOLD"
+    },
+    "netPackEnergyAndArrivalSoc": {
+      "missingGate": "Leg-linked measured net pack kWh and start/arrival SOC on the same Indian passenger EV. OEM headline values are specifications.",
+      "prototypeDecision": "GO_HEURISTIC",
+      "sources": [
+        "tata"
+      ],
+      "supervisedDecision": "HOLD"
+    },
+    "queueWait": {
+      "missingGate": "Independently timestamped arrival and service start with zero waits, abandonment and failed visits, coverage and suitable rights.",
+      "prototypeDecision": "GO_UNKNOWN_OR_USER_BUFFER",
+      "sources": [
+        "delhiCharging",
+        "igc"
+      ],
+      "supervisedDecision": "HOLD"
+    },
+    "stationListing": {
+      "missingGate": "For re-import or nationwide release require field-level rights, independent stable site/EVSE mapping, deduplication and conflict adjudication. No operating-outcome target established.",
+      "prototypeDecision": "GO_DATED_CORRIDOR_REFERENCE",
+      "sources": [
+        "bee",
+        "ocm",
+        "statiq",
+        "zeon",
+        "delhiCharging",
+        "mergedListing"
+      ],
+      "supervisedDecision": "HOLD"
+    }
+  },
+  "version": "2026-11-28.1"
+}

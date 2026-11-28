@@ -1,0 +1,62 @@
+{
+  "version": "2026-11-28.1",
+  "presets": [
+    {
+      "id": "tata-nexon-ev-45-india",
+      "market": "India",
+      "manufacturer": "Tata Motors",
+      "model": "Nexon.ev 45",
+      "sourceReceipt": "tata-current-brochure",
+      "sourcePage": 38,
+      "reviewedOn": "2026-11-28",
+      "specifications": {
+        "fieldClass": "specification",
+        "advertisedBatteryPackKwh": 45,
+        "grossBatteryCapacityKwh": null,
+        "manufacturerUsableBatteryKwh": null,
+        "dcConnector": "CCS2",
+        "certifiedRange": {
+          "km": 489,
+          "cycle": "ARAI certified MIDC Part 1 + Part 2"
+        },
+        "dcChargingReference": {
+          "startSocPercent": 10,
+          "endSocPercent": 80,
+          "estimatedMinutes": 40,
+          "chargerNameplateKw": 60,
+          "conditions": "Manufacturer test ambient conditions"
+        },
+        "vehicleMaximumDcAcceptanceKw": null,
+        "batteryAcceptanceCurve": null
+      },
+      "planningAssumptions": {
+        "fieldClass": "heuristic",
+        "usableBatteryKwh": {
+          "value": 42,
+          "sensitivityValues": [40, 42, 44]
+        },
+        "netConsumptionWhPerKm": {
+          "value": 150,
+          "sensitivityValues": [130, 150, 180]
+        },
+        "minimumArrivalSocPercent": 15,
+        "defaultTripInitialSocPercent": 90,
+        "defaultMidTripDepartureSocPercent": 80,
+        "maxModeledDcInputKw": 60,
+        "chargeEstimationWindowPercent": [10, 80],
+        "chargeTransferScenario": {
+          "below60PercentNameplateFactor": [0.7, 0.9],
+          "from60To80PercentNameplateFactor": [0.45, 0.65],
+          "sharedPowerFactor": [0.5, 1.0],
+          "chargerToBatteryEfficiency": [0.88, 0.95]
+        }
+      },
+      "limitations": [
+        "The 45 kWh specification is the advertised pack rating. Tata does not identify it as a measured usable value or specify gross/usable capacity on the cited page.",
+        "The 42 kWh effective capacity, consumption figures, reserve, power cap, taper factors and losses are editable scenario inputs. They were selected for prototype sensitivity checks without fitting.",
+        "Treat each charge-power band as a constant for a scenario. Compute active transfer minutes as 60 times pack kWh divided by the minimum of listed charger power and the modeled vehicle cap, times the selected band, shared-power and efficiency factors in the denominator. Sum over bands. Require positive known listed power and SOC within the declared window.",
+        "Plug and payment time, charger wait, access, shared-power allocation and current operation require independent inputs. The manufacturer test point describes a narrow condition and is excluded from label evaluation."
+      ]
+    }
+  ]
+}

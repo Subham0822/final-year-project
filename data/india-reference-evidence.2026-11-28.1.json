@@ -1,0 +1,1784 @@
+{
+  "beeCandidateRadiusMetres": 300,
+  "corridorVersion": "2026-11-28.2",
+  "routes": {
+    "osrm-balugaon": {
+      "distanceMetres": 191855.5,
+      "graphDataVersionIfReturned": null,
+      "legs": [
+        {
+          "distanceMetres": 112224.5,
+          "from": "statiq-12217",
+          "rawDriveSeconds": 4951,
+          "to": "bee-bpcl-balugaon"
+        },
+        {
+          "distanceMetres": 79631,
+          "from": "bee-bpcl-balugaon",
+          "rawDriveSeconds": 3627.9,
+          "to": "statiq-7126"
+        }
+      ],
+      "rawDriveSeconds": 8578.9,
+      "requestUrl": "https://routing.openstreetmap.de/routed-car/route/v1/driving/84.619084,19.029866;85.207598,19.749316;85.726762,20.223621?overview=false&steps=false&alternatives=false",
+      "sourceReceipt": "osrm-balugaon",
+      "waypoints": [
+        {
+          "id": "statiq-12217",
+          "snapMetres": 14.08219195,
+          "snappedLongitudeLatitude": [
+            84.618961,
+            19.029916
+          ]
+        },
+        {
+          "id": "bee-bpcl-balugaon",
+          "snapMetres": 15.49109304,
+          "snappedLongitudeLatitude": [
+            85.207464,
+            19.749375
+          ]
+        },
+        {
+          "id": "statiq-7126",
+          "snapMetres": 3.987295913,
+          "snappedLongitudeLatitude": [
+            85.726786,
+            20.223593
+          ]
+        }
+      ]
+    },
+    "osrm-balugaon-reverse": {
+      "distanceMetres": 190209.2,
+      "graphDataVersionIfReturned": null,
+      "legs": [
+        {
+          "distanceMetres": 79149.9,
+          "from": "statiq-7126",
+          "rawDriveSeconds": 3605,
+          "to": "bee-bpcl-balugaon"
+        },
+        {
+          "distanceMetres": 111059.3,
+          "from": "bee-bpcl-balugaon",
+          "rawDriveSeconds": 4860,
+          "to": "statiq-12217"
+        }
+      ],
+      "rawDriveSeconds": 8465,
+      "requestUrl": "https://routing.openstreetmap.de/routed-car/route/v1/driving/85.726762,20.223621;85.207598,19.749316;84.619084,19.029866?overview=false&steps=false&alternatives=false",
+      "sourceReceipt": "osrm-balugaon-reverse",
+      "waypoints": [
+        {
+          "id": "statiq-7126",
+          "snapMetres": 3.987295913,
+          "snappedLongitudeLatitude": [
+            85.726786,
+            20.223593
+          ]
+        },
+        {
+          "id": "bee-bpcl-balugaon",
+          "snapMetres": 15.49109304,
+          "snappedLongitudeLatitude": [
+            85.207464,
+            19.749375
+          ]
+        },
+        {
+          "id": "statiq-12217",
+          "snapMetres": 14.08219195,
+          "snappedLongitudeLatitude": [
+            84.618961,
+            19.029916
+          ]
+        }
+      ]
+    },
+    "osrm-eastbound": {
+      "distanceMetres": 1504115.5,
+      "graphDataVersionIfReturned": null,
+      "legs": [
+        {
+          "distanceMetres": 74978,
+          "from": "bengaluru-centre",
+          "rawDriveSeconds": 3951.2,
+          "to": "zeon-kolar-highway-star"
+        },
+        {
+          "distanceMetres": 173523,
+          "from": "zeon-kolar-highway-star",
+          "rawDriveSeconds": 8411.4,
+          "to": "statiq-6764"
+        },
+        {
+          "distanceMetres": 90180.9,
+          "from": "statiq-6764",
+          "rawDriveSeconds": 4079.9,
+          "to": "statiq-8337"
+        },
+        {
+          "distanceMetres": 105215.2,
+          "from": "statiq-8337",
+          "rawDriveSeconds": 4716.6,
+          "to": "statiq-8800"
+        },
+        {
+          "distanceMetres": 66634.7,
+          "from": "statiq-8800",
+          "rawDriveSeconds": 2932.8,
+          "to": "zeon-ongole-guntur-chennai-hwy"
+        },
+        {
+          "distanceMetres": 170063.1,
+          "from": "zeon-ongole-guntur-chennai-hwy",
+          "rawDriveSeconds": 7656,
+          "to": "statiq-12187"
+        },
+        {
+          "distanceMetres": 137497.4,
+          "from": "statiq-12187",
+          "rawDriveSeconds": 6070.1,
+          "to": "statiq-10728"
+        },
+        {
+          "distanceMetres": 151364,
+          "from": "statiq-10728",
+          "rawDriveSeconds": 6448.8,
+          "to": "statiq-11094"
+        },
+        {
+          "distanceMetres": 91867.5,
+          "from": "statiq-11094",
+          "rawDriveSeconds": 4248.8,
+          "to": "statiq-10750"
+        },
+        {
+          "distanceMetres": 135368,
+          "from": "statiq-10750",
+          "rawDriveSeconds": 5947.9,
+          "to": "statiq-12206"
+        },
+        {
+          "distanceMetres": 85384.3,
+          "from": "statiq-12206",
+          "rawDriveSeconds": 3755.6,
+          "to": "statiq-12217"
+        },
+        {
+          "distanceMetres": 43960,
+          "from": "statiq-12217",
+          "rawDriveSeconds": 1950.7,
+          "to": "statiq-4164"
+        },
+        {
+          "distanceMetres": 153316.8,
+          "from": "statiq-4164",
+          "rawDriveSeconds": 6547.3,
+          "to": "statiq-7126"
+        },
+        {
+          "distanceMetres": 20710.3,
+          "from": "statiq-7126",
+          "rawDriveSeconds": 1067.2,
+          "to": "statiq-2054"
+        },
+        {
+          "distanceMetres": 4052.3,
+          "from": "statiq-2054",
+          "rawDriveSeconds": 343.5,
+          "to": "bhubaneswar-centre"
+        }
+      ],
+      "rawDriveSeconds": 68127.8,
+      "requestUrl": "https://routing.openstreetmap.de/routed-car/route/v1/driving/77.5946,12.9716;78.2093594,13.1388375;79.435998,13.656372;79.888895,14.077779;79.980796,14.912063;80.04808384392803,15.464456431642164;80.729307,16.510724;81.724373,17.022984;82.8377,17.54561;83.358173,17.832658;84.166377,18.534513;84.619084,19.029866;84.831762,19.298988;85.726762,20.223621;85.856018,20.2915;85.8245,20.2961?overview=false&steps=false&alternatives=false",
+      "sourceReceipt": "osrm-eastbound",
+      "waypoints": [
+        {
+          "id": "bengaluru-centre",
+          "snapMetres": 29.38549159,
+          "snappedLongitudeLatitude": [
+            77.594697,
+            12.971848
+          ]
+        },
+        {
+          "id": "zeon-kolar-highway-star",
+          "snapMetres": 12.78053136,
+          "snappedLongitudeLatitude": [
+            78.209242,
+            13.138824
+          ]
+        },
+        {
+          "id": "statiq-6764",
+          "snapMetres": 32.35729019,
+          "snappedLongitudeLatitude": [
+            79.4357,
+            13.656347
+          ]
+        },
+        {
+          "id": "statiq-8337",
+          "snapMetres": 147.8117195,
+          "snappedLongitudeLatitude": [
+            79.890241,
+            14.078021
+          ]
+        },
+        {
+          "id": "statiq-8800",
+          "snapMetres": 30.31773434,
+          "snappedLongitudeLatitude": [
+            79.98083,
+            14.911791
+          ]
+        },
+        {
+          "id": "zeon-ongole-guntur-chennai-hwy",
+          "snapMetres": 31.12936284,
+          "snappedLongitudeLatitude": [
+            80.048374,
+            15.464449
+          ]
+        },
+        {
+          "id": "statiq-12187",
+          "snapMetres": 6.242731966,
+          "snappedLongitudeLatitude": [
+            80.729294,
+            16.510669
+          ]
+        },
+        {
+          "id": "statiq-10728",
+          "snapMetres": 4.63812602,
+          "snappedLongitudeLatitude": [
+            81.724386,
+            17.023024
+          ]
+        },
+        {
+          "id": "statiq-11094",
+          "snapMetres": 39.13552653,
+          "snappedLongitudeLatitude": [
+            82.837409,
+            17.545827
+          ]
+        },
+        {
+          "id": "statiq-10750",
+          "snapMetres": 32.79964624,
+          "snappedLongitudeLatitude": [
+            83.358444,
+            17.832515
+          ]
+        },
+        {
+          "id": "statiq-12206",
+          "snapMetres": 0.7729005399,
+          "snappedLongitudeLatitude": [
+            84.166371,
+            18.534517
+          ]
+        },
+        {
+          "id": "statiq-12217",
+          "snapMetres": 14.08219195,
+          "snappedLongitudeLatitude": [
+            84.618961,
+            19.029916
+          ]
+        },
+        {
+          "id": "statiq-4164",
+          "snapMetres": 45.67588258,
+          "snappedLongitudeLatitude": [
+            84.831537,
+            19.299341
+          ]
+        },
+        {
+          "id": "statiq-7126",
+          "snapMetres": 3.987295913,
+          "snappedLongitudeLatitude": [
+            85.726786,
+            20.223593
+          ]
+        },
+        {
+          "id": "statiq-2054",
+          "snapMetres": 47.46634581,
+          "snappedLongitudeLatitude": [
+            85.855908,
+            20.291916
+          ]
+        },
+        {
+          "id": "bhubaneswar-centre",
+          "snapMetres": 5.086371985,
+          "snappedLongitudeLatitude": [
+            85.824547,
+            20.296112
+          ]
+        }
+      ]
+    },
+    "osrm-westbound": {
+      "distanceMetres": 1484642.9,
+      "graphDataVersionIfReturned": null,
+      "legs": [
+        {
+          "distanceMetres": 5105.6,
+          "from": "bhubaneswar-centre",
+          "rawDriveSeconds": 475.9,
+          "to": "statiq-2054"
+        },
+        {
+          "distanceMetres": 17669.2,
+          "from": "statiq-2054",
+          "rawDriveSeconds": 810.6,
+          "to": "statiq-7126"
+        },
+        {
+          "distanceMetres": 152247.3,
+          "from": "statiq-7126",
+          "rawDriveSeconds": 6465.8,
+          "to": "statiq-4164"
+        },
+        {
+          "distanceMetres": 39201.8,
+          "from": "statiq-4164",
+          "rawDriveSeconds": 1671.2,
+          "to": "statiq-12217"
+        },
+        {
+          "distanceMetres": 77943.7,
+          "from": "statiq-12217",
+          "rawDriveSeconds": 3327.1,
+          "to": "statiq-12206"
+        },
+        {
+          "distanceMetres": 128728,
+          "from": "statiq-12206",
+          "rawDriveSeconds": 5698.4,
+          "to": "statiq-10750"
+        },
+        {
+          "distanceMetres": 86724,
+          "from": "statiq-10750",
+          "rawDriveSeconds": 3901.2,
+          "to": "statiq-11094"
+        },
+        {
+          "distanceMetres": 148308.1,
+          "from": "statiq-11094",
+          "rawDriveSeconds": 6308.8,
+          "to": "statiq-10728"
+        },
+        {
+          "distanceMetres": 137071.1,
+          "from": "statiq-10728",
+          "rawDriveSeconds": 6031.4,
+          "to": "statiq-12187"
+        },
+        {
+          "distanceMetres": 167243,
+          "from": "statiq-12187",
+          "rawDriveSeconds": 7661.4,
+          "to": "zeon-ongole-guntur-chennai-hwy"
+        },
+        {
+          "distanceMetres": 68858.5,
+          "from": "zeon-ongole-guntur-chennai-hwy",
+          "rawDriveSeconds": 3086.7,
+          "to": "statiq-8800"
+        },
+        {
+          "distanceMetres": 106075.2,
+          "from": "statiq-8800",
+          "rawDriveSeconds": 4709,
+          "to": "statiq-8337"
+        },
+        {
+          "distanceMetres": 93859.2,
+          "from": "statiq-8337",
+          "rawDriveSeconds": 4195.3,
+          "to": "statiq-6764"
+        },
+        {
+          "distanceMetres": 178523.2,
+          "from": "statiq-6764",
+          "rawDriveSeconds": 9030.7,
+          "to": "zeon-kolar-highway-star"
+        },
+        {
+          "distanceMetres": 77085,
+          "from": "zeon-kolar-highway-star",
+          "rawDriveSeconds": 4109.6,
+          "to": "bengaluru-centre"
+        }
+      ],
+      "rawDriveSeconds": 67483.1,
+      "requestUrl": "https://routing.openstreetmap.de/routed-car/route/v1/driving/85.8245,20.2961;85.856018,20.2915;85.726762,20.223621;84.831762,19.298988;84.619084,19.029866;84.166377,18.534513;83.358173,17.832658;82.8377,17.54561;81.724373,17.022984;80.729307,16.510724;80.04808384392803,15.464456431642164;79.980796,14.912063;79.888895,14.077779;79.435998,13.656372;78.2093594,13.1388375;77.5946,12.9716?overview=false&steps=false&alternatives=false",
+      "sourceReceipt": "osrm-westbound",
+      "waypoints": [
+        {
+          "id": "bhubaneswar-centre",
+          "snapMetres": 5.086371985,
+          "snappedLongitudeLatitude": [
+            85.824547,
+            20.296112
+          ]
+        },
+        {
+          "id": "statiq-2054",
+          "snapMetres": 47.46634581,
+          "snappedLongitudeLatitude": [
+            85.855908,
+            20.291916
+          ]
+        },
+        {
+          "id": "statiq-7126",
+          "snapMetres": 3.987295913,
+          "snappedLongitudeLatitude": [
+            85.726786,
+            20.223593
+          ]
+        },
+        {
+          "id": "statiq-4164",
+          "snapMetres": 45.67588258,
+          "snappedLongitudeLatitude": [
+            84.831537,
+            19.299341
+          ]
+        },
+        {
+          "id": "statiq-12217",
+          "snapMetres": 14.08219195,
+          "snappedLongitudeLatitude": [
+            84.618961,
+            19.029916
+          ]
+        },
+        {
+          "id": "statiq-12206",
+          "snapMetres": 0.7729005399,
+          "snappedLongitudeLatitude": [
+            84.166371,
+            18.534517
+          ]
+        },
+        {
+          "id": "statiq-10750",
+          "snapMetres": 32.79964624,
+          "snappedLongitudeLatitude": [
+            83.358444,
+            17.832515
+          ]
+        },
+        {
+          "id": "statiq-11094",
+          "snapMetres": 39.13552653,
+          "snappedLongitudeLatitude": [
+            82.837409,
+            17.545827
+          ]
+        },
+        {
+          "id": "statiq-10728",
+          "snapMetres": 4.63812602,
+          "snappedLongitudeLatitude": [
+            81.724386,
+            17.023024
+          ]
+        },
+        {
+          "id": "statiq-12187",
+          "snapMetres": 6.242731966,
+          "snappedLongitudeLatitude": [
+            80.729294,
+            16.510669
+          ]
+        },
+        {
+          "id": "zeon-ongole-guntur-chennai-hwy",
+          "snapMetres": 31.12936284,
+          "snappedLongitudeLatitude": [
+            80.048374,
+            15.464449
+          ]
+        },
+        {
+          "id": "statiq-8800",
+          "snapMetres": 30.31773434,
+          "snappedLongitudeLatitude": [
+            79.98083,
+            14.911791
+          ]
+        },
+        {
+          "id": "statiq-8337",
+          "snapMetres": 147.8117195,
+          "snappedLongitudeLatitude": [
+            79.890241,
+            14.078021
+          ]
+        },
+        {
+          "id": "statiq-6764",
+          "snapMetres": 32.35729019,
+          "snappedLongitudeLatitude": [
+            79.4357,
+            13.656347
+          ]
+        },
+        {
+          "id": "zeon-kolar-highway-star",
+          "snapMetres": 12.78053136,
+          "snappedLongitudeLatitude": [
+            78.209242,
+            13.138824
+          ]
+        },
+        {
+          "id": "bengaluru-centre",
+          "snapMetres": 29.38549159,
+          "snappedLongitudeLatitude": [
+            77.594697,
+            12.971848
+          ]
+        }
+      ]
+    }
+  },
+  "sampleProfiles": {
+    "delhi-avl": {
+      "completeDatabase": false,
+      "decodedPrefixBytes": 100000,
+      "firstDataMember": "july_19_corrected/2019-07-29.db",
+      "sqliteSchema": "CREATE TABLE vehicle_feed (vehicle_id text, lat text, lng text, speed real, route_id real, trip_id text, timestamp text, date date, time text)"
+    },
+    "gupta-csv": {
+      "distinctCoordinateStrings": 1203,
+      "fields": [
+        "name",
+        "state",
+        "city",
+        "address",
+        "latitude",
+        "longitude",
+        "type",
+        "state_standard",
+        "no._of_electric_vehicle_(ev)_charging_stations_installed",
+        "yearwise_rows_count"
+      ],
+      "rows": 1547
+    },
+    "osm-balugaon-map": {
+      "bounds": {
+        "maxlat": "19.7530000",
+        "maxlon": "85.2120000",
+        "minlat": "19.7450000",
+        "minlon": "85.2030000"
+      },
+      "highwayTaggedWays": 37,
+      "missingWayNodeReferences": 0,
+      "nodes": 438,
+      "relations": 6,
+      "ways": 63
+    },
+    "uber": {
+      "completeRowsInDecodedPrefix": 219,
+      "fields": [
+        "sourceid",
+        "dstid",
+        "hod",
+        "mean_travel_time",
+        "standard_deviation_travel_time",
+        "geometric_mean_travel_time",
+        "geometric_standard_deviation_travel_time"
+      ],
+      "firstDataMember": "uber/movement/bangalore-wards-2019-2-All-HourlyAggregate.csv"
+    }
+  },
+  "stations": [
+    {
+      "baselineDisposition": "listing_reference",
+      "beeNearbyCandidates": [
+        {
+          "connectorLabel": "Type-II AC",
+          "coordinates": {
+            "lat": 13.1392,
+            "lng": 78.209099
+          },
+          "distanceMetres": 49.2,
+          "operator": "Sharify",
+          "page": 403,
+          "ratingsAndCountAsPrinted": [
+            "22",
+            "22",
+            "1"
+          ],
+          "rowY": 287.61
+        },
+        {
+          "connectorLabel": "CCS-II",
+          "coordinates": {
+            "lat": 13.1392,
+            "lng": 78.209099
+          },
+          "distanceMetres": 49.2,
+          "operator": "Sharify",
+          "page": 403,
+          "ratingsAndCountAsPrinted": [
+            "25",
+            "25",
+            "1"
+          ],
+          "rowY": 303.87
+        },
+        {
+          "connectorLabel": "CHAdeMO",
+          "coordinates": {
+            "lat": 13.1392,
+            "lng": 78.209099
+          },
+          "distanceMetres": 49.2,
+          "operator": "Sharify",
+          "page": 403,
+          "ratingsAndCountAsPrinted": [
+            "25",
+            "25",
+            "1"
+          ],
+          "rowY": 320.14
+        },
+        {
+          "connectorLabel": "CCS",
+          "coordinates": {
+            "lat": 13.138314,
+            "lng": 78.209911
+          },
+          "distanceMetres": 83.4,
+          "operator": "BPCL",
+          "page": 590,
+          "ratingsAndCountAsPrinted": [
+            "30",
+            "30",
+            "1"
+          ],
+          "rowY": 499.06
+        }
+      ],
+      "comparisonPin": {
+        "lat": 13.1388375,
+        "lng": 78.2093594
+      },
+      "effectiveRetailQuote": null,
+      "id": "zeon-kolar-highway-star",
+      "liveAvailability": null,
+      "operatorListing": {
+        "coordinates": {
+          "lat": 13.1388375,
+          "lng": 78.2093594
+        },
+        "equipment": [
+          {
+            "connectorType": "CCS2",
+            "listedPlugs": 4,
+            "listedPowerKw": 120.0
+          }
+        ],
+        "listedHours": "24 hours",
+        "result": "equipment_panel"
+      },
+      "queueMinutes": null,
+      "sourceReceipt": "zeon-kolar-highway-star",
+      "verifiedPublicAccess": null
+    },
+    {
+      "baselineDisposition": "listing_reference",
+      "beeNearbyCandidates": [
+        {
+          "connectorLabel": "LEV AC Charge point",
+          "coordinates": {
+            "lat": 13.6255,
+            "lng": 79.4314
+          },
+          "distanceMetres": 103.7,
+          "operator": "IOCL",
+          "page": 8,
+          "ratingsAndCountAsPrinted": [
+            "3.3",
+            "3.3",
+            "1"
+          ],
+          "rowY": 434.0
+        }
+      ],
+      "comparisonPin": {
+        "lat": 13.625774742121521,
+        "lng": 79.43231715459633
+      },
+      "effectiveRetailQuote": null,
+      "id": "zeon-tirupati-ekante-bliss",
+      "liveAvailability": null,
+      "operatorListing": {
+        "coordinates": {
+          "lat": 13.625774742121521,
+          "lng": 79.43231715459633
+        },
+        "equipment": [
+          {
+            "connectorType": "CCS2",
+            "listedPlugs": 2,
+            "listedPowerKw": 24.0
+          }
+        ],
+        "listedHours": "24 hours",
+        "result": "equipment_panel"
+      },
+      "queueMinutes": null,
+      "sourceReceipt": "zeon-tirupati-ekante-bliss",
+      "verifiedPublicAccess": null
+    },
+    {
+      "baselineDisposition": "listing_reference",
+      "beeNearbyCandidates": [],
+      "comparisonPin": {
+        "lat": 13.656372,
+        "lng": 79.435998
+      },
+      "effectiveRetailQuote": null,
+      "id": "statiq-6764",
+      "liveAvailability": null,
+      "operatorListing": {
+        "coordinates": {
+          "lat": 13.656372,
+          "lng": 79.435998
+        },
+        "equipment": [
+          {
+            "connectorType": "CCS2",
+            "listedPlugs": 2,
+            "listedPowerKw": 120
+          },
+          {
+            "connectorType": "Type 2",
+            "listedPlugs": 1,
+            "listedPowerKw": 22
+          }
+        ],
+        "listedAccess": "public",
+        "listedHours": "24 hours",
+        "result": "equipment_panel"
+      },
+      "queueMinutes": null,
+      "sourceReceipt": "statiq-6764",
+      "verifiedPublicAccess": null
+    },
+    {
+      "baselineDisposition": "listing_reference",
+      "beeNearbyCandidates": [],
+      "comparisonPin": {
+        "lat": 14.077779,
+        "lng": 79.888895
+      },
+      "effectiveRetailQuote": null,
+      "id": "statiq-8337",
+      "liveAvailability": null,
+      "operatorListing": {
+        "coordinates": {
+          "lat": 14.077779,
+          "lng": 79.888895
+        },
+        "equipment": [
+          {
+            "connectorType": "CCS2",
+            "listedPlugs": 1,
+            "listedPowerKw": 60
+          },
+          {
+            "connectorType": "CCS2",
+            "listedPlugs": 2,
+            "listedPowerKw": 180
+          }
+        ],
+        "listedAccess": "public",
+        "listedHours": "24 hours",
+        "result": "equipment_panel"
+      },
+      "queueMinutes": null,
+      "sourceReceipt": "statiq-8337",
+      "verifiedPublicAccess": null
+    },
+    {
+      "baselineDisposition": "listing_reference",
+      "beeNearbyCandidates": [
+        {
+          "connectorLabel": "CCS",
+          "coordinates": {
+            "lat": 14.912063,
+            "lng": 79.980796
+          },
+          "distanceMetres": 0.0,
+          "operator": "BPCL",
+          "page": 24,
+          "ratingsAndCountAsPrinted": [
+            "60",
+            "60",
+            "2"
+          ],
+          "rowY": 222.55
+        }
+      ],
+      "comparisonPin": {
+        "lat": 14.912063,
+        "lng": 79.980796
+      },
+      "effectiveRetailQuote": null,
+      "id": "statiq-8800",
+      "liveAvailability": null,
+      "operatorListing": {
+        "coordinates": {
+          "lat": 14.912063,
+          "lng": 79.980796
+        },
+        "equipment": [
+          {
+            "connectorType": "CCS2",
+            "listedPlugs": 2,
+            "listedPowerKw": 120
+          }
+        ],
+        "listedAccess": "public",
+        "listedHours": "24 hours",
+        "result": "equipment_panel"
+      },
+      "queueMinutes": null,
+      "sourceReceipt": "statiq-8800",
+      "verifiedPublicAccess": null
+    },
+    {
+      "baselineDisposition": "listing_reference",
+      "beeNearbyCandidates": [],
+      "comparisonPin": {
+        "lat": 15.464456431642164,
+        "lng": 80.04808384392803
+      },
+      "effectiveRetailQuote": null,
+      "id": "zeon-ongole-guntur-chennai-hwy",
+      "liveAvailability": null,
+      "operatorListing": {
+        "coordinates": {
+          "lat": 15.464456431642164,
+          "lng": 80.04808384392803
+        },
+        "equipment": [
+          {
+            "connectorType": "CCS2",
+            "listedPlugs": 2,
+            "listedPowerKw": 120.0
+          }
+        ],
+        "listedHours": "24 hours",
+        "result": "equipment_panel"
+      },
+      "queueMinutes": null,
+      "sourceReceipt": "zeon-ongole-guntur-chennai-hwy",
+      "verifiedPublicAccess": null
+    },
+    {
+      "baselineDisposition": "listing_reference",
+      "beeNearbyCandidates": [
+        {
+          "connectorLabel": "CCS",
+          "coordinates": {
+            "lat": 16.510787,
+            "lng": 80.728105
+          },
+          "distanceMetres": 128.3,
+          "operator": "BPCL",
+          "page": 17,
+          "ratingsAndCountAsPrinted": [
+            "60",
+            "60",
+            "2"
+          ],
+          "rowY": 255.08
+        }
+      ],
+      "comparisonPin": {
+        "lat": 16.510724,
+        "lng": 80.729307
+      },
+      "effectiveRetailQuote": null,
+      "id": "statiq-12187",
+      "liveAvailability": null,
+      "operatorListing": {
+        "coordinates": {
+          "lat": 16.510724,
+          "lng": 80.729307
+        },
+        "equipment": [
+          {
+            "connectorType": "CCS2",
+            "listedPlugs": 2,
+            "listedPowerKw": 120
+          }
+        ],
+        "listedAccess": "public",
+        "listedHours": "24 hours",
+        "result": "equipment_panel"
+      },
+      "queueMinutes": null,
+      "sourceReceipt": "statiq-12187",
+      "verifiedPublicAccess": null
+    },
+    {
+      "baselineDisposition": "listing_reference",
+      "beeNearbyCandidates": [
+        {
+          "connectorLabel": "CCS",
+          "coordinates": {
+            "lat": 16.538783,
+            "lng": 80.589259
+          },
+          "distanceMetres": 0.0,
+          "operator": "BPCL",
+          "page": 14,
+          "ratingsAndCountAsPrinted": [
+            "60",
+            "60",
+            "2"
+          ],
+          "rowY": 332.34
+        }
+      ],
+      "comparisonPin": {
+        "lat": 16.538783,
+        "lng": 80.589259
+      },
+      "effectiveRetailQuote": null,
+      "id": "statiq-8786",
+      "liveAvailability": null,
+      "operatorListing": {
+        "coordinates": {
+          "lat": 16.538783,
+          "lng": 80.589259
+        },
+        "equipment": [
+          {
+            "connectorType": "CCS2",
+            "listedPlugs": 2,
+            "listedPowerKw": 120
+          }
+        ],
+        "listedAccess": "public",
+        "listedHours": "24 hours",
+        "result": "equipment_panel"
+      },
+      "queueMinutes": null,
+      "sourceReceipt": "statiq-8786",
+      "verifiedPublicAccess": null
+    },
+    {
+      "baselineDisposition": "listing_reference",
+      "beeNearbyCandidates": [],
+      "comparisonPin": {
+        "lat": 17.022984,
+        "lng": 81.724373
+      },
+      "effectiveRetailQuote": null,
+      "id": "statiq-10728",
+      "liveAvailability": null,
+      "operatorListing": {
+        "coordinates": {
+          "lat": 17.022984,
+          "lng": 81.724373
+        },
+        "equipment": [
+          {
+            "connectorType": "CCS2",
+            "listedPlugs": 2,
+            "listedPowerKw": 60
+          }
+        ],
+        "listedAccess": "public",
+        "listedHours": "24 hours",
+        "result": "equipment_panel"
+      },
+      "queueMinutes": null,
+      "sourceReceipt": "statiq-10728",
+      "verifiedPublicAccess": null
+    },
+    {
+      "baselineDisposition": "listing_reference",
+      "beeNearbyCandidates": [
+        {
+          "connectorLabel": "LEV DC Charge Point (IS-17017-2-7)",
+          "coordinates": {
+            "lat": 17.011674,
+            "lng": 81.781742
+          },
+          "distanceMetres": 74.4,
+          "operator": "Ather",
+          "page": 3,
+          "ratingsAndCountAsPrinted": [
+            "3.3",
+            "3.3",
+            "1"
+          ],
+          "rowY": 230.69
+        }
+      ],
+      "comparisonPin": {
+        "lat": 17.012129,
+        "lng": 81.782255
+      },
+      "effectiveRetailQuote": null,
+      "id": "statiq-12744",
+      "liveAvailability": null,
+      "operatorListing": {
+        "coordinates": {
+          "lat": 17.012129,
+          "lng": 81.782255
+        },
+        "equipment": [
+          {
+            "connectorType": "CCS2",
+            "listedPlugs": 1,
+            "listedPowerKw": 30
+          }
+        ],
+        "listedAccess": "public",
+        "listedHours": "24 hours",
+        "result": "equipment_panel"
+      },
+      "queueMinutes": null,
+      "sourceReceipt": "statiq-12744",
+      "verifiedPublicAccess": null
+    },
+    {
+      "baselineDisposition": "listing_reference",
+      "beeNearbyCandidates": [],
+      "comparisonPin": {
+        "lat": 17.54561,
+        "lng": 82.8377
+      },
+      "effectiveRetailQuote": null,
+      "id": "statiq-11094",
+      "liveAvailability": null,
+      "operatorListing": {
+        "coordinates": {
+          "lat": 17.54561,
+          "lng": 82.8377
+        },
+        "equipment": [
+          {
+            "connectorType": "CCS2",
+            "listedPlugs": 2,
+            "listedPowerKw": 120
+          }
+        ],
+        "listedAccess": "public",
+        "listedHours": "24 hours",
+        "result": "equipment_panel"
+      },
+      "queueMinutes": null,
+      "sourceReceipt": "statiq-11094",
+      "verifiedPublicAccess": null
+    },
+    {
+      "baselineDisposition": "listing_reference",
+      "beeNearbyCandidates": [
+        {
+          "connectorLabel": "Bharat AC",
+          "coordinates": {
+            "lat": 17.832658,
+            "lng": 83.358173
+          },
+          "distanceMetres": 0.0,
+          "operator": "BPCL",
+          "page": 18,
+          "ratingsAndCountAsPrinted": [
+            "3",
+            "3",
+            "1"
+          ],
+          "rowY": 429.94
+        },
+        {
+          "connectorLabel": "CCS",
+          "coordinates": {
+            "lat": 17.832658,
+            "lng": 83.358173
+          },
+          "distanceMetres": 0.0,
+          "operator": "BPCL",
+          "page": 18,
+          "ratingsAndCountAsPrinted": [
+            "60",
+            "60",
+            "2"
+          ],
+          "rowY": 454.34
+        }
+      ],
+      "comparisonPin": {
+        "lat": 17.832658,
+        "lng": 83.358173
+      },
+      "effectiveRetailQuote": null,
+      "id": "statiq-10750",
+      "liveAvailability": null,
+      "operatorListing": {
+        "coordinates": {
+          "lat": 17.832658,
+          "lng": 83.358173
+        },
+        "equipment": [
+          {
+            "connectorType": "CCS2",
+            "listedPlugs": 2,
+            "listedPowerKw": 120
+          }
+        ],
+        "listedAccess": "public",
+        "listedHours": "24 hours",
+        "result": "equipment_panel"
+      },
+      "queueMinutes": null,
+      "sourceReceipt": "statiq-10750",
+      "verifiedPublicAccess": null
+    },
+    {
+      "baselineDisposition": "listing_reference",
+      "beeNearbyCandidates": [],
+      "comparisonPin": {
+        "lat": 17.684057,
+        "lng": 83.191151
+      },
+      "effectiveRetailQuote": null,
+      "id": "statiq-8946",
+      "liveAvailability": null,
+      "operatorListing": {
+        "coordinates": {
+          "lat": 17.684057,
+          "lng": 83.191151
+        },
+        "equipment": [
+          {
+            "connectorType": "CCS2",
+            "listedPlugs": 2,
+            "listedPowerKw": 120
+          }
+        ],
+        "listedAccess": "public",
+        "listedHours": "24 hours",
+        "result": "equipment_panel"
+      },
+      "queueMinutes": null,
+      "sourceReceipt": "statiq-8946",
+      "verifiedPublicAccess": null
+    },
+    {
+      "baselineDisposition": "listing_reference",
+      "beeNearbyCandidates": [
+        {
+          "connectorLabel": "CCS",
+          "coordinates": {
+            "lat": 18.534513,
+            "lng": 84.166377
+          },
+          "distanceMetres": 0.0,
+          "operator": "BPCL",
+          "page": 17,
+          "ratingsAndCountAsPrinted": [
+            "120",
+            "120",
+            "2"
+          ],
+          "rowY": 490.93
+        }
+      ],
+      "comparisonPin": {
+        "lat": 18.534513,
+        "lng": 84.166377
+      },
+      "effectiveRetailQuote": null,
+      "id": "statiq-12206",
+      "liveAvailability": null,
+      "operatorListing": {
+        "coordinates": {
+          "lat": 18.534513,
+          "lng": 84.166377
+        },
+        "equipment": [
+          {
+            "connectorType": "CCS2",
+            "listedPlugs": 2,
+            "listedPowerKw": 120
+          }
+        ],
+        "listedAccess": "public",
+        "listedHours": "24 hours",
+        "result": "equipment_panel"
+      },
+      "queueMinutes": null,
+      "sourceReceipt": "statiq-12206",
+      "verifiedPublicAccess": null
+    },
+    {
+      "baselineDisposition": "listing_reference",
+      "beeNearbyCandidates": [
+        {
+          "connectorLabel": "Bharat AC",
+          "coordinates": {
+            "lat": 19.029866,
+            "lng": 84.619084
+          },
+          "distanceMetres": 0.0,
+          "operator": "BPCL",
+          "page": 17,
+          "ratingsAndCountAsPrinted": [
+            "3",
+            "3",
+            "1"
+          ],
+          "rowY": 507.2
+        },
+        {
+          "connectorLabel": "CCS",
+          "coordinates": {
+            "lat": 19.029866,
+            "lng": 84.619084
+          },
+          "distanceMetres": 0.0,
+          "operator": "BPCL",
+          "page": 17,
+          "ratingsAndCountAsPrinted": [
+            "60",
+            "60",
+            "2"
+          ],
+          "rowY": 523.46
+        }
+      ],
+      "comparisonPin": {
+        "lat": 19.029866,
+        "lng": 84.619084
+      },
+      "effectiveRetailQuote": null,
+      "id": "statiq-12217",
+      "liveAvailability": null,
+      "operatorListing": {
+        "coordinates": {
+          "lat": 19.029866,
+          "lng": 84.619084
+        },
+        "equipment": [
+          {
+            "connectorType": "CCS2",
+            "listedPlugs": 2,
+            "listedPowerKw": 120
+          }
+        ],
+        "listedAccess": "public",
+        "listedHours": "24 hours",
+        "result": "equipment_panel"
+      },
+      "queueMinutes": null,
+      "sourceReceipt": "statiq-12217",
+      "verifiedPublicAccess": null
+    },
+    {
+      "baselineDisposition": "listing_reference",
+      "beeNearbyCandidates": [
+        {
+          "connectorLabel": "CCS",
+          "coordinates": {
+            "lat": 20.223621,
+            "lng": 85.726762
+          },
+          "distanceMetres": 0.0,
+          "operator": "BPCL",
+          "page": 848,
+          "ratingsAndCountAsPrinted": [
+            "30",
+            "30",
+            "1"
+          ],
+          "rowY": 466.53
+        }
+      ],
+      "comparisonPin": {
+        "lat": 20.223621,
+        "lng": 85.726762
+      },
+      "effectiveRetailQuote": null,
+      "id": "statiq-7126",
+      "liveAvailability": null,
+      "operatorListing": {
+        "coordinates": {
+          "lat": 20.223621,
+          "lng": 85.726762
+        },
+        "equipment": [
+          {
+            "connectorType": "CCS2",
+            "listedPlugs": 1,
+            "listedPowerKw": 30
+          }
+        ],
+        "listedAccess": "public",
+        "listedHours": "24 hours",
+        "result": "equipment_panel"
+      },
+      "queueMinutes": null,
+      "sourceReceipt": "statiq-7126",
+      "verifiedPublicAccess": null
+    },
+    {
+      "baselineDisposition": "listing_reference",
+      "beeNearbyCandidates": [],
+      "comparisonPin": {
+        "lat": 20.2915,
+        "lng": 85.856018
+      },
+      "effectiveRetailQuote": null,
+      "id": "statiq-2054",
+      "liveAvailability": null,
+      "operatorListing": {
+        "coordinates": {
+          "lat": 20.2915,
+          "lng": 85.856018
+        },
+        "equipment": [
+          {
+            "connectorType": "CCS2",
+            "listedPlugs": 2,
+            "listedPowerKw": 60
+          }
+        ],
+        "listedAccess": "public",
+        "listedHours": "10:00 To 21:00",
+        "result": "equipment_panel"
+      },
+      "queueMinutes": null,
+      "sourceReceipt": "statiq-2054",
+      "verifiedPublicAccess": null
+    },
+    {
+      "baselineDisposition": "listing_reference",
+      "beeNearbyCandidates": [],
+      "comparisonPin": {
+        "lat": 13.136732,
+        "lng": 78.192969
+      },
+      "effectiveRetailQuote": null,
+      "id": "statiq-18111",
+      "liveAvailability": null,
+      "operatorListing": {
+        "coordinates": {
+          "lat": 13.136732,
+          "lng": 78.192969
+        },
+        "equipment": [
+          {
+            "connectorType": "CCS2",
+            "listedPlugs": 4,
+            "listedPowerKw": 240
+          }
+        ],
+        "listedAccess": "public",
+        "listedHours": "24 hours",
+        "result": "equipment_panel"
+      },
+      "queueMinutes": null,
+      "sourceReceipt": "statiq-18111",
+      "verifiedPublicAccess": null
+    },
+    {
+      "baselineDisposition": "listing_reference",
+      "beeNearbyCandidates": [
+        {
+          "connectorLabel": "Combo (CCS-II+CHAdeMO)",
+          "coordinates": {
+            "lat": 19.298988,
+            "lng": 84.831762
+          },
+          "distanceMetres": 0.0,
+          "operator": "Tata Power",
+          "page": 841,
+          "ratingsAndCountAsPrinted": [
+            "25",
+            "25",
+            "2"
+          ],
+          "rowY": 377.08
+        }
+      ],
+      "comparisonPin": {
+        "lat": 19.298988,
+        "lng": 84.831762
+      },
+      "effectiveRetailQuote": null,
+      "id": "statiq-4164",
+      "liveAvailability": null,
+      "operatorListing": {
+        "result": "unpopulated_locator"
+      },
+      "queueMinutes": null,
+      "sourceReceipt": "statiq-4164",
+      "verifiedPublicAccess": null
+    },
+    {
+      "baselineDisposition": "listing_reference",
+      "beeNearbyCandidates": [
+        {
+          "connectorLabel": "CCS-II",
+          "coordinates": {
+            "lat": 20.240903,
+            "lng": 85.758056
+          },
+          "distanceMetres": 0.0,
+          "operator": "Tata Power",
+          "page": 842,
+          "ratingsAndCountAsPrinted": [
+            "25",
+            "25",
+            "1"
+          ],
+          "rowY": 173.78
+        },
+        {
+          "connectorLabel": "Type-II AC",
+          "coordinates": {
+            "lat": 20.240903,
+            "lng": 85.758056
+          },
+          "distanceMetres": 0.0,
+          "operator": "Tata Power",
+          "page": 842,
+          "ratingsAndCountAsPrinted": [
+            "7.4",
+            "7.4",
+            "1"
+          ],
+          "rowY": 190.04
+        },
+        {
+          "connectorLabel": "Type-II AC",
+          "coordinates": {
+            "lat": 20.240903,
+            "lng": 85.758056
+          },
+          "distanceMetres": 0.0,
+          "operator": "Tata Power",
+          "page": 842,
+          "ratingsAndCountAsPrinted": [
+            "7.4",
+            "7.4",
+            "1"
+          ],
+          "rowY": 206.3
+        },
+        {
+          "connectorLabel": "Bharat DC-001",
+          "coordinates": {
+            "lat": 20.240903,
+            "lng": 85.758056
+          },
+          "distanceMetres": 0.0,
+          "operator": "Tata Power",
+          "page": 842,
+          "ratingsAndCountAsPrinted": [
+            "15",
+            "15",
+            "1"
+          ],
+          "rowY": 222.57
+        },
+        {
+          "connectorLabel": "CCS-II",
+          "coordinates": {
+            "lat": 20.241402,
+            "lng": 85.759144
+          },
+          "distanceMetres": 126.4,
+          "operator": "Tata Power",
+          "page": 843,
+          "ratingsAndCountAsPrinted": [
+            "25",
+            "25",
+            "1"
+          ],
+          "rowY": 59.91
+        },
+        {
+          "connectorLabel": "Type-II AC",
+          "coordinates": {
+            "lat": 20.241402,
+            "lng": 85.759144
+          },
+          "distanceMetres": 126.4,
+          "operator": "Tata Power",
+          "page": 843,
+          "ratingsAndCountAsPrinted": [
+            "7.4",
+            "7.4",
+            "1"
+          ],
+          "rowY": 76.17
+        },
+        {
+          "connectorLabel": "Type-II AC",
+          "coordinates": {
+            "lat": 20.241402,
+            "lng": 85.759144
+          },
+          "distanceMetres": 126.4,
+          "operator": "Tata Power",
+          "page": 843,
+          "ratingsAndCountAsPrinted": [
+            "7.4",
+            "7.4",
+            "1"
+          ],
+          "rowY": 92.43
+        }
+      ],
+      "comparisonPin": {
+        "lat": 20.240903,
+        "lng": 85.758056
+      },
+      "effectiveRetailQuote": null,
+      "id": "statiq-4176",
+      "liveAvailability": null,
+      "operatorListing": {
+        "result": "unpopulated_locator"
+      },
+      "queueMinutes": null,
+      "sourceReceipt": "statiq-4176",
+      "verifiedPublicAccess": null
+    },
+    {
+      "baselineDisposition": "listing_reference",
+      "beeNearbyCandidates": [
+        {
+          "connectorLabel": "CCS",
+          "coordinates": {
+            "lat": 19.749316,
+            "lng": 85.207598
+          },
+          "distanceMetres": 0.0,
+          "operator": "BPCL",
+          "page": 845,
+          "ratingsAndCountAsPrinted": [
+            "60",
+            "60",
+            "2"
+          ],
+          "rowY": 466.53
+        }
+      ],
+      "comparisonPin": {
+        "lat": 19.749316,
+        "lng": 85.207598
+      },
+      "effectiveRetailQuote": null,
+      "id": "bee-bpcl-balugaon",
+      "liveAvailability": null,
+      "operatorListing": {
+        "result": "registry_only"
+      },
+      "queueMinutes": null,
+      "sourceReceipt": "bee-registry",
+      "verifiedPublicAccess": null
+    },
+    {
+      "baselineDisposition": "retained_exclusion",
+      "beeNearbyCandidates": [
+        {
+          "connectorLabel": "CCS",
+          "coordinates": {
+            "lat": 19.3471,
+            "lng": 84.957948
+          },
+          "distanceMetres": 0.0,
+          "operator": "BPCL",
+          "page": 846,
+          "ratingsAndCountAsPrinted": [
+            "30",
+            "30",
+            "1"
+          ],
+          "rowY": 328.27
+        }
+      ],
+      "comparisonPin": {
+        "lat": 19.3471,
+        "lng": 84.957948
+      },
+      "effectiveRetailQuote": null,
+      "id": "statiq-7130",
+      "liveAvailability": null,
+      "operatorListing": {
+        "coordinates": {
+          "lat": 19.3471,
+          "lng": 84.957948
+        },
+        "equipment": [],
+        "listedAccess": "public",
+        "listedHours": "24 hours",
+        "result": "no_equipment_panel"
+      },
+      "queueMinutes": null,
+      "sourceReceipt": "statiq-7130",
+      "verifiedPublicAccess": null
+    },
+    {
+      "baselineDisposition": "retained_exclusion",
+      "beeNearbyCandidates": [
+        {
+          "connectorLabel": "CCS",
+          "coordinates": {
+            "lat": 15.422795,
+            "lng": 80.039515
+          },
+          "distanceMetres": 0.0,
+          "operator": "BPCL",
+          "page": 20,
+          "ratingsAndCountAsPrinted": [
+            "30",
+            "30",
+            "1"
+          ],
+          "rowY": 507.2
+        }
+      ],
+      "comparisonPin": {
+        "lat": 15.422795,
+        "lng": 80.039515
+      },
+      "effectiveRetailQuote": null,
+      "id": "statiq-7120",
+      "liveAvailability": null,
+      "operatorListing": {
+        "coordinates": {
+          "lat": 15.422795,
+          "lng": 80.039515
+        },
+        "equipment": [
+          {
+            "connectorType": "CCS2",
+            "listedPlugs": 1,
+            "listedPowerKw": 30
+          }
+        ],
+        "listedAccess": "public",
+        "listedHours": "24 hours",
+        "result": "equipment_panel"
+      },
+      "queueMinutes": null,
+      "sourceReceipt": "statiq-7120",
+      "verifiedPublicAccess": null
+    },
+    {
+      "baselineDisposition": "retained_exclusion",
+      "beeNearbyCandidates": [],
+      "comparisonPin": {
+        "lat": 17.675785,
+        "lng": 83.094776
+      },
+      "effectiveRetailQuote": null,
+      "id": "statiq-12559",
+      "liveAvailability": null,
+      "operatorListing": {
+        "coordinates": {
+          "lat": 17.675785,
+          "lng": 83.094776
+        },
+        "equipment": [
+          {
+            "connectorType": "CCS2",
+            "listedPlugs": 2,
+            "listedPowerKw": 60
+          }
+        ],
+        "listedAccess": "public",
+        "listedHours": "24 hours",
+        "result": "equipment_panel"
+      },
+      "queueMinutes": null,
+      "sourceReceipt": "statiq-12559",
+      "verifiedPublicAccess": null
+    },
+    {
+      "baselineDisposition": "retained_exclusion",
+      "beeNearbyCandidates": [],
+      "comparisonPin": {
+        "lat": 17.798115,
+        "lng": 83.353642
+      },
+      "effectiveRetailQuote": null,
+      "id": "statiq-12108",
+      "liveAvailability": null,
+      "operatorListing": {
+        "coordinates": {
+          "lat": 17.798115,
+          "lng": 83.353642
+        },
+        "equipment": [
+          {
+            "connectorType": "CCS2",
+            "listedPlugs": 2,
+            "listedPowerKw": 120
+          }
+        ],
+        "listedAccess": "public",
+        "listedHours": "24 hours",
+        "result": "equipment_panel"
+      },
+      "queueMinutes": null,
+      "sourceReceipt": "statiq-12108",
+      "verifiedPublicAccess": null
+    },
+    {
+      "baselineDisposition": "retained_exclusion",
+      "beeNearbyCandidates": [],
+      "comparisonPin": {
+        "lat": 16.482653,
+        "lng": 80.622229
+      },
+      "effectiveRetailQuote": null,
+      "id": "statiq-6950",
+      "liveAvailability": null,
+      "operatorListing": {
+        "coordinates": {
+          "lat": 16.482653,
+          "lng": 80.622229
+        },
+        "equipment": [
+          {
+            "connectorType": "Type 2",
+            "listedPlugs": 2,
+            "listedPowerKw": 22
+          }
+        ],
+        "listedAccess": "public",
+        "listedHours": "24 hours",
+        "result": "equipment_panel"
+      },
+      "queueMinutes": null,
+      "sourceReceipt": "statiq-6950",
+      "verifiedPublicAccess": null
+    }
+  ],
+  "version": "2026-11-28.1"
+}
