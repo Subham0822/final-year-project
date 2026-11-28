@@ -6,6 +6,7 @@ import sys
 from contextlib import closing
 import tempfile
 import unittest
+from uuid import uuid4
 from unittest.mock import patch
 
 from fastapi import HTTPException
@@ -18,17 +19,19 @@ class MeasuredTelemetry(unittest.TestCase):
     def setUp(self):
         folder = self.enterContext(tempfile.TemporaryDirectory())
         self.enterContext(patch.dict(os.environ, {"VOLTPATH_TELEMETRY_DIR": folder}))
-        self.route = dict(id="r", totalDriveMinutes=25, providerDriveMinutes=18,
+        self.enterContext(patch("services.platform.telemetry._now_iso", return_value="2099-01-03T00:00:00Z"))
+        self.route = dict(id="r", feasible=True, totalDriveMinutes=25, providerDriveMinutes=18,
                           totalDistanceKm=20, routeSource="google", totalTravelMinutes=30,
                           legs=[{"distanceKm": 20, "energyKwh": 4}])
         self.plan = dict(mode="fastest", vehicle={"batteryCapacityKwh": 45})
-        self.obs = dict(consent=True, source="measured", country="IN", actualLegs=[
+        self.obs = dict(journeyId="study-A-trip-1", consent=True, source="measured", country="IN", actualLegs=[
             dict(legIndex=0, departedAt="2099-01-02T10:00:00+05:30",
                  arrivedAt="2099-01-02T10:20:00+05:30", arrivalSoc=42, batteryUsedKwh=3,
                  waitMinutes=0, billedKwh=2, billedInr=50)])
 
-    def submit(self, **fields):
-        rid = log_recommendation(self.plan, {"bestRoute": self.route})
+    def submit(self, planned_at="2099-01-01T00:00:00Z", **fields):
+        with patch("services.platform.telemetry._now_iso", return_value=planned_at):
+            rid = log_recommendation(self.plan, {"bestRoute": self.route})
         payload = dict(recommendationId=rid, routeId="r", completed=True, **fields)
         gateway.feedback_outcome(payload)
         return payload
@@ -62,7 +65,7 @@ class MeasuredTelemetry(unittest.TestCase):
 
     def test_all_rows_and_unknowns(self):
         for actual in range(7):
-            self.submit(observation=self.obs, actualTravelMinutes=actual)
+            self.submit(observation={**self.obs, "journeyId": str(uuid4())}, actualTravelMinutes=actual)
         self.submit(actualTravelMinutes=100)
         self.submit(observation={**self.obs, "source": "synthetic"}, actualTravelMinutes=100)
         self.submit(observation={**self.obs, "country": "BE"}, actualTravelMinutes=100)
@@ -89,10 +92,97 @@ class MeasuredTelemetry(unittest.TestCase):
         self.assertEqual(result["excluded"], {"missingProviderDuration": 1})
         self.assertIsNone(result["drivingMinutes"]["provider"]["mae"])
 
+    def assert_excluded(self, reason):
+        sample, = training_dataset()
+        self.assertEqual(sample["evaluation"], {"eligible": False, "exclusionReason": reason})
+        summary = analytics_summary()
+        self.assertEqual(summary["tripEvaluation"], {"eligibleJourneys": 0, "excluded": {reason: 1}})
+        self.assertEqual(summary["totals"]["retrainingSamples"], 0)
+        result = benchmark([sample], timestamp("2099-01-01T00:00:00Z"))
+        self.assertEqual(result["excluded"], {reason: 1})
+        self.assertEqual(result["matchedTrips"], 0)
+
+    def test_infeasible_preview(self):
+        self.route["feasible"] = False
+        self.submit(observation=self.obs, actualTravelMinutes=10)
+        self.assert_excluded("infeasibleRoute")
+
+    def test_partial_itinerary(self):
+        self.route["stops"] = [{"station": {"id": "stop"}}]
+        self.route["legs"] *= 2
+        payload = self.submit(observation=self.obs, actualTravelMinutes=10)
+        self.assert_excluded("incompleteObservedItinerary")
+        sample, = training_dataset()
+        first, = sample["observation"]["actualLegs"]
+        next_leg = dict(legIndex=1, departedAt=first["arrivedAt"], arrivedAt="2099-01-02T10:45:00+05:30")
+        gateway.feedback_outcome({**payload, "observation": {**self.obs, "actualLegs": [next_leg, first]}})
+        self.assertEqual(analytics_summary()["tripEvaluation"]["eligibleJourneys"], 1)
+        self.assertEqual(analytics_summary()["legAccuracy"]["batteryUsedKwh"]["matchedLegs"], 1)
+
+    def test_unknown_leg_time(self):
+        partial = {"legIndex": 0, "batteryUsedKwh": 3}
+        self.submit(observation={**self.obs, "actualLegs": [partial]}, actualTravelMinutes=30)
+        self.assert_excluded("unknownChronology")
+
+    def test_overlapping_leg_times(self):
+        self.route["stops"] = [{"station": {"id": "stop"}}]
+        self.route["legs"] *= 2
+        first, = self.obs["actualLegs"]
+        self.submit(observation={**self.obs, "actualLegs": [first, {**first, "legIndex": 1}]})
+        self.assert_excluded("invalidLegChronology")
+
+    def test_missing_feasibility(self):
+        self.route.pop("feasible")
+        self.submit(observation=self.obs, actualTravelMinutes=30)
+        self.assert_excluded("unknownFeasibility")
+
+    def test_postdeparture_plan(self):
+        self.submit(planned_at="2099-01-02T10:01:00+05:30", observation=self.obs)
+        self.assert_excluded("planNotBeforeDeparture")
+
+    def test_unknown_planning_time(self):
+        self.submit(planned_at="2099-01-01T00:00:00", observation=self.obs)
+        self.assert_excluded("unknownChronology")
+
+    def test_observed_after_submission(self):
+        leg = {**self.obs["actualLegs"][0], "arrivedAt": "2099-01-04T00:00:00Z"}
+        self.submit(observation={**self.obs, "actualLegs": [leg]})
+        self.assert_excluded("observationAfterSubmission")
+
+    def test_duplicate_across_plans_and_retry(self):
+        first = self.submit(observation=self.obs, actualTravelMinutes=29)
+        second = self.submit(planned_at="2099-01-01T01:00:00Z", observation=self.obs, actualTravelMinutes=10)
+        gateway.feedback_outcome(first)
+        result = analytics_summary()
+        self.assertEqual(result["tripEvaluation"], {"eligibleJourneys": 1, "excluded": {"duplicateJourney": 1}})
+        self.assertEqual(result["predictionAccuracy"]["travelMinutesMae"], 1)
+        samples = training_dataset()
+        self.assertEqual([s["recommendationId"] for s in samples if s["evaluation"]["eligible"]],
+                         [first["recommendationId"]])
+        for rows in (samples, samples[::-1]):
+            score = benchmark(rows, timestamp("2099-01-01T00:00:00Z"))
+            self.assertEqual(score["matchedTrips"], 1)
+            self.assertEqual(score["excluded"], {"duplicateJourney": 1})
+        with self.assertRaises(HTTPException):
+            gateway.feedback_outcome({**second, "observation": {**self.obs, "journeyId": "different"}})
+        self.assertEqual(training_dataset(), samples)
+
+    def test_unknown_identity_and_energy(self):
+        legacy_obs = {k: v for k, v in self.obs.items() if k != "journeyId"}
+        self.route["legs"] = [{"distanceKm": 20}]
+        payload = self.submit(observation=legacy_obs)
+        self.assert_excluded("unknownJourneyId")
+        gateway.feedback_outcome({**payload, "observation": self.obs})
+        sample, = training_dataset()
+        self.assertTrue(sample["evaluation"]["eligible"])
+        self.assertIsNone(sample["plannedLegs"][0]["energyKwh"])
+        self.assertEqual(analytics_summary()["legAccuracy"]["batteryUsedKwh"], {"matchedLegs": 0, "mae": None})
+
     def test_legacy_database(self):
         payload = self.submit(actualTravelMinutes=0)
         with closing(sqlite3.connect(_storage_file())) as conn, conn:
             conn.execute("DROP TABLE outcome_observations")
+            conn.execute("DROP TABLE journey_bindings")
         sample, = training_dataset()
         self.assertIsNone(sample["observation"])
         self.assertEqual(sample["recommendationId"], payload["recommendationId"])
