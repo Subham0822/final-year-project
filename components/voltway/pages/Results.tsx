@@ -235,7 +235,7 @@ export const Results = () => {
           )}
           {routes.some(route => route.feasible === true && route.chargingStops.length > 0) && (
             <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">
-              Current port availability and operator rates are unknown for these route estimates. Port counts, wait times and rates below are simulated.
+              Current port availability and operator rates are unknown for these route estimates. Free-port counts, wait times and rates below are simulated.
             </p>
           )}
 
@@ -332,6 +332,7 @@ export const Results = () => {
                         {r.chargingStops.map(stop => (
                           <li key={stop.id}>
                             <span className="font-semibold text-slate-700">{stop.name}</span>
+                            {stop.isSynthetic && <span className="block">Synthetic station</span>}
                             {stop.listingVerifiedAt && <span className="block">Listing verified · {stop.listingVerifiedAt.slice(0, 10)}</span>}
                             {stop.forecast?.availablePorts != null && (
                               <span className="block">Simulated availability · {stop.forecast.availablePorts} free {stop.forecast.availablePorts === 1 ? 'port' : 'ports'}</span>
@@ -570,17 +571,17 @@ export const Results = () => {
                               </div>
                               <div className="flex flex-col">
                                  <h5 className="text-xs font-bold text-slate-900 leading-tight">{s.name}</h5>
-                                 <span className="text-[10px] text-slate-500">Stop #{idx + 1} • Fast Charger</span>
+                                 <span className="text-[10px] text-slate-500">Stop #{idx + 1}{s.isSynthetic && " · Synthetic station"}</span>
                               </div>
                            </div>
                            <div className="grid grid-cols-2 gap-2 text-xs">
                               <div>
-                                 <span className="text-[10px] text-slate-400 block font-medium">Power Output</span>
-                                 <span className="font-bold text-slate-900">{s.speedKW || 250} kW</span>
+                                 <span className="text-[10px] text-slate-400 block font-medium">Listed peak power</span>
+                                 <span className="font-bold text-slate-900">{s.listedPowerKW ? `${s.listedPowerKW} kW` : "Unknown"}</span>
                               </div>
                               <div>
                                  <span className="text-[10px] text-slate-400 block font-medium">Connector</span>
-                                 <span className="font-bold text-slate-900">CCS-2</span>
+                                 <span className="font-bold text-slate-900">{s.connectorType}</span>
                               </div>
                            </div>
                            <button 

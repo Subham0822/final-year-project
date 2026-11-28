@@ -13,6 +13,8 @@ export interface Station {
   location: Location;
   connectorType: string;
   speedKW: number;
+  listedPowerKW?: number | null;
+  isSynthetic?: boolean;
   listingVerifiedAt?: string | null;
   status: 'available' | 'busy' | 'offline' | 'unknown';
   waitMinutes?: number;

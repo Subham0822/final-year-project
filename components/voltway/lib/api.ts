@@ -23,9 +23,11 @@ type BackendStation = {
   coordinates?: { lat: number; lng: number };
   location?: { lat: number; lng: number };
   connectorType?: string;
-  chargerType?: string;
+  connectorTypes?: string[] | null;
   maxPowerKw?: number;
   speedKW?: number;
+  sourcePowerKw?: number | null;
+  dataSource?: string | null;
   verified_at?: string | null;
 };
 
@@ -66,15 +68,18 @@ type BackendRecommendation = {
   fallback?: boolean;
 };
 
-function mapStation(station: BackendStation): Station {
+function mapStation(station: BackendStation, requestedConnector?: string): Station {
   const location = station.location || station.coordinates || { lat: 0, lng: 0 };
 
   return {
     id: station.id,
     name: station.name,
     location,
-    connectorType: station.connectorType || station.chargerType || "CCS2",
-    speedKW: station.speedKW || station.maxPowerKw || 0,
+    connectorType: station.connectorTypes?.find(connector => connector === requestedConnector)
+      || station.connectorType || "Unknown",
+    speedKW: station.speedKW ?? station.maxPowerKw ?? 0,
+    listedPowerKW: station.sourcePowerKw,
+    isSynthetic: station.dataSource === "synthetic",
     listingVerifiedAt: station.verified_at,
     status: "unknown"
   };
@@ -89,11 +94,13 @@ function formatMinutes(minutes: number) {
 function mapRoute(
   option: BackendRouteOption,
   feasible: boolean | undefined,
-  recommendationId?: string,
-  recommendationFallback = false
+  recommendationId: string | undefined,
+  recommendationFallback: boolean,
+  plan: RouteRequest
 ): Route {
   return {
     id: option.id,
+    plan,
     finalSoc: option.finalSoc,
     roadLegs: option.roadLegs,
     roadSource: option.routeSource,
@@ -109,7 +116,7 @@ function mapRoute(
     waitMinutes: option.totalWaitMinutes,
     cost: `₹${Math.round(option.totalChargingCost)}`,
     chargingStops: option.stops.map(({ station, chargingMinutes, waitMinutes, arrivalSoc, departureSoc, forecast }) => ({
-      ...mapStation(station),
+      ...mapStation(station, plan.vehicle?.connectorType),
       waitMinutes,
       stopDuration: `${Math.round(chargingMinutes)}m`,
       SoCAtArrival: `${arrivalSoc}`,
@@ -144,7 +151,7 @@ function mapRecommendation(payload: BackendRecommendation, plan: RouteRequest): 
       if (route.id === payload.bestRoute?.id) {
         feasible = payload.feasible === false ? false : feasible ?? payload.feasible;
       }
-      return { ...mapRoute(route, feasible, payload.recommendationId, recommendationFallback), plan, blockingGap: feasible === false ? payload.blockingGap : undefined };
+      return { ...mapRoute(route, feasible, payload.recommendationId, recommendationFallback, plan), blockingGap: feasible === false ? payload.blockingGap : undefined };
     }),
   };
 }
@@ -154,14 +161,15 @@ export const api = {
     const res = await fetch(`${API_BASE}/stations`);
     const data = await handleResponse<{ stations: BackendStation[] } | BackendStation[]>(res);
     const stations = Array.isArray(data) ? data : data.stations;
-    return (stations || []).map(mapStation);
+    return (stations || []).map(station => mapStation(station));
   },
 
   getNearbyStations: async (lat: number, lng: number): Promise<Station[]> => {
     const res = await fetch(`${API_BASE}/stations/nearby?lat=${lat}&lng=${lng}`);
-    const data = await handleResponse<{ stations: BackendStation[] } | BackendStation[]>(res);
-    const stations = Array.isArray(data) ? data : data.stations;
-    return (stations || []).map(mapStation);
+    type NearbyEntry = { station: BackendStation } | BackendStation;
+    const data = await handleResponse<{ stations: NearbyEntry[] } | NearbyEntry[]>(res);
+    const entries = Array.isArray(data) ? data : data.stations;
+    return (entries || []).map(entry => mapStation("station" in entry ? entry.station : entry));
   },
 
   recommendRoute: async (request: RouteRequest): Promise<{ routes: Route[]; recommendationId?: string }> => {

@@ -291,6 +291,7 @@ def normalize_station(
             "sourceReference": conn.get("Reference"),
             "sourceAmps": positive_number(conn.get("Amps")),
             "sourceVoltage": positive_number(conn.get("Voltage")),
+            **({"sourceComments": conn["Comments"]} if conn.get("Comments") else {}),
         })
     connector_types = list(dict.fromkeys(
         item["connectorType"] for item in equipment if item["connectorType"] != "Unknown"
@@ -470,7 +471,10 @@ def duplicate_key(raw: dict[str, Any], station: dict[str, Any]) -> tuple[Any, ..
         return None
     # Ignore only record-local IDs and timestamps. Distinct references,
     # equipment configurations, access conditions or reported states stay separate.
-    equipment = tuple(sorted(json.dumps(row, sort_keys=True) for row in station["equipment"]))
+    equipment = tuple(sorted(
+        json.dumps({key: value for key, value in row.items() if key != "ID"}, sort_keys=True)
+        for row in raw["Connections"]
+    ))
     return (
         address["Latitude"], address["Longitude"],
         *(str(address.get(key) or "").strip().casefold() for key in (
@@ -478,7 +482,7 @@ def duplicate_key(raw: dict[str, Any], station: dict[str, Any]) -> tuple[Any, ..
             "Postcode", "ContactTelephone1", "ContactTelephone2", "RelatedURL",
         )),
         raw.get("OperatorID"), station["operator"],
-        raw.get("DataProviderID"), raw.get("DataProvidersReference"),
+        raw.get("DataProviderID"), raw.get("DataProvidersReference"), raw.get("OperatorsReference"),
         raw.get("GeneralComments"), raw.get("UsageTypeID"), raw.get("UsageCost"),
         raw.get("NumberOfPoints"), raw.get("StatusTypeID"), raw.get("SubmissionStatusTypeID"),
         equipment,
@@ -525,6 +529,12 @@ def build_catalog(
         existing = unique_equipment.get(key) if key is not None else None
         if existing:
             existing["sourceIds"].extend(station["sourceIds"])
+            existing.setdefault("sourceAliases", []).append({
+                "sourceId": station["id"],
+                "sourceUrl": station["sourceUrl"],
+                "sourceVerifiedAt": station["sourceVerifiedAt"],
+                "statusUpdatedAt": station["statusUpdatedAt"],
+            })
             continue
         if key is not None:
             unique_equipment[key] = station

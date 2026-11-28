@@ -10,6 +10,8 @@ from scripts.import_ocm_stations import (
     parse_usage_cost,
     quarantine_reason,
 )
+from services.data_service.main import station_by_id, stations_network_summary
+from services.platform.forecasting import forecast_station
 from services.platform.repository import get_station, load_dataset_payload, load_stations
 
 
@@ -68,6 +70,10 @@ def test_colocated_hardware_with_different_ratings_stays_distinct():
     assert duplicate_key(first, normalize(first)) == duplicate_key(
         first | {"ID": 125}, normalize(first | {"ID": 125}),
     )
+    notes = first | {"Connections": [first["Connections"][0] | {"Comments": "Power Shared"}]}
+    assert duplicate_key(first, normalize(first)) != duplicate_key(notes, normalize(notes))
+    other_operator_ref = first | {"OperatorsReference": "different EVSE"}
+    assert duplicate_key(first, normalize(first)) != duplicate_key(other_operator_ref, normalize(other_operator_ref))
     first["AddressInfo"]["Longitude"] = 11
     assert quarantine_reason(first, normalize(first)) == "outside_india_coordinate_envelope"
 
@@ -78,7 +84,11 @@ def test_bundled_catalog_keeps_aliases_and_supports_existing_dataset_paths(monke
         monkeypatch.setenv("STATION_DATASET_PATH", str(data_dir / "stations.ocm.india.json"))
         load_dataset_payload.cache_clear()
         load_stations.cache_clear()
-        assert get_station("ocm-474467").id == "ocm-474466"
+        alias = station_by_id("ocm-474467")["station"]
+        assert alias["id"] == "ocm-474466"
+        assert alias["verified_at"] == "2026-01-22T13:43:00Z"
+        assert alias["sourceAliases"][0]["sourceVerifiedAt"] == "2026-01-22T13:44:00Z"
+        assert alias["equipment"][0]["sourceComments"] == "Power Shared"
         assert get_station("zeon-kolar-highway-star").id == "ocm-308879"
         assert get_station("ocm-301542") is None
         assert get_station("statiq-8337").sourcePowerKw == 180
@@ -87,6 +97,18 @@ def test_bundled_catalog_keeps_aliases_and_supports_existing_dataset_paths(monke
         load_dataset_payload.cache_clear()
         load_stations.cache_clear()
         assert len(load_stations()) == 69
+        fixture = get_station("st-delhi-01")
+        assert fixture.dataSource == "synthetic"
+        summary = stations_network_summary(lat=28.63, lng=77.22, radius_km=10, connector_type="CCS2")
+        assert summary["isSynthetic"] is True
+        assert summary["live"] is False
+        assert summary["provider"] == "Synthetic station fixture"
+        assert station_by_id(fixture.id)["planningPriceBasis"] == "synthetic"
+        forecast = forecast_station(fixture, datetime(2026, 11, 28, tzinfo=UTC), 0)
+        assert forecast["planningPriceBasis"] == "synthetic"
+        assert forecast["priceSource"] == "synthetic"
+        assert forecast["observedPricePerKwh"] is None
+        assert forecast["planningPricePerKwh"] == forecast["currentPricePerKwh"] == 22
     finally:
         load_dataset_payload.cache_clear()
         load_stations.cache_clear()

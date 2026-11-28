@@ -54,6 +54,15 @@ class Station:
     listingEvidence: list[dict[str, Any]] | None = None
 
     verified_at: str | None = None
+    sourceAliases: list[dict[str, Any]] | None = None
+
+    @property
+    def planning_price_basis(self) -> str:
+        if self.dataSource == "synthetic":
+            return "synthetic"
+        if self.sourcePricePerKwh is not None or self.priceSource == "source":
+            return "historical_source"
+        return "estimate"
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -76,9 +85,11 @@ def load_dataset_payload() -> dict[str, Any]:
     file_path = _station_file()
     raw = json.loads(file_path.read_text(encoding="utf-8"))
     if isinstance(raw, list):
+        is_synthetic = file_path == Path(__file__).resolve().parents[2] / "data" / "stations.synthetic.json"
         return {
             "metadata": {
-                "provider": "Seed Dataset",
+                "provider": "Synthetic station fixture" if is_synthetic else "Seed Dataset",
+                "isSynthetic": is_synthetic,
                 "source": str(file_path.name),
                 "totalImported": len(raw),
                 "isRealtime": False,
@@ -96,10 +107,13 @@ def get_dataset_metadata() -> dict[str, Any]:
 def load_stations() -> tuple[Station, ...]:
     payload = load_dataset_payload()
     items = payload.get("stations", [])
+    is_synthetic = payload.get("metadata", {}).get("isSynthetic") is True
     valid_fields = set(Station.__annotations__.keys())
     cleaned_stations = []
     for item in items:
         station_kwargs = {k: v for k, v in item.items() if k in valid_fields}
+        if is_synthetic:
+            station_kwargs["dataSource"] = "synthetic"
         # The primary source date concerns the listing only. Matched operator
         # listings retain their independent checkedAt dates in listingEvidence.
         primary_review = next((e.get("checkedAt") for e in item.get("listingEvidence") or []

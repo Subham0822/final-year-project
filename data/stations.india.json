@@ -2500,7 +2500,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Free for Tata Nexon owners"
         }
       ],
       "sourcePowerKw": 22.0,
@@ -4032,7 +4033,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": "Hari Group",
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "30KW CCS2 DC FAST CHARGER"
         }
       ],
       "sourcePowerKw": 30.0,
@@ -4862,7 +4864,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Use KeMapp to charge"
         }
       ],
       "sourcePowerKw": 30.0,
@@ -11352,7 +11355,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": "Powerbank",
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "p"
         }
       ],
       "sourcePowerKw": 30.0,
@@ -44354,7 +44358,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": 16.0,
-          "sourceVoltage": 400.0
+          "sourceVoltage": 400.0,
+          "sourceComments": "Operated by Statiq"
         }
       ],
       "sourcePowerKw": 60.0,
@@ -74897,7 +74902,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing. "
         }
       ],
       "sourcePowerKw": 120.0,
@@ -75950,7 +75956,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": 15.0,
-          "sourceVoltage": 230.0
+          "sourceVoltage": 230.0,
+          "sourceComments": "15Amp wall socket - BS1363"
         }
       ],
       "sourcePowerKw": 30.0,
@@ -76540,7 +76547,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         }
       ],
       "sourcePowerKw": 60.0,
@@ -76643,7 +76651,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         }
       ],
       "sourcePowerKw": 40.0,
@@ -78081,7 +78090,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         }
       ],
       "sourcePowerKw": 60.0,
@@ -78616,7 +78626,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing. "
         }
       ],
       "sourcePowerKw": 60.0,
@@ -79288,7 +79299,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing. "
         }
       ],
       "sourcePowerKw": 60.0,
@@ -79919,7 +79931,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing."
         }
       ],
       "sourcePowerKw": 60.0,
@@ -80344,7 +80357,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing. "
         }
       ],
       "sourcePowerKw": 60.0,
@@ -80756,7 +80770,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing. "
         },
         {
           "connectorType": "CCS2",
@@ -81091,7 +81106,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing. "
         }
       ],
       "sourcePowerKw": 60.0,
@@ -81194,7 +81210,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing. "
         },
         {
           "connectorType": "CCS2",
@@ -81207,7 +81224,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing. "
         },
         {
           "connectorType": "CCS2",
@@ -81323,7 +81341,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing. "
         }
       ],
       "sourcePowerKw": 60.0,
@@ -81529,7 +81548,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing. "
         }
       ],
       "sourcePowerKw": 60.0,
@@ -81838,7 +81858,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing. "
         }
       ],
       "sourcePowerKw": 60.0,
@@ -82044,7 +82065,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing. "
         }
       ],
       "sourcePowerKw": 60.0,
@@ -82147,7 +82169,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing. "
         },
         {
           "connectorType": "CCS2",
@@ -82263,7 +82286,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing. "
         },
         {
           "connectorType": "CCS2",
@@ -82276,7 +82300,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing. "
         }
       ],
       "sourcePowerKw": 120.0,
@@ -82688,7 +82713,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing. "
         }
       ],
       "sourcePowerKw": 60.0,
@@ -83128,7 +83154,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         }
       ],
       "sourcePowerKw": 60.0,
@@ -83232,7 +83259,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         },
         {
           "connectorType": "Type 2",
@@ -83465,7 +83493,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         },
         {
           "connectorType": "CCS2",
@@ -84006,7 +84035,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         }
       ],
       "sourcePowerKw": 60.0,
@@ -84109,7 +84139,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         },
         {
           "connectorType": "CCS2",
@@ -84328,7 +84359,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         }
       ],
       "sourcePowerKw": 180.0,
@@ -84663,7 +84695,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         }
       ],
       "sourcePowerKw": 60.0,
@@ -84985,7 +85018,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         }
       ],
       "sourcePowerKw": 60.0,
@@ -85088,7 +85122,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing."
         }
       ],
       "sourcePowerKw": 60.0,
@@ -88027,7 +88062,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "60kW shared power."
         }
       ],
       "sourcePowerKw": 60.0,
@@ -89443,7 +89479,8 @@
           "sourceStatusTypeId": 30,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power shared."
         }
       ],
       "sourcePowerKw": 60.0,
@@ -89540,7 +89577,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power shared."
         },
         {
           "connectorType": "Wall Outlet",
@@ -90006,7 +90044,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power shared."
         }
       ],
       "sourcePowerKw": 60.0,
@@ -90111,7 +90150,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power shared."
         },
         {
           "connectorType": "CCS2",
@@ -90255,7 +90295,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power shared"
         },
         {
           "connectorType": "Type 2",
@@ -90722,7 +90763,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power shared"
         },
         {
           "connectorType": "Wall Outlet",
@@ -91787,7 +91829,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power shared"
         }
       ],
       "sourcePowerKw": 60.0,
@@ -91891,7 +91934,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power shared"
         },
         {
           "connectorType": "Wall Outlet",
@@ -92824,7 +92868,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power shared."
         }
       ],
       "sourcePowerKw": 60.0,
@@ -92920,7 +92965,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power shared."
         }
       ],
       "sourcePowerKw": 40.0,
@@ -93862,7 +93908,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power shared."
         }
       ],
       "sourcePowerKw": 60.0,
@@ -94108,7 +94155,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared. "
         }
       ],
       "sourcePowerKw": 60.0,
@@ -94458,7 +94506,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power shared"
         }
       ],
       "sourcePowerKw": 60.0,
@@ -94775,7 +94824,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power shared"
         },
         {
           "connectorType": "Type 2",
@@ -94904,7 +94954,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         },
         {
           "connectorType": "CCS2",
@@ -94917,7 +94968,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         }
       ],
       "sourcePowerKw": 60.0,
@@ -95022,7 +95074,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power shared"
         },
         {
           "connectorType": "Type 2",
@@ -95616,7 +95669,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power shared."
         }
       ],
       "sourcePowerKw": 60.0,
@@ -95864,7 +95918,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power shared."
         }
       ],
       "sourcePowerKw": 60.0,
@@ -96959,7 +97014,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power shared."
         }
       ],
       "sourcePowerKw": 60.0,
@@ -97980,7 +98036,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power shared."
         }
       ],
       "sourcePowerKw": 60.0,
@@ -98083,7 +98140,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing."
         }
       ],
       "sourcePowerKw": 50.0,
@@ -98832,7 +98890,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing."
         }
       ],
       "sourcePowerKw": 60.0,
@@ -99038,7 +99097,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing"
         }
       ],
       "sourcePowerKw": 60.0,
@@ -99141,7 +99201,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing."
         }
       ],
       "sourcePowerKw": 60.0,
@@ -99245,7 +99306,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing."
         },
         {
           "connectorType": "Wall Outlet",
@@ -99871,7 +99933,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing."
         }
       ],
       "sourcePowerKw": 60.0,
@@ -99974,7 +100037,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing."
         }
       ],
       "sourcePowerKw": 60.0,
@@ -101273,7 +101337,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing."
         }
       ],
       "sourcePowerKw": 60.0,
@@ -101378,7 +101443,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing."
         },
         {
           "connectorType": "Type 2",
@@ -102092,7 +102158,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing."
         }
       ],
       "sourcePowerKw": 60.0,
@@ -102197,7 +102264,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing."
         },
         {
           "connectorType": "GB/T",
@@ -102326,7 +102394,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing."
         }
       ],
       "sourcePowerKw": 60.0,
@@ -102676,7 +102745,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing."
         }
       ],
       "sourcePowerKw": 60.0,
@@ -103361,7 +103431,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power shared."
         }
       ],
       "sourcePowerKw": 60.0,
@@ -103464,7 +103535,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power shared."
         }
       ],
       "sourcePowerKw": 60.0,
@@ -104255,7 +104327,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power shared."
         }
       ],
       "sourcePowerKw": 60.0,
@@ -106088,7 +106161,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing."
         }
       ],
       "sourcePowerKw": 60.0,
@@ -106192,7 +106266,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing."
         },
         {
           "connectorType": "CCS2",
@@ -106205,7 +106280,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing."
         },
         {
           "connectorType": "Type 2",
@@ -106754,7 +106830,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing."
         }
       ],
       "sourcePowerKw": 60.0,
@@ -106858,7 +106935,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing."
         },
         {
           "connectorType": "CCS2",
@@ -106987,7 +107065,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing."
         }
       ],
       "sourcePowerKw": 60.0,
@@ -107090,7 +107169,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing."
         }
       ],
       "sourcePowerKw": 60.0,
@@ -107442,7 +107522,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing."
         },
         {
           "connectorType": "CCS2",
@@ -108430,7 +108511,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing."
         },
         {
           "connectorType": "Type 2",
@@ -109013,7 +109095,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing."
         }
       ],
       "sourcePowerKw": 60.0,
@@ -109776,7 +109859,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing"
         }
       ],
       "sourcePowerKw": 60.0,
@@ -110601,7 +110685,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing."
         },
         {
           "connectorType": "Wall Outlet",
@@ -111467,7 +111552,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing."
         },
         {
           "connectorType": "Wall Outlet",
@@ -112011,7 +112097,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing."
         },
         {
           "connectorType": "Type 2",
@@ -112361,7 +112448,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing."
         },
         {
           "connectorType": "Wall Outlet",
@@ -112478,7 +112566,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power shared."
         },
         {
           "connectorType": "Type 2",
@@ -112594,7 +112683,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power shared."
         },
         {
           "connectorType": "CCS2",
@@ -113164,7 +113254,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing."
         }
       ],
       "sourcePowerKw": 60.0,
@@ -113267,7 +113358,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing."
         }
       ],
       "sourcePowerKw": 60.0,
@@ -113371,7 +113463,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing."
         },
         {
           "connectorType": "Wall Outlet",
@@ -113488,7 +113581,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing."
         },
         {
           "connectorType": "CCS2",
@@ -113501,7 +113595,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing."
         },
         {
           "connectorType": "Type 2",
@@ -113721,7 +113816,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing"
         },
         {
           "connectorType": "CCS2",
@@ -113851,7 +113947,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing."
         },
         {
           "connectorType": "Wall Outlet",
@@ -114187,7 +114284,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing."
         }
       ],
       "sourcePowerKw": 60.0,
@@ -114393,7 +114491,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing."
         }
       ],
       "sourcePowerKw": 80.0,
@@ -114599,7 +114698,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing."
         }
       ],
       "sourcePowerKw": 80.0,
@@ -114806,7 +114906,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing."
         },
         {
           "connectorType": "Wall Outlet",
@@ -114923,7 +115024,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing."
         },
         {
           "connectorType": "CCS2",
@@ -114936,7 +115038,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing."
         },
         {
           "connectorType": "Wall Outlet",
@@ -115156,7 +115259,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing"
         },
         {
           "connectorType": "CCS2",
@@ -115285,7 +115389,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing."
         }
       ],
       "sourcePowerKw": 60.0,
@@ -115739,7 +115844,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing."
         }
       ],
       "sourcePowerKw": 60.0,
@@ -115842,7 +115948,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing."
         }
       ],
       "sourcePowerKw": 60.0,
@@ -116063,7 +116170,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing."
         },
         {
           "connectorType": "Wall Outlet",
@@ -116179,7 +116287,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing."
         }
       ],
       "sourcePowerKw": 60.0,
@@ -116283,7 +116392,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing "
         },
         {
           "connectorType": "CCS2",
@@ -116619,7 +116729,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing."
         },
         {
           "connectorType": "Wall Outlet",
@@ -117058,7 +117169,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing."
         }
       ],
       "sourcePowerKw": 80.0,
@@ -117602,7 +117714,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing."
         },
         {
           "connectorType": "Wall Outlet",
@@ -118145,7 +118258,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing."
         },
         {
           "connectorType": "Wall Outlet",
@@ -118935,7 +119049,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing "
         },
         {
           "connectorType": "CCS2",
@@ -119403,7 +119518,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing "
         },
         {
           "connectorType": "Type 2",
@@ -119753,7 +119869,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing "
         },
         {
           "connectorType": "Wall Outlet",
@@ -119973,7 +120090,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing."
         },
         {
           "connectorType": "Wall Outlet",
@@ -120103,7 +120221,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing"
         },
         {
           "connectorType": "Wall Outlet",
@@ -120805,7 +120924,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing "
         },
         {
           "connectorType": "Wall Outlet",
@@ -121244,7 +121364,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing."
         }
       ],
       "sourcePowerKw": 80.0,
@@ -121466,7 +121587,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power shared."
         },
         {
           "connectorType": "CCS2",
@@ -121479,7 +121601,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power shared."
         },
         {
           "connectorType": "Type 2",
@@ -121829,7 +121952,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing."
         },
         {
           "connectorType": "Wall Outlet",
@@ -123209,7 +123333,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing."
         }
       ],
       "sourcePowerKw": 60.0,
@@ -124294,7 +124419,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing. "
         }
       ],
       "sourcePowerKw": 60.0,
@@ -124603,7 +124729,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing. "
         }
       ],
       "sourcePowerKw": 60.0,
@@ -124926,7 +125053,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing. "
         }
       ],
       "sourcePowerKw": 60.0,
@@ -125873,7 +126001,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing."
         }
       ],
       "sourcePowerKw": 60.0,
@@ -126814,7 +126943,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing."
         }
       ],
       "sourcePowerKw": 60.0,
@@ -127020,7 +127150,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power sharing "
         }
       ],
       "sourcePowerKw": 60.0,
@@ -127532,7 +127663,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": "",
           "sourceAmps": null,
-          "sourceVoltage": 400.0
+          "sourceVoltage": 400.0,
+          "sourceComments": "Reliability maybe questionable"
         }
       ],
       "sourcePowerKw": 25.0,
@@ -130324,7 +130456,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Resort has decent food and washrooms"
         }
       ],
       "sourcePowerKw": 60.0,
@@ -130922,7 +131055,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Charge 2 Vehicle at a time. Power sharing"
         },
         {
           "connectorType": "CCS2",
@@ -130935,7 +131069,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Charge 2 Vehicle at a time. Power sharing"
         },
         {
           "connectorType": "Type 2",
@@ -133647,7 +133782,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": "",
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared."
         }
       ],
       "sourcePowerKw": 90.0,
@@ -133743,7 +133879,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         }
       ],
       "sourcePowerKw": 80.0,
@@ -133935,7 +134072,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         }
       ],
       "sourcePowerKw": 90.0,
@@ -134000,7 +134138,15 @@
         "reliabilityScore": "derived",
         "amenityScore": "derived",
         "dataSource": "metadata"
-      }
+      },
+      "sourceAliases": [
+        {
+          "sourceId": "ocm-474467",
+          "sourceUrl": "https://openchargemap.org/site/poi/details/474467",
+          "sourceVerifiedAt": "2026-01-22T13:44:00Z",
+          "statusUpdatedAt": "2026-01-22T13:44:00Z"
+        }
+      ]
     },
     {
       "id": "ocm-474468",
@@ -134033,7 +134179,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         },
         {
           "connectorType": "Type 2",
@@ -134142,7 +134289,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         }
       ],
       "sourcePowerKw": 50.0,
@@ -134443,7 +134591,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         }
       ],
       "sourcePowerKw": 90.0,
@@ -134508,7 +134657,15 @@
         "reliabilityScore": "derived",
         "amenityScore": "derived",
         "dataSource": "metadata"
-      }
+      },
+      "sourceAliases": [
+        {
+          "sourceId": "ocm-474474",
+          "sourceUrl": "https://openchargemap.org/site/poi/details/474474",
+          "sourceVerifiedAt": "2026-01-22T14:09:00Z",
+          "statusUpdatedAt": "2026-01-22T14:09:00Z"
+        }
+      ]
     },
     {
       "id": "ocm-474475",
@@ -134924,7 +135081,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         }
       ],
       "sourcePowerKw": 80.0,
@@ -135020,7 +135178,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         }
       ],
       "sourcePowerKw": 60.0,
@@ -135116,7 +135275,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         }
       ],
       "sourcePowerKw": 90.0,
@@ -135308,7 +135468,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         }
       ],
       "sourcePowerKw": 60.0,
@@ -135404,7 +135565,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         }
       ],
       "sourcePowerKw": 40.0,
@@ -135500,7 +135662,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         }
       ],
       "sourcePowerKw": 60.0,
@@ -135980,7 +136143,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         }
       ],
       "sourcePowerKw": 90.0,
@@ -136076,7 +136240,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         }
       ],
       "sourcePowerKw": 80.0,
@@ -136268,7 +136433,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         }
       ],
       "sourcePowerKw": 60.0,
@@ -136748,7 +136914,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         },
         {
           "connectorType": "CCS2",
@@ -136761,7 +136928,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         }
       ],
       "sourcePowerKw": 60.0,
@@ -136858,7 +137026,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         },
         {
           "connectorType": "Type 2",
@@ -137063,7 +137232,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Sharing"
         }
       ],
       "sourcePowerKw": 50.0,
@@ -137255,7 +137425,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Sharing"
         }
       ],
       "sourcePowerKw": 40.0,
@@ -137543,7 +137714,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         }
       ],
       "sourcePowerKw": 60.0,
@@ -137639,7 +137811,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Sharing"
         }
       ],
       "sourcePowerKw": 60.0,
@@ -137735,7 +137908,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         }
       ],
       "sourcePowerKw": 45.0,
@@ -137831,7 +138005,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         }
       ],
       "sourcePowerKw": 60.0,
@@ -138215,7 +138390,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         }
       ],
       "sourcePowerKw": 60.0,
@@ -138311,7 +138487,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Sharing"
         }
       ],
       "sourcePowerKw": 60.0,
@@ -138407,7 +138584,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         }
       ],
       "sourcePowerKw": 60.0,
@@ -138503,7 +138681,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Sharing"
         }
       ],
       "sourcePowerKw": 90.0,
@@ -138695,7 +138874,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         }
       ],
       "sourcePowerKw": 60.0,
@@ -139079,7 +139259,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Sharing"
         }
       ],
       "sourcePowerKw": 60.0,
@@ -139271,7 +139452,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         }
       ],
       "sourcePowerKw": 40.0,
@@ -139463,7 +139645,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         }
       ],
       "sourcePowerKw": 40.0,
@@ -139559,7 +139742,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Very good to interchange"
         }
       ],
       "sourcePowerKw": 120.0,
@@ -141144,7 +141328,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         }
       ],
       "sourcePowerKw": 60.0,
@@ -141432,7 +141617,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         }
       ],
       "sourcePowerKw": 80.0,
@@ -141528,7 +141714,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         }
       ],
       "sourcePowerKw": 60.0,
@@ -141816,7 +142003,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         }
       ],
       "sourcePowerKw": 60.0,
@@ -148119,7 +148307,21 @@
         "reliabilityScore": "derived",
         "amenityScore": "derived",
         "dataSource": "metadata"
-      }
+      },
+      "sourceAliases": [
+        {
+          "sourceId": "ocm-479082",
+          "sourceUrl": "https://openchargemap.org/site/poi/details/479082",
+          "sourceVerifiedAt": "2026-03-01T09:25:00Z",
+          "statusUpdatedAt": "2026-03-01T09:25:00Z"
+        },
+        {
+          "sourceId": "ocm-479173",
+          "sourceUrl": "https://openchargemap.org/site/poi/details/479173",
+          "sourceVerifiedAt": "2026-03-01T09:26:00Z",
+          "statusUpdatedAt": "2026-03-01T09:26:00Z"
+        }
+      ]
     },
     {
       "id": "ocm-479063",
@@ -148313,7 +148515,21 @@
         "reliabilityScore": "derived",
         "amenityScore": "derived",
         "dataSource": "metadata"
-      }
+      },
+      "sourceAliases": [
+        {
+          "sourceId": "ocm-479153",
+          "sourceUrl": "https://openchargemap.org/site/poi/details/479153",
+          "sourceVerifiedAt": "2026-03-01T09:26:00Z",
+          "statusUpdatedAt": "2026-03-01T09:26:00Z"
+        },
+        {
+          "sourceId": "ocm-479155",
+          "sourceUrl": "https://openchargemap.org/site/poi/details/479155",
+          "sourceVerifiedAt": "2026-03-01T09:26:00Z",
+          "statusUpdatedAt": "2026-03-01T09:26:00Z"
+        }
+      ]
     },
     {
       "id": "ocm-479065",
@@ -148602,7 +148818,15 @@
         "reliabilityScore": "derived",
         "amenityScore": "derived",
         "dataSource": "metadata"
-      }
+      },
+      "sourceAliases": [
+        {
+          "sourceId": "ocm-479158",
+          "sourceUrl": "https://openchargemap.org/site/poi/details/479158",
+          "sourceVerifiedAt": "2026-03-01T09:26:00Z",
+          "statusUpdatedAt": "2026-03-01T09:26:00Z"
+        }
+      ]
     },
     {
       "id": "ocm-479068",
@@ -149083,7 +149307,15 @@
         "reliabilityScore": "derived",
         "amenityScore": "derived",
         "dataSource": "metadata"
-      }
+      },
+      "sourceAliases": [
+        {
+          "sourceId": "ocm-479163",
+          "sourceUrl": "https://openchargemap.org/site/poi/details/479163",
+          "sourceVerifiedAt": "2026-03-01T09:26:00Z",
+          "statusUpdatedAt": "2026-03-01T09:26:00Z"
+        }
+      ]
     },
     {
       "id": "ocm-479073",
@@ -149276,7 +149508,15 @@
         "reliabilityScore": "derived",
         "amenityScore": "derived",
         "dataSource": "metadata"
-      }
+      },
+      "sourceAliases": [
+        {
+          "sourceId": "ocm-479165",
+          "sourceUrl": "https://openchargemap.org/site/poi/details/479165",
+          "sourceVerifiedAt": "2026-03-01T09:26:00Z",
+          "statusUpdatedAt": "2026-03-01T09:26:00Z"
+        }
+      ]
     },
     {
       "id": "ocm-479075",
@@ -149373,7 +149613,15 @@
         "reliabilityScore": "derived",
         "amenityScore": "derived",
         "dataSource": "metadata"
-      }
+      },
+      "sourceAliases": [
+        {
+          "sourceId": "ocm-479166",
+          "sourceUrl": "https://openchargemap.org/site/poi/details/479166",
+          "sourceVerifiedAt": "2026-03-01T09:26:00Z",
+          "statusUpdatedAt": "2026-03-01T09:26:00Z"
+        }
+      ]
     },
     {
       "id": "ocm-479076",
@@ -149470,7 +149718,15 @@
         "reliabilityScore": "derived",
         "amenityScore": "derived",
         "dataSource": "metadata"
-      }
+      },
+      "sourceAliases": [
+        {
+          "sourceId": "ocm-479167",
+          "sourceUrl": "https://openchargemap.org/site/poi/details/479167",
+          "sourceVerifiedAt": "2026-03-01T09:26:00Z",
+          "statusUpdatedAt": "2026-03-01T09:26:00Z"
+        }
+      ]
     },
     {
       "id": "ocm-479077",
@@ -149567,7 +149823,15 @@
         "reliabilityScore": "derived",
         "amenityScore": "derived",
         "dataSource": "metadata"
-      }
+      },
+      "sourceAliases": [
+        {
+          "sourceId": "ocm-479168",
+          "sourceUrl": "https://openchargemap.org/site/poi/details/479168",
+          "sourceVerifiedAt": "2026-03-01T09:26:00Z",
+          "statusUpdatedAt": "2026-03-01T09:26:00Z"
+        }
+      ]
     },
     {
       "id": "ocm-479078",
@@ -150432,7 +150696,15 @@
         "reliabilityScore": "derived",
         "amenityScore": "derived",
         "dataSource": "metadata"
-      }
+      },
+      "sourceAliases": [
+        {
+          "sourceId": "ocm-479178",
+          "sourceUrl": "https://openchargemap.org/site/poi/details/479178",
+          "sourceVerifiedAt": "2026-03-01T09:26:00Z",
+          "statusUpdatedAt": "2026-03-01T09:26:00Z"
+        }
+      ]
     },
     {
       "id": "ocm-479089",
@@ -150529,7 +150801,15 @@
         "reliabilityScore": "derived",
         "amenityScore": "derived",
         "dataSource": "metadata"
-      }
+      },
+      "sourceAliases": [
+        {
+          "sourceId": "ocm-479179",
+          "sourceUrl": "https://openchargemap.org/site/poi/details/479179",
+          "sourceVerifiedAt": "2026-03-01T09:26:00Z",
+          "statusUpdatedAt": "2026-03-01T09:26:00Z"
+        }
+      ]
     },
     {
       "id": "ocm-479090",
@@ -150722,7 +151002,15 @@
         "reliabilityScore": "derived",
         "amenityScore": "derived",
         "dataSource": "metadata"
-      }
+      },
+      "sourceAliases": [
+        {
+          "sourceId": "ocm-479181",
+          "sourceUrl": "https://openchargemap.org/site/poi/details/479181",
+          "sourceVerifiedAt": "2026-03-01T09:26:00Z",
+          "statusUpdatedAt": "2026-03-01T09:26:00Z"
+        }
+      ]
     },
     {
       "id": "ocm-479092",
@@ -150819,7 +151107,15 @@
         "reliabilityScore": "derived",
         "amenityScore": "derived",
         "dataSource": "metadata"
-      }
+      },
+      "sourceAliases": [
+        {
+          "sourceId": "ocm-479182",
+          "sourceUrl": "https://openchargemap.org/site/poi/details/479182",
+          "sourceVerifiedAt": "2026-03-01T09:26:00Z",
+          "statusUpdatedAt": "2026-03-01T09:26:00Z"
+        }
+      ]
     },
     {
       "id": "ocm-479093",
@@ -151108,7 +151404,15 @@
         "reliabilityScore": "derived",
         "amenityScore": "derived",
         "dataSource": "metadata"
-      }
+      },
+      "sourceAliases": [
+        {
+          "sourceId": "ocm-479185",
+          "sourceUrl": "https://openchargemap.org/site/poi/details/479185",
+          "sourceVerifiedAt": "2026-03-01T09:26:00Z",
+          "statusUpdatedAt": "2026-03-01T09:26:00Z"
+        }
+      ]
     },
     {
       "id": "ocm-479096",
@@ -151301,7 +151605,15 @@
         "reliabilityScore": "derived",
         "amenityScore": "derived",
         "dataSource": "metadata"
-      }
+      },
+      "sourceAliases": [
+        {
+          "sourceId": "ocm-479187",
+          "sourceUrl": "https://openchargemap.org/site/poi/details/479187",
+          "sourceVerifiedAt": "2026-03-01T09:26:00Z",
+          "statusUpdatedAt": "2026-03-01T09:26:00Z"
+        }
+      ]
     },
     {
       "id": "ocm-479098",
@@ -151398,7 +151710,15 @@
         "reliabilityScore": "derived",
         "amenityScore": "derived",
         "dataSource": "metadata"
-      }
+      },
+      "sourceAliases": [
+        {
+          "sourceId": "ocm-479188",
+          "sourceUrl": "https://openchargemap.org/site/poi/details/479188",
+          "sourceVerifiedAt": "2026-03-01T09:26:00Z",
+          "statusUpdatedAt": "2026-03-01T09:26:00Z"
+        }
+      ]
     },
     {
       "id": "ocm-479099",
@@ -151879,7 +152199,15 @@
         "reliabilityScore": "derived",
         "amenityScore": "derived",
         "dataSource": "metadata"
-      }
+      },
+      "sourceAliases": [
+        {
+          "sourceId": "ocm-479193",
+          "sourceUrl": "https://openchargemap.org/site/poi/details/479193",
+          "sourceVerifiedAt": "2026-03-01T09:26:00Z",
+          "statusUpdatedAt": "2026-03-01T09:26:00Z"
+        }
+      ]
     },
     {
       "id": "ocm-479104",
@@ -152072,7 +152400,15 @@
         "reliabilityScore": "derived",
         "amenityScore": "derived",
         "dataSource": "metadata"
-      }
+      },
+      "sourceAliases": [
+        {
+          "sourceId": "ocm-479195",
+          "sourceUrl": "https://openchargemap.org/site/poi/details/479195",
+          "sourceVerifiedAt": "2026-03-01T09:26:00Z",
+          "statusUpdatedAt": "2026-03-01T09:26:00Z"
+        }
+      ]
     },
     {
       "id": "ocm-479106",
@@ -152265,7 +152601,15 @@
         "reliabilityScore": "derived",
         "amenityScore": "derived",
         "dataSource": "metadata"
-      }
+      },
+      "sourceAliases": [
+        {
+          "sourceId": "ocm-479197",
+          "sourceUrl": "https://openchargemap.org/site/poi/details/479197",
+          "sourceVerifiedAt": "2026-03-01T09:26:00Z",
+          "statusUpdatedAt": "2026-03-01T09:26:00Z"
+        }
+      ]
     },
     {
       "id": "ocm-479108",
@@ -153240,7 +153584,15 @@
         "reliabilityScore": "derived",
         "amenityScore": "derived",
         "dataSource": "metadata"
-      }
+      },
+      "sourceAliases": [
+        {
+          "sourceId": "ocm-479207",
+          "sourceUrl": "https://openchargemap.org/site/poi/details/479207",
+          "sourceVerifiedAt": "2026-03-01T09:26:00Z",
+          "statusUpdatedAt": "2026-03-01T09:26:00Z"
+        }
+      ]
     },
     {
       "id": "ocm-479118",
@@ -154201,7 +154553,15 @@
         "reliabilityScore": "derived",
         "amenityScore": "derived",
         "dataSource": "metadata"
-      }
+      },
+      "sourceAliases": [
+        {
+          "sourceId": "ocm-479217",
+          "sourceUrl": "https://openchargemap.org/site/poi/details/479217",
+          "sourceVerifiedAt": "2026-03-01T09:26:00Z",
+          "statusUpdatedAt": "2026-03-01T09:26:00Z"
+        }
+      ]
     },
     {
       "id": "ocm-479128",
@@ -154298,7 +154658,15 @@
         "reliabilityScore": "derived",
         "amenityScore": "derived",
         "dataSource": "metadata"
-      }
+      },
+      "sourceAliases": [
+        {
+          "sourceId": "ocm-479218",
+          "sourceUrl": "https://openchargemap.org/site/poi/details/479218",
+          "sourceVerifiedAt": "2026-03-01T09:26:00Z",
+          "statusUpdatedAt": "2026-03-01T09:26:00Z"
+        }
+      ]
     },
     {
       "id": "ocm-479129",
@@ -154395,7 +154763,15 @@
         "reliabilityScore": "derived",
         "amenityScore": "derived",
         "dataSource": "metadata"
-      }
+      },
+      "sourceAliases": [
+        {
+          "sourceId": "ocm-479219",
+          "sourceUrl": "https://openchargemap.org/site/poi/details/479219",
+          "sourceVerifiedAt": "2026-03-01T09:26:00Z",
+          "statusUpdatedAt": "2026-03-01T09:26:00Z"
+        }
+      ]
     },
     {
       "id": "ocm-479130",
@@ -154492,7 +154868,15 @@
         "reliabilityScore": "derived",
         "amenityScore": "derived",
         "dataSource": "metadata"
-      }
+      },
+      "sourceAliases": [
+        {
+          "sourceId": "ocm-479220",
+          "sourceUrl": "https://openchargemap.org/site/poi/details/479220",
+          "sourceVerifiedAt": "2026-03-01T09:26:00Z",
+          "statusUpdatedAt": "2026-03-01T09:26:00Z"
+        }
+      ]
     },
     {
       "id": "ocm-479131",
@@ -154589,7 +154973,15 @@
         "reliabilityScore": "derived",
         "amenityScore": "derived",
         "dataSource": "metadata"
-      }
+      },
+      "sourceAliases": [
+        {
+          "sourceId": "ocm-479221",
+          "sourceUrl": "https://openchargemap.org/site/poi/details/479221",
+          "sourceVerifiedAt": "2026-03-01T09:26:00Z",
+          "statusUpdatedAt": "2026-03-01T09:26:00Z"
+        }
+      ]
     },
     {
       "id": "ocm-479132",
@@ -154686,7 +155078,15 @@
         "reliabilityScore": "derived",
         "amenityScore": "derived",
         "dataSource": "metadata"
-      }
+      },
+      "sourceAliases": [
+        {
+          "sourceId": "ocm-479222",
+          "sourceUrl": "https://openchargemap.org/site/poi/details/479222",
+          "sourceVerifiedAt": "2026-03-01T09:26:00Z",
+          "statusUpdatedAt": "2026-03-01T09:26:00Z"
+        }
+      ]
     },
     {
       "id": "ocm-479133",
@@ -155071,7 +155471,15 @@
         "reliabilityScore": "derived",
         "amenityScore": "derived",
         "dataSource": "metadata"
-      }
+      },
+      "sourceAliases": [
+        {
+          "sourceId": "ocm-479226",
+          "sourceUrl": "https://openchargemap.org/site/poi/details/479226",
+          "sourceVerifiedAt": "2026-03-01T09:26:00Z",
+          "statusUpdatedAt": "2026-03-01T09:26:00Z"
+        }
+      ]
     },
     {
       "id": "ocm-479137",
@@ -155552,7 +155960,15 @@
         "reliabilityScore": "derived",
         "amenityScore": "derived",
         "dataSource": "metadata"
-      }
+      },
+      "sourceAliases": [
+        {
+          "sourceId": "ocm-479231",
+          "sourceUrl": "https://openchargemap.org/site/poi/details/479231",
+          "sourceVerifiedAt": "2026-03-01T09:26:00Z",
+          "statusUpdatedAt": "2026-03-01T09:26:00Z"
+        }
+      ]
     },
     {
       "id": "ocm-479142",
@@ -155649,7 +156065,15 @@
         "reliabilityScore": "derived",
         "amenityScore": "derived",
         "dataSource": "metadata"
-      }
+      },
+      "sourceAliases": [
+        {
+          "sourceId": "ocm-479232",
+          "sourceUrl": "https://openchargemap.org/site/poi/details/479232",
+          "sourceVerifiedAt": "2026-03-01T09:26:00Z",
+          "statusUpdatedAt": "2026-03-01T09:26:00Z"
+        }
+      ]
     },
     {
       "id": "ocm-479143",
@@ -155938,7 +156362,15 @@
         "reliabilityScore": "derived",
         "amenityScore": "derived",
         "dataSource": "metadata"
-      }
+      },
+      "sourceAliases": [
+        {
+          "sourceId": "ocm-479235",
+          "sourceUrl": "https://openchargemap.org/site/poi/details/479235",
+          "sourceVerifiedAt": "2026-03-01T09:26:00Z",
+          "statusUpdatedAt": "2026-03-01T09:26:00Z"
+        }
+      ]
     },
     {
       "id": "ocm-479152",
@@ -156033,7 +156465,15 @@
         "reliabilityScore": "derived",
         "amenityScore": "derived",
         "dataSource": "metadata"
-      }
+      },
+      "sourceAliases": [
+        {
+          "sourceId": "ocm-479154",
+          "sourceUrl": "https://openchargemap.org/site/poi/details/479154",
+          "sourceVerifiedAt": "2026-03-01T09:26:00Z",
+          "statusUpdatedAt": "2026-03-01T09:26:00Z"
+        }
+      ]
     },
     {
       "id": "ocm-479156",
@@ -180674,7 +181114,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "support@rashmishi.in"
         }
       ],
       "sourcePowerKw": 60.0,
@@ -180770,7 +181211,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         }
       ],
       "sourcePowerKw": 60.0,
@@ -180873,7 +181315,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         }
       ],
       "sourcePowerKw": 80.0,
@@ -181080,7 +181523,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         },
         {
           "connectorType": "Type 2",
@@ -181196,7 +181640,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         }
       ],
       "sourcePowerKw": 80.0,
@@ -181299,7 +181744,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         }
       ],
       "sourcePowerKw": 120.0,
@@ -181402,7 +181848,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         }
       ],
       "sourcePowerKw": 80.0,
@@ -181505,7 +181952,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         }
       ],
       "sourcePowerKw": 80.0,
@@ -181608,7 +182056,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         }
       ],
       "sourcePowerKw": 80.0,
@@ -181711,7 +182160,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         }
       ],
       "sourcePowerKw": 80.0,
@@ -181814,7 +182264,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         }
       ],
       "sourcePowerKw": 80.0,
@@ -181917,7 +182368,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         }
       ],
       "sourcePowerKw": 60.0,
@@ -182020,7 +182472,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         }
       ],
       "sourcePowerKw": 60.0,
@@ -182123,7 +182576,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         }
       ],
       "sourcePowerKw": 80.0,
@@ -182432,7 +182886,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         }
       ],
       "sourcePowerKw": 80.0,
@@ -182638,7 +183093,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         },
         {
           "connectorType": "CCS2",
@@ -182651,7 +183107,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         }
       ],
       "sourcePowerKw": 80.0,
@@ -182754,7 +183211,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         }
       ],
       "sourcePowerKw": 90.0,
@@ -182857,7 +183315,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         }
       ],
       "sourcePowerKw": 80.0,
@@ -182960,7 +183419,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         },
         {
           "connectorType": "CCS2",
@@ -182973,7 +183433,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         }
       ],
       "sourcePowerKw": 90.0,
@@ -183077,7 +183538,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         },
         {
           "connectorType": "Wall Outlet",
@@ -183309,7 +183771,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         }
       ],
       "sourcePowerKw": 60.0,
@@ -183529,7 +183992,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         },
         {
           "connectorType": "CCS2",
@@ -183748,7 +184212,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         }
       ],
       "sourcePowerKw": 90.0,
@@ -183851,7 +184316,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         }
       ],
       "sourcePowerKw": 60.0,
@@ -183954,7 +184420,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         }
       ],
       "sourcePowerKw": 60.0,
@@ -184160,7 +184627,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         },
         {
           "connectorType": "CCS2",
@@ -184366,7 +184834,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         },
         {
           "connectorType": "Other",
@@ -184475,7 +184944,8 @@
           "sourceStatusTypeId": 50,
           "sourceReference": null,
           "sourceAmps": null,
-          "sourceVoltage": null
+          "sourceVoltage": null,
+          "sourceComments": "Power Shared"
         }
       ],
       "sourcePowerKw": 120.0,

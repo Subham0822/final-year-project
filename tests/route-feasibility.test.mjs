@@ -68,3 +68,30 @@ test("simulator uses planned reserve, start, destination, power and INR price", 
   assert.equal(simulateRoute({ ...route, chargingStops: [] }, 80, 1).isFeasible, false);
   assert.equal(simulateRoute({ chargingStops: [] }, 90, 1), null);
 });
+
+
+test("station data preserves known connector, source power and synthetic provenance", async t => {
+  const coordinates = { lat: 19.3, lng: 84.8 };
+  const station = { id: "s1", name: "Charger", coordinates, maxPowerKw: 50, dataSource: "synthetic" };
+  const mock = t.mock.method(globalThis, "fetch", () => Response.json({
+    success: true, data: { stations: [{ station, distanceKm: 1 }] }
+  }));
+  const [nearby] = await api.getNearbyStations(19.3, 84.8);
+  assert.equal(nearby.id, "s1");
+  assert.deepEqual(nearby.location, coordinates);
+  assert.equal(nearby.connectorType, "Unknown");
+  assert.equal(nearby.listedPowerKW, undefined);
+  assert.equal(nearby.speedKW, 50);
+  assert.equal(nearby.isSynthetic, true);
+
+  const listed = { ...station, connectorType: "Type 2", connectorTypes: ["Type 2", "CCS2"], sourcePowerKw: 50 };
+  const route = {
+    ...direct, stops: [{ station: listed, arrivalSoc: 25, departureSoc: 80, chargingMinutes: 20 }]
+  };
+  mock.mock.mockImplementation(() => Response.json({
+    success: true, data: { bestRoute: route, alternatives: [] }
+  }));
+  const { routes } = await api.recommendRoute({ vehicle: { connectorType: "CCS2" } });
+  assert.equal(routes[0].chargingStops[0].connectorType, "CCS2");
+  assert.equal(routes[0].chargingStops[0].listedPowerKW, 50);
+});

@@ -264,13 +264,15 @@ export const RouteDetails = () => {
                     </div>
                     <div className="space-y-0.5">
                       <h4 className="text-base font-bold text-slate-900 leading-tight">{stop.name}</h4>
-                      <span className="text-xs text-slate-500 font-medium">{stop.connectorType}</span>
+                      <span className="text-xs text-slate-500 font-medium">
+                        {stop.connectorType}{stop.isSynthetic && " · Synthetic station"}
+                      </span>
                     </div>
                   </div>
                   <div className="grid grid-cols-3 gap-6 text-xs w-full md:w-auto pt-3 md:pt-0 border-t md:border-t-0 border-slate-100">
-                    <Metric label="Charging Time" value={stop.stopDuration || "20m"} icon={<Clock size={14} />} />
+                    <Metric label="Estimated charging time" value={stop.stopDuration || "Unknown"} icon={<Clock size={14} />} />
                     <Metric label="Battery Level" value={`${Number(stop.SoCAtArrival).toFixed(1)}% → ${Number(stop.SoCAtDeparture).toFixed(1)}%`} icon={<Battery size={14} />} />
-                    <Metric label="Power Output" value={`${stop.speedKW} kW`} icon={<Zap size={14} />} />
+                    <Metric label="Listed peak power" value={stop.listedPowerKW ? `${stop.listedPowerKW} kW` : "Unknown"} icon={<Zap size={14} />} />
                   </div>
                 </div>
               ))}

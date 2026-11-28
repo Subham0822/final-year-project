@@ -34,6 +34,7 @@ def forecast_cache_key(station_id: str, departure_time: datetime, offset_minutes
     return stable_hash_payload(
         {
             "stationId": station_id,
+            "version": 2,
             "departureTime": departure_time.isoformat(),
             "offsetMinutes": round(offset_minutes, 2),
         }
@@ -74,6 +75,8 @@ def forecast_station(station: Station, departure: datetime, arrival_minutes: flo
     else:
         base_price = 20.0
         price_source_used = "fallback"
+    if station.dataSource == "synthetic":
+        price_source_used = "synthetic"
     surge_multiplier = 1 + max(0, traffic - 1) * 0.65 + (demand_index - 0.4) * 0.35 + (profile["priceElasticity"] - 1)
     predicted_price = round(base_price * station.priceSensitivity * surge_multiplier, 2)
     confidence = clamp(0.58 + station.reliabilityScore * 0.28 + (station.totalPorts / 12) * 0.12, 0.55, 0.95)
@@ -85,7 +88,10 @@ def forecast_station(station: Station, departure: datetime, arrival_minutes: flo
         "availablePorts": available_ports,
         "availabilityRatio": round(availability_ratio, 2),
         "predictedWaitMinutes": wait_minutes,
-        "currentPricePerKwh": base_price,
+        "planningPricePerKwh": base_price,
+        "planningPriceBasis": station.planning_price_basis,
+        "observedPricePerKwh": None,
+        "currentPricePerKwh": base_price,  # Legacy alias for planningPricePerKwh.
         "predictedPricePerKwh": predicted_price,
         "trafficMultiplier": traffic,
         "timestamp": arrival.isoformat(),

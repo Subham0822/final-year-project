@@ -78,7 +78,11 @@ export type ForecastSnapshot = {
   availablePorts: number;
   availabilityRatio: number;
   predictedWaitMinutes: number;
+  /** Legacy alias for the planning price. */
   currentPricePerKwh: number;
+  planningPricePerKwh?: number;
+  planningPriceBasis?: "historical_source" | "estimate" | "synthetic";
+  observedPricePerKwh?: number | null;
   predictedPricePerKwh: number;
   trafficMultiplier: number;
   timestamp: string;
@@ -192,6 +196,7 @@ export type LiveNetworkSnapshot = {
 export type StationNetworkSummary = {
   count: number;
   live: boolean;
+  isSynthetic?: boolean;
   provider: string;
   connectorType: string;
   fetchedAt: string;

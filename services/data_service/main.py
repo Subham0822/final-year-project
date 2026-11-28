@@ -52,6 +52,7 @@ def stations_network_summary(
     return {
         "count": len(stations),
         "live": meta.get("isRealtime", False),
+        "isSynthetic": meta.get("isSynthetic") is True,
         "provider": meta.get("provider", "Open Charge Map"),
         "connectorType": connector_type,
         "datasetVersion": meta.get("datasetVersion", "1.0.0"),
@@ -67,6 +68,6 @@ def station_by_id(station_id: str) -> dict[str, object]:
     return {
         "station": station.to_dict(),
         "observations": station_observations(station.id),
-        "planningPriceBasis": "historical_source" if station.priceSource == "source" else "estimate",
+        "planningPriceBasis": station.planning_price_basis,
     }
 
