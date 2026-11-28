@@ -9,6 +9,7 @@ In Trip Feedback, select the route and opt in to per-leg measurements. Enter tim
 | Field | Meaning |
 | --- | --- |
 | observation.consent, source, country | Boolean true, measured or synthetic, two uppercase country letters |
+| observation.journeyId | Custodian-issued opaque, case-sensitive physical journey code. Use a new code per departure and reuse it across replans and retries. Use 1–128 ASCII letters, digits, underscores or hyphens. Omit it when identity is unknown. |
 | observation.actualLegs[].legIndex | Zero-based position on the exact selected route |
 | departedAt, arrivedAt | ISO timestamps with UTC offsets, departure from leg origin and arrival at leg destination, before queueing |
 | departureSoc, arrivalSoc, batteryUsedKwh | SOC percent at those events and measured net battery energy used on the leg, if available |
@@ -16,6 +17,14 @@ In Trip Feedback, select the route and opt in to per-leg measurements. Enter tim
 | actualTravelMinutes, actualChargingCost, actualWaitMinutes | Existing trip totals. Total elapsed time includes stop dwell. Sum cost/wait only when all relevant stops are known. |
 
 The active planner stores `providerEtaVersion: 1` on route options. Each selected road leg records its source and the provider's seconds converted to minutes in `providerDriveMinutes`. OSRM supplies driving time before VoltPath's traffic multiplier. Google Routes supplies its route duration, static duration, or sum of provider leg durations in that order. The route total sums the selected legs only when all durations come from one supported provider. Mixed-source routes, previews and incomplete provider coverage have a null baseline. Older snapshots can lack the field. `totalDriveMinutes` freezes the planner estimate separately. An identical provider and planner estimate is a tie.
+
+## Which reports count
+
+Submit the physical journey code in the existing outcome request, for example `"journeyId": "pilot-7d83505e"` inside `observation`. This is an illustrative code. Issue codes from the study log independently of route searches. One recommendation/route pair holds one replaceable report. Once explicitly linked, the pair rejects a different code. Use a fresh recommendation for another departure. A replacement with no code remains unclassified, and historical reports can be corrected when a custodian verifies their identity. No identity is inferred from route, time, driver or recommendation.
+
+Every export row carries `evaluation.eligible` and `evaluation.exclusionReason`. Eligibility requires consent, measured Indian baseline travel, explicit completion and feasibility, a known journey code and a timestamped observation covering each planned leg exactly once. The saved plan must strictly precede the first actual departure. Each leg must have positive elapsed time, legs must be ordered without overlap, and final arrival must precede or equal feedback submission. Timestamps need offsets. Unknown chronology or feasibility excludes the report. Partial and legacy reports remain available in the export for inspection.
+
+For each journey, the earliest otherwise eligible frozen recommendation supplies all metrics. Equal plan timestamps break ties by recommendation ID and route ID. This rule runs before filtering on holdout, provider availability or optional labels. All other eligible reports for that code carry `duplicateJourney`. Report one primary exclusion per row. Analytics exposes those counts under `tripEvaluation.excluded` and the unique eligible count under `tripEvaluation.eligibleJourneys`. Each metric separately counts pairs with both a prediction and measurement. A missing energy reading contributes zero **pairs** and retains a null value. The benchmark recomputes eligibility over the full export, then reports holdout and missing-baseline exclusions for the three-way comparison. Use the full export so all recommendations for each journey are represented.
 
 ## Field collection
 
@@ -27,7 +36,7 @@ The active planner stores `providerEtaVersion: 1` on route options. Each selecte
 
 ## Reproduce the comparison
 
-Choose and record the holdout start **before** inspecting outcomes. Keep repeated submissions for one trip together and deduplicate physical trips across recommendations using the custodian's study log. Use earlier journeys for development. Reserve later journeys from unseen drivers or corridors separately for generalisation checks. Keep the test list, code commit, export hash and cutoff with each result. Run from the checkout with the gateway requirements installed.
+Choose and record the holdout start **before** inspecting outcomes. Reconcile journey codes against the custodian’s study log before exporting. Use earlier journeys for development. Reserve later journeys from unseen drivers or corridors separately for generalisation checks. Keep the test list, code commit, export hash and cutoff with each result. Run from the checkout with the gateway requirements installed.
 
 ```sh
 python -m scripts.benchmark_trip_eta study-export.json --holdout-start 2027-01-01T00:00:00+05:30
@@ -35,7 +44,7 @@ python -m scripts.benchmark_trip_eta study-export.json --holdout-start 2027-01-0
 
 The example cutoff is illustrative. On the same completed, opted-in Indian trips, score drive minutes against the sum of measured departure-to-arrival leg intervals. The three predictions are raw provider duration, planned road kilometres at a predeclared 40 km/h, and the frozen VoltPath drive estimate. The script reports matched trips, exclusion counts, MAE, median absolute error and signed bias in minutes. Charging and queue time belong to the separate end-to-end travel metric. Gateway totals report matched travel, cost and wait errors independently, including incomplete sets of optional fields. Leg metrics compare the same indexed leg and unit. Zero observations yields null error.
 
-Keep Minnesota traffic-count and Belgian battery experiments in separate research reports. Their labels cannot validate Indian route ETA, queue, billing or energy. Synthetic fixtures exercise storage and scoring only. Before training, review matched counts by driver, corridor, trim and station, disclose uncertainty (resample by driver or trip group), and require sustained improvements against both baselines on the untouched holdout. Underpowered groups and missing provider durations leave comparisons inconclusive.
+Keep Minnesota traffic-count and Belgian battery experiments in separate research reports. Their labels cannot validate Indian route ETA, queue, billing or energy. Synthetic fixtures exercise storage and scoring only. A 20-attempt collection pilot and a later 40-matched-journey holdout are proposed study targets. Before training, review matched counts by driver, corridor, trim and station, disclose uncertainty (resample by driver or trip group), and require sustained improvements against both baselines on the untouched holdout. Underpowered groups and missing provider durations leave comparisons inconclusive.
 
 ## Vehicle provenance
 
