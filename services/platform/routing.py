@@ -379,6 +379,8 @@ def route_option(
         "segments": [],
         "totalDistanceKm": round(total_distance_km, 2),
         "totalDriveMinutes": round(total_drive_minutes),
+        "providerDriveMinutes": None,
+        "providerEtaVersion": 1,
         "totalChargingMinutes": total_charging_minutes,
         "totalWaitMinutes": total_wait_minutes,
         "totalTravelMinutes": total_travel_minutes,
@@ -536,10 +538,19 @@ def recommend_route(request: TripRequest, stations: list[dict], forecast_resolve
                                          next(iter(sources)) if len(sources) == 1 else "mixed")
                 candidate.update(feasible=True, finalSoc=round(soc, 2), drivingEnergyKwh=sum(segment["energyKwh"] for segment in next_legs),
                                  minimumArrivalSoc=round(min([soc] + [s["arrivalSoc"] for s in next_stops]), 2))
-                candidate["roadLegs"] = [
-                    {k: leg[k] for k in ("distanceKm", "durationMinutes", "energyKwh", "arrivalSoc")}
-                    for leg in next_legs
-                ]
+                candidate["roadLegs"] = []
+                for segment in next_legs:
+                    road_leg = {k: segment[k] for k in ("distanceKm", "durationMinutes", "energyKwh", "arrivalSoc")}
+                    raw = segment.get("providerDriveMinutes")
+                    road_leg["routeSource"] = segment["source"]
+                    road_leg["providerDriveMinutes"] = (
+                        raw if segment["source"] in {"google", "osrm"}
+                        and type(raw) in (int, float) and math.isfinite(raw) and raw >= 0 else None
+                    )
+                    candidate["roadLegs"].append(road_leg)
+                raw_minutes = [leg["providerDriveMinutes"] for leg in candidate["roadLegs"]]
+                if candidate["routeSource"] in {"google", "osrm"} and None not in raw_minutes:
+                    candidate["providerDriveMinutes"] = sum(raw_minutes)
                 candidates.append(candidate)
                 if station:
                     return  # Extending this successful branch adds a redundant stop.

@@ -15,7 +15,7 @@ In Trip Feedback, select the route and opt in to per-leg measurements. Enter tim
 | waitMinutes, billedKwh, billedInr | Queue until charging begins at this leg's destination, energy on receipt and total INR actually billed |
 | actualTravelMinutes, actualChargingCost, actualWaitMinutes | Existing trip totals. Total elapsed time includes stop dwell. Sum cost/wait only when all relevant stops are known. |
 
-Routing integration: emit raw providerDriveMinutes and routeSource (google or osrm) for the final selected waypoint sequence and totalDriveMinutes for the frozen VoltPath estimate. Provide ordered legs with distanceKm, durationMinutes, energyKwh, arrivalSoc and, where available at destination, waitMinutes and chargingCost. Keep the raw provider duration when a planner adjusts a duration. An identical heuristic/provider output is a tie. The checkpoint does not supply raw provider time on route options. Never substitute a heuristic or direct-route query for the chosen multi-stop provider estimate.
+The active planner stores `providerEtaVersion: 1` on route options. Each selected road leg records its source and the provider's seconds converted to minutes in `providerDriveMinutes`. OSRM supplies driving time before VoltPath's traffic multiplier. Google Routes supplies its route duration, static duration, or sum of provider leg durations in that order. The route total sums the selected legs only when all durations come from one supported provider. Mixed-source routes, previews and incomplete provider coverage have a null baseline. Older snapshots can lack the field. `totalDriveMinutes` freezes the planner estimate separately. An identical provider and planner estimate is a tie.
 
 ## Field collection
 

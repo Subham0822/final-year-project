@@ -24,7 +24,7 @@ class ChargerGraphTests(unittest.TestCase):
         edge = (a["lat"], b["lat"])
         self.checked.append(edge)
         return dict(distanceKm=75 if edge in self.edges else 240,
-                    durationMinutes=30, geometry=[a, b], source="osrm")
+                    durationMinutes=30, providerDriveMinutes=20 if edge in self.edges else 100, geometry=[a, b], source="osrm")
 
     def forecast(self, name, offset):
         return dict(_forecast(name), predictedWaitMinutes=35, predictedPricePerKwh=10 if offset < 90 else 30,
@@ -40,6 +40,8 @@ class ChargerGraphTests(unittest.TestCase):
         self.assertTrue(result["feasible"])
         self.assertLess(self.checked.index((28, 28.51)), self.checked.index((28, 28.4)))
         self.assertEqual([s["station"]["id"] for s in r["stops"]], ["A", "B", "C"])
+        self.assertEqual(r["providerDriveMinutes"], 80)
+        self.assertEqual(r["totalDriveMinutes"], 120)
         eta = 30
         for s in r["stops"]:
             self.assertEqual(s["forecast"]["offset"], eta)
@@ -48,6 +50,20 @@ class ChargerGraphTests(unittest.TestCase):
         self.assertEqual(eta, r["totalTravelMinutes"])
         self.assertEqual(r["totalChargingCost"], round(sum(s["chargingCost"] for s in r["stops"]), 2))
         self.assertGreaterEqual(r["minimumArrivalSoc"], 10)
+
+    def test_partial_or_mixed_provider_has_no_route_baseline(self):
+        for override in ({"source": "google"}, {"providerDriveMinutes": None}, {"source": "other"}):
+            def partial(a, b, hour):
+                leg = self.road(a, b, hour)
+                if a["lat"] == 29:
+                    leg.update(override)
+                return leg
+
+            with self.subTest(override=override), patch.object(routing, "route_segment", partial):
+                route = routing.recommend_route(self.trip, self.stations, self.forecast)["bestRoute"]
+                self.assertTrue(route["feasible"])
+                self.assertIsNone(route["providerDriveMinutes"])
+                self.assertEqual(route["roadLegs"][0]["providerDriveMinutes"], 20)
 
     def test_unusable_bridge_blocks_route(self):
         for patch_fields in (dict(liveStatus="Planned For Future Date"), dict(isOperational=False),
@@ -71,6 +87,7 @@ class ChargerGraphTests(unittest.TestCase):
             result = routing.recommend_route(self.trip, [], self.forecast)
         self.assertFalse(result["feasible"])
         self.assertEqual(result["blockingGap"]["code"], "provider_unavailable")
+        self.assertIsNone(result["bestRoute"]["providerDriveMinutes"])
 
     def test_invalid_requests(self):
         for field, value in (("origin", dict(lat=91, lng=0)), ("departureTime", "yesterday"), ("startingSoc", 10),

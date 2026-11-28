@@ -308,6 +308,7 @@ def compute_route(
         result: dict[str, Any] = {
             "distanceKm": round(distance_meters / 1000.0, 2),
             "durationMinutes": round(duration_seconds / 60.0, 2),
+            "providerDriveMinutes": duration_seconds / 60.0,
             "geometry": geometry,
             "source": "google",
         }

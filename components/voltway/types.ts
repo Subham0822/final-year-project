@@ -30,7 +30,10 @@ export interface Route {
   recommendationId?: string;
   feasible?: boolean;
   plan?: RouteRequest;
-  roadLegs?: { distanceKm: number; durationMinutes: number; energyKwh: number }[];
+  providerDriveMinutes?: number | null;
+  providerEtaVersion?: number;
+  totalDriveMinutes?: number;
+  roadLegs?: { distanceKm: number; durationMinutes: number; energyKwh: number; providerDriveMinutes?: number | null; routeSource?: string }[];
   finalSoc?: number | null;
   roadSource?: string;
   blockingGap?: { code: string; detail: string };

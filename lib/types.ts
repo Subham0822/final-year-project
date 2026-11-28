@@ -208,6 +208,8 @@ export type RouteOption = {
   segments?: RouteSegmentPrediction[];
   totalDistanceKm: number;
   totalDriveMinutes: number;
+  providerDriveMinutes?: number | null;
+  providerEtaVersion?: number;
   totalChargingMinutes: number;
   totalWaitMinutes: number;
   totalTravelMinutes: number;
@@ -300,6 +302,7 @@ export type RouteFeedbackPayload = {
   notes?: string | null;
   observation?: {
     consent: true;
+    journeyId?: string;
     source: "measured" | "synthetic";
     country: string;
     actualLegs: LegObservation[];

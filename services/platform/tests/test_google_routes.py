@@ -114,6 +114,7 @@ class GoogleRoutesProviderTests(unittest.TestCase):
         self.assertEqual(result["source"], "google")
         self.assertEqual(result["distanceKm"], 1500.0)
         self.assertEqual(result["durationMinutes"], 169.35)
+        self.assertEqual(result["providerDriveMinutes"], 10161 / 60)
         self.assertEqual(len(result["geometry"]), 3)
         self.assertEqual(result["legs"][0]["distance"], 700000.0)
         self.assertEqual(result["legs"][1]["duration"], 5161.0)
@@ -752,6 +753,7 @@ class DomainGoogleIntegrationTests(unittest.TestCase):
         google_result = {
             "distanceKm": 100.0,
             "durationMinutes": 90.0,
+            "providerDriveMinutes": 90.004,
             "geometry": [ORIGIN, DESTINATION],
             "source": "google",
             "legs": [{"distance": 100000.0, "duration": 5400.0}],
@@ -768,6 +770,7 @@ class DomainGoogleIntegrationTests(unittest.TestCase):
         self.assertEqual(segment["source"], "google")
         self.assertEqual(segment["distanceKm"], 100.0)
         self.assertEqual(segment["durationMinutes"], 90.0)
+        self.assertEqual(segment["providerDriveMinutes"], 90.004)
         self.assertEqual(segment["geometry"], [ORIGIN, DESTINATION])
         self.assertEqual(segment["legs"], google_result["legs"])
 
@@ -816,6 +819,7 @@ class DomainGoogleIntegrationTests(unittest.TestCase):
             )
 
         compute_route.assert_not_called()
+        self.assertEqual(cached_google_segment["providerDriveMinutes"], 90.004)
         self.assertEqual(cached_google_segment["source"], "google")
         self.assertEqual(cached_google_segment["legs"], google_result["legs"])
 

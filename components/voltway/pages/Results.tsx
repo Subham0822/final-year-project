@@ -87,6 +87,13 @@ function LegMeasurements({ route, disabled }: { route: Route; disabled: boolean 
             <option value="synthetic">Test or simulated trip</option>
           </select>
         </label>
+        <label className="block">
+          Journey ID
+          <input type="text" name="journeyId" maxLength={128} pattern="[A-Za-z0-9_\-]+"
+            className="block w-full rounded border p-1" />
+        </label>
+        <p>Use the same study ID for every report of this drive and a new ID for each separate drive.
+          Use letters, numbers, underscores or hyphens. Leave it blank if unknown.</p>
         <p>Use India time for trip timestamps. Leave unknown values blank.</p>
         {(route.roadLegs ?? []).map((_, index) => (
           <details key={index} className="rounded border p-2">
@@ -127,7 +134,8 @@ function getObservation(form: HTMLFormElement, legCount: number): RouteFeedbackP
     }
     if (Object.keys(leg).length > 1) actualLegs.push(leg);
   }
-  return { consent: true, source: data.get('legSource') === 'synthetic' ? 'synthetic' : 'measured', country: 'IN', actualLegs };
+  const journeyId = String(data.get('journeyId') ?? '').trim() || undefined;
+  return { consent: true, journeyId, source: data.get('legSource') === 'synthetic' ? 'synthetic' : 'measured', country: 'IN', actualLegs };
 }
 
 export const Results = () => {

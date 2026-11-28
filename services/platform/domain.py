@@ -307,6 +307,7 @@ def route_segment(a: dict[str, float], b: dict[str, float], fallback_hour: int) 
         result = {
             "distanceKm": cached["distanceKm"],
             "durationMinutes": cached["durationMinutes"],
+            "providerDriveMinutes": cached.get("providerDriveMinutes"),
             "geometry": cached.get("geometry", [a, b]),
             "source": cached.get("source", "osrm"),
         }
@@ -321,6 +322,7 @@ def route_segment(a: dict[str, float], b: dict[str, float], fallback_hour: int) 
         result = {
             "distanceKm": google_result["distanceKm"],
             "durationMinutes": google_result["durationMinutes"],
+            "providerDriveMinutes": google_result.get("providerDriveMinutes"),
             "geometry": google_result.get("geometry", [a, b]),
             "source": google_result.get("source", "google"),
         }
@@ -359,6 +361,7 @@ def route_segment(a: dict[str, float], b: dict[str, float], fallback_hour: int) 
         result = {
             "distanceKm": round(route["distance"] / 1000, 2),
             "durationMinutes": round(route["duration"] / 60 * traffic_multiplier(fallback_hour), 2),
+            "providerDriveMinutes": route["duration"] / 60,
             "geometry": geometry or [a, b],
             "source": "osrm",
         }
@@ -448,6 +451,7 @@ def route_waypoints(waypoints: list[dict[str, float]], fallback_hour: int = 12) 
             "geometry": geometry,
             "distanceKm": round(route["distance"] / 1000, 2),
             "durationMinutes": round(route["duration"] / 60 * traffic_multiplier(fallback_hour), 2),
+            "providerDriveMinutes": route["duration"] / 60,
             "source": "osrm",
         }
         

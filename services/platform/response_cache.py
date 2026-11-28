@@ -72,7 +72,7 @@ def build_route_cache_key(
     return stable_hash_payload(
         {
             **payload,
-            "_planner_version": "charger-graph-v1",
+            "_planner_version": "charger-graph-v2",
             "_routing_provider": provider,
             "_google_routing_enabled": bool(google_enabled),
             "_google_routes_url": google_routes_url,

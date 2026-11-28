@@ -43,6 +43,9 @@ type BackendRouteOption = {
   label: string;
   feasible?: boolean;
   routeSource?: string;
+  providerDriveMinutes?: number | null;
+  providerEtaVersion?: number;
+  totalDriveMinutes?: number;
   roadLegs?: Route["roadLegs"];
   finalSoc?: number | null;
   geometry: Array<{ lat: number; lng: number }>;
@@ -94,6 +97,9 @@ function mapRoute(
     finalSoc: option.finalSoc,
     roadLegs: option.roadLegs,
     roadSource: option.routeSource,
+    providerDriveMinutes: option.providerDriveMinutes,
+    providerEtaVersion: option.providerEtaVersion,
+    totalDriveMinutes: option.totalDriveMinutes,
     feasible,
     approximateGeometry: option.routeSource === "heuristic",
     recommendationId,
