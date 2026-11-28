@@ -99,6 +99,30 @@ export type PostedQuote = {
   idleFeeInrPerMinute: 0;
 };
 
+export type SimulationInferenceInput = {
+  vehicleId: "tata-nexon-ev-45-india";
+  rain: boolean;
+  ambientC: number;
+  payloadKg: number;
+  hvacKw: number;
+};
+
+export type SimulationPrediction = {
+  schemaVersion: 1;
+  simulationOnly: true;
+  requestedInputs: SimulationInferenceInput;
+} & ({
+  basis: "deterministic_demo";
+  reason: string;
+} | {
+  basis: "simulation_bundle";
+  bundleSha256: string;
+  modelVersion: string | number;
+  modelSchema: string | number;
+  source: string;
+  bundleCreatedAt: string;
+});
+
 export type TripRequest = {
   origin: Coordinates & { label?: string };
   destination: Coordinates & { label?: string };
@@ -114,6 +138,7 @@ export type TripRequest = {
   assumedWaitMinutesPerStop?: number | null;
   assumedPriceInrPerKwh?: number | null;
   simulationScenario?: SimulationScenario;
+  simulationInference?: SimulationInferenceInput;
   liveContext?: LiveContext;
 };
 
@@ -127,7 +152,8 @@ export type ForecastSnapshot = {
   planningPricePerKwh?: number;
   planningPriceBasis?: "historical_source" | "estimate" | "synthetic";
   observedPricePerKwh?: number | null;
-  predictedPricePerKwh: number;
+  predictedPricePerKwh: number | null;
+  predictedAvailabilityProbability?: number;
   trafficMultiplier: number;
   timestamp: string;
   confidence: number;
@@ -155,6 +181,8 @@ export type ForecastSnapshot = {
 };
 
 export type ChargingStop = {
+  expectedArrivalAt?: string;
+  expectedDepartureAt?: string;
   station: Station;
   arrivalSoc: number;
   departureSoc: number;
@@ -261,6 +289,19 @@ export type StationNetworkSummary = {
 };
 
 export type RouteOption = {
+  expectedArrivalAt?: string;
+  simulationTimelinePasses?: number;
+  roadLegs?: {
+    distanceKm: number;
+    durationMinutes: number;
+    energyKwh: number;
+    arrivalSoc: number;
+    providerDriveMinutes?: number | null;
+    routeSource?: string;
+    provenance?: RoadProvenance;
+    expectedArrivalAt?: string;
+    expectedDepartureAt?: string;
+  }[];
   feasible?: boolean;
   id: string;
   label: string;
@@ -320,6 +361,7 @@ export type RouteOption = {
 };
 
 export type RecommendationResponse = {
+  prediction?: SimulationPrediction;
   recommendationId?: string;
   bestRoute: RouteOption | null;
   alternatives: RouteOption[];

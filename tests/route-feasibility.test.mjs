@@ -120,3 +120,25 @@ test("normal routes preserve unknown wait and cost and only display the partial 
   assert.equal(selectedRoute.chargingStops[0].forecast, null);
   assert.equal(selectedRoute.chargingStops[0].arrivalSoc, 25);
 });
+
+test("route mapping preserves simulation provenance and expected timestamps", async t => {
+  const arrival = "2026-11-29T06:30:00+05:30";
+  const departure = "2026-11-29T07:00:00+05:30";
+  const destinationArrival = "2026-11-29T08:30:00+05:30";
+  const prediction = { schemaVersion: 1, simulationOnly: true, basis: "simulation_bundle" };
+  const route = {
+    ...direct, planningMode: "demo", expectedArrivalAt: destinationArrival, simulationTimelinePasses: 2,
+    roadLegs: [{ expectedArrivalAt: arrival }, { expectedDepartureAt: departure }],
+    stops: [{
+      station: { id: "s1", name: "Charger" }, expectedArrivalAt: arrival, expectedDepartureAt: departure,
+      forecast: { availablePorts: 0, predictedAvailabilityProbability: 0.2, predictedPricePerKwh: null },
+    }],
+  };
+  const { selectedRoute } = await recommend(t, route, [], { prediction });
+  assert.deepEqual(selectedRoute.prediction, prediction);
+  assert.equal(selectedRoute.expectedArrivalAt, destinationArrival);
+  assert.equal(selectedRoute.simulationTimelinePasses, 2);
+  assert.equal(selectedRoute.roadLegs[0].expectedArrivalAt, selectedRoute.chargingStops[0].expectedArrivalAt);
+  assert.equal(selectedRoute.roadLegs[1].expectedDepartureAt, selectedRoute.chargingStops[0].expectedDepartureAt);
+  assert.deepEqual(selectedRoute.chargingStops[0].forecast, route.stops[0].forecast);
+});

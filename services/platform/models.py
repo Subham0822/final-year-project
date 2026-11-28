@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, Field, StrictBool, field_validator, model_validator
 
 
 class Coordinates(BaseModel):
@@ -30,6 +30,14 @@ class LiveContext(BaseModel):
     refreshToken: str | None = None
 
 
+class SimulationInferenceInput(BaseModel, extra="forbid"):
+    vehicleId: Literal["tata-nexon-ev-45-india"]
+    rain: StrictBool
+    ambientC: float = Field(ge=21, le=40, allow_inf_nan=False)
+    payloadKg: float = Field(ge=70, le=330, allow_inf_nan=False)
+    hvacKw: float = Field(ge=0.2, le=2.12, allow_inf_nan=False)
+
+
 class TripRequest(BaseModel):
     origin: Coordinates
     destination: Coordinates
@@ -45,12 +53,23 @@ class TripRequest(BaseModel):
     assumedWaitMinutesPerStop: float | None = Field(default=None, ge=0, le=1440, allow_inf_nan=False)
     assumedPriceInrPerKwh: float | None = Field(default=None, ge=0, allow_inf_nan=False)
     simulationScenario: Literal["baseline", "peak_traffic", "high_station_demand", "price_surge"] = "baseline"
+    simulationInference: SimulationInferenceInput | None = None
     liveContext: LiveContext | None = None
 
     @model_validator(mode="after")
     def check_simulation_scope(self) -> "TripRequest":
         if self.planningMode != "demo" and self.simulationScenario != "baseline":
             raise ValueError("simulationScenario requires planningMode=demo")
+        if self.simulationInference is not None:
+            if self.planningMode != "demo" or self.simulationScenario != "baseline":
+                raise ValueError("simulationInference requires baseline demo planning")
+            if self.simulateAcUsage is True:
+                raise ValueError("simulationInference uses its own explicit HVAC assumption")
+            departure = datetime.fromisoformat(self.departureTime.replace("Z", "+00:00"))
+            if departure.utcoffset() is None:
+                raise ValueError("simulationInference requires a departure time with a timezone")
+            if not 2 <= departure.year <= 9998:
+                raise ValueError("simulationInference departure time is outside the supported date range")
         return self
 
     @field_validator("departureTime")

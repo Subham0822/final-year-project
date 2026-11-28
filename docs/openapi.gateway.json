@@ -31,6 +31,39 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/TripRequest"
+              },
+              "examples": {
+                "explicitSimulation": {
+                  "summary": "Explicit corridor simulation assumptions",
+                  "value": {
+                    "origin": {
+                      "lat": 19.029866,
+                      "lng": 84.619084
+                    },
+                    "destination": {
+                      "lat": 20.223621,
+                      "lng": 85.726762
+                    },
+                    "departureTime": "2026-11-29T05:00:00+05:30",
+                    "mode": "balanced",
+                    "startingSoc": 65,
+                    "reserveSoc": 15,
+                    "vehicle": {
+                      "batteryCapacityKwh": 42,
+                      "efficiencyKmPerKwh": 6.666666666666667,
+                      "maxChargingPowerKw": 60,
+                      "connectorType": "CCS2"
+                    },
+                    "planningMode": "demo",
+                    "simulationInference": {
+                      "vehicleId": "tata-nexon-ev-45-india",
+                      "rain": false,
+                      "ambientC": 30,
+                      "payloadKg": 100,
+                      "hvacKw": 0.97
+                    }
+                  }
+                }
               }
             }
           },
@@ -41,7 +74,72 @@
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/RecommendationEnvelope"
+                },
+                "examples": {
+                  "simulationFallbackExcerpt": {
+                    "summary": "Deterministic plan fallback, abbreviated",
+                    "value": {
+                      "success": true,
+                      "data": {
+                        "feasible": true,
+                        "prediction": {
+                          "schemaVersion": 1,
+                          "simulationOnly": true,
+                          "basis": "deterministic_demo",
+                          "reason": "bundle_unavailable",
+                          "requestedInputs": {
+                            "vehicleId": "tata-nexon-ev-45-india",
+                            "rain": false,
+                            "ambientC": 30,
+                            "payloadKg": 100,
+                            "hvacKw": 0.97
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "simulationBundleExcerpt": {
+                    "summary": "Successful simulated timeline, illustrative excerpt",
+                    "value": {
+                      "success": true,
+                      "data": {
+                        "feasible": true,
+                        "prediction": {
+                          "schemaVersion": 1,
+                          "simulationOnly": true,
+                          "basis": "simulation_bundle",
+                          "requestedInputs": {
+                            "vehicleId": "tata-nexon-ev-45-india",
+                            "rain": false,
+                            "ambientC": 30,
+                            "payloadKg": 100,
+                            "hvacKw": 0.97
+                          },
+                          "bundleSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                          "modelVersion": "example-v1",
+                          "modelSchema": 1,
+                          "source": "synthetic_simulation",
+                          "bundleCreatedAt": "2026-11-29T00:00:00Z"
+                        },
+                        "bestRoute": {
+                          "expectedArrivalAt": "2026-11-29T06:30:00+05:30",
+                          "simulationTimelinePasses": 2,
+                          "providerDriveMinutes": 82.52,
+                          "roadLegs": [
+                            {
+                              "providerDriveMinutes": 82.52,
+                              "expectedDepartureAt": "2026-11-29T05:00:00+05:30",
+                              "expectedArrivalAt": "2026-11-29T06:30:00+05:30"
+                            }
+                          ],
+                          "stops": []
+                        }
+                      }
+                    }
+                  }
+                }
               }
             }
           },
@@ -56,7 +154,7 @@
             }
           }
         },
-        "description": "Normal plans use reviewed station listings and modeled reserve. Unknown charging cost, wait and full travel duration are null. plannedMinutes includes drive, charge and any supplied wait buffer. Explicit demo plans are labeled and have no recommendation ID."
+        "description": "Normal plans use reviewed station listings and modeled reserve. Unknown charging cost, wait and full travel duration are null. plannedMinutes includes drive, charge and any supplied wait buffer. Explicit demo plans are labeled and have no recommendation ID. An explicit simulationInference request plus server opt-in may use a trusted local bundle. Supported routes require directed OSRM reference legs, eligible corridor stations and the documented vehicle assumptions. The optional prediction object describes the applied basis or deterministic fallback. Feasible explicit demo plans include timeline timestamps in India time. Simulated estimates are excluded from normal telemetry."
       }
     },
     "/stations": {
@@ -733,6 +831,18 @@
               }
             ],
             "title": "Assumedpriceinrperkwh"
+          },
+          "simulationInference": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SimulationInferenceInput"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Optional experiment. Requires baseline demo, timezone-aware departure, and no legacy AC toggle. Omit for existing normal or demo planning."
           }
         },
         "type": "object",
@@ -809,6 +919,261 @@
           "connectorType"
         ],
         "title": "VehicleInput"
+      },
+      "SimulationInferenceInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "vehicleId": {
+            "const": "tata-nexon-ev-45-india"
+          },
+          "rain": {
+            "type": "boolean"
+          },
+          "ambientC": {
+            "type": "number",
+            "minimum": 21,
+            "maximum": 40
+          },
+          "payloadKg": {
+            "type": "number",
+            "minimum": 70,
+            "maximum": 330
+          },
+          "hvacKw": {
+            "type": "number",
+            "minimum": 0.2,
+            "maximum": 2.12,
+            "description": "Explicit simulation HVAC draw. Match max(0.2, 0.25 + 0.09 × (ambientC − 22)) + (rain ? 0.25 : 0)."
+          }
+        },
+        "required": [
+          "vehicleId",
+          "rain",
+          "ambientC",
+          "payloadKg",
+          "hvacKw"
+        ]
+      },
+      "SimulationPrediction": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "schemaVersion": {
+                "const": 1
+              },
+              "simulationOnly": {
+                "const": true
+              },
+              "requestedInputs": {
+                "$ref": "#/components/schemas/SimulationInferenceInput"
+              },
+              "basis": {
+                "const": "simulation_bundle"
+              },
+              "bundleSha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$",
+                "description": "Canonical digest of verified bundle metadata."
+              },
+              "modelVersion": {
+                "type": [
+                  "integer",
+                  "string"
+                ]
+              },
+              "modelSchema": {
+                "type": [
+                  "integer",
+                  "string"
+                ]
+              },
+              "source": {
+                "type": "string"
+              },
+              "bundleCreatedAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "schemaVersion",
+              "simulationOnly",
+              "requestedInputs",
+              "basis",
+              "bundleSha256",
+              "modelVersion",
+              "modelSchema",
+              "source",
+              "bundleCreatedAt"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "schemaVersion": {
+                "const": 1
+              },
+              "simulationOnly": {
+                "const": true
+              },
+              "requestedInputs": {
+                "$ref": "#/components/schemas/SimulationInferenceInput"
+              },
+              "basis": {
+                "const": "deterministic_demo"
+              },
+              "reason": {
+                "enum": [
+                  "disabled",
+                  "bundle_unavailable",
+                  "no_feasible_candidates",
+                  "deadline",
+                  "reference_unavailable",
+                  "unsupported_vehicle_or_assumptions",
+                  "unsupported_road_leg",
+                  "unsupported_station",
+                  "unsupported_charge_window",
+                  "prediction_unavailable",
+                  "invalid_prediction",
+                  "simulation_reserve",
+                  "nonconvergence",
+                  "invalid_timeline"
+                ]
+              }
+            },
+            "required": [
+              "schemaVersion",
+              "simulationOnly",
+              "requestedInputs",
+              "basis",
+              "reason"
+            ]
+          }
+        ]
+      },
+      "RecommendationRoute": {
+        "type": "object",
+        "properties": {
+          "expectedArrivalAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "simulationTimelinePasses": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 3
+          },
+          "providerDriveMinutes": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "roadLegs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "expectedArrivalAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "expectedDepartureAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "providerDriveMinutes": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "stops": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "expectedArrivalAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "expectedDepartureAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "forecast": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "timestamp": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "predictedAvailabilityProbability": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "predictedPricePerKwh": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "RecommendationEnvelope": {
+        "type": "object",
+        "required": [
+          "success",
+          "data"
+        ],
+        "properties": {
+          "success": {
+            "const": true
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "feasible": {
+                "type": "boolean"
+              },
+              "recommendationId": {
+                "type": "string"
+              },
+              "prediction": {
+                "$ref": "#/components/schemas/SimulationPrediction"
+              },
+              "bestRoute": {
+                "$ref": "#/components/schemas/RecommendationRoute"
+              },
+              "alternatives": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/RecommendationRoute"
+                }
+              },
+              "paretoRoutes": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/RecommendationRoute"
+                }
+              }
+            }
+          }
+        }
       }
     }
   }
