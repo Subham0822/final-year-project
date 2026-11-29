@@ -54,6 +54,10 @@ type BackendRouteOption = {
   expectedArrivalAt?: string;
   simulationTimelinePasses?: number;
   finalSoc?: number | null;
+  minimumArrivalSoc?: number | null;
+  routeCategory?: Route["routeCategory"];
+  weightedScore?: number;
+  objectives?: Route["objectives"];
   geometry: Array<{ lat: number; lng: number }>;
   totalDistanceKm: number;
   totalTravelMinutes: number | null;
@@ -118,6 +122,10 @@ function mapRoute(
     id: option.id,
     plan,
     finalSoc: option.finalSoc,
+    minimumArrivalSoc: option.minimumArrivalSoc,
+    routeCategory: option.routeCategory,
+    weightedScore: option.weightedScore,
+    objectives: option.objectives,
     roadLegs: option.roadLegs,
     expectedArrivalAt: option.expectedArrivalAt,
     simulationTimelinePasses: option.simulationTimelinePasses,

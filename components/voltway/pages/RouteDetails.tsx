@@ -32,6 +32,7 @@ import { simulateRoute } from '../lib/simulator';
 import { RouteSummaryCard } from '../components/RouteSummaryCard';
 import { ROUTE_METRICS } from '../lib/routeMetricHints';
 import { MetricTooltip } from '../components/MetricTooltip';
+import { IndiaTime, SimulationResult, SimulationRouteMetrics } from '../components/SimulationResult';
 
 export const RouteDetails = () => {
   const { id } = useParams();
@@ -98,7 +99,8 @@ export const RouteDetails = () => {
   return (
     <div className="min-h-screen pb-16 px-6 md:px-10 max-w-6xl mx-auto space-y-8 pt-6">
       {route.approximateGeometry && <p>Offline estimate uses approximate distances. Road access and detours are unverified.</p>}
-      {route.planningMode === "demo" && <p>Demo route with simulated availability, waits and rates.</p>}
+      {route.planningMode === "demo" && !route.prediction && !route.plan?.simulationInference &&
+        <p>Demo route with simulated availability, waits and rates.</p>}
       {/* Top Bar */}
       <div className="flex items-center justify-between">
         <button 
@@ -145,6 +147,28 @@ export const RouteDetails = () => {
               </div>
             </div>
           </div>
+
+          <SimulationResult route={route} />
+          {route.prediction?.basis !== "simulation_bundle" && <SimulationRouteMetrics route={route} />}
+          {route.prediction?.basis === "simulation_bundle" && (
+            <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5">
+              <h2 className="font-semibold text-slate-900">Modeled road legs</h2>
+              <SimulationRouteMetrics route={route} />
+              <ol className="space-y-3 text-xs text-slate-700">
+                {route.roadLegs?.map((leg, index) => (
+                  <li key={index} className="space-y-1 border-t border-slate-100 pt-2">
+                    <h3 className="font-semibold">{route.chargingStops[index]?.name ?? "Destination"}</h3>
+                    {leg.expectedDepartureAt && <p>Depart · <IndiaTime value={leg.expectedDepartureAt} /></p>}
+                    {leg.expectedArrivalAt && <p>Arrive · <IndiaTime value={leg.expectedArrivalAt} /></p>}
+                    <p>Energy used · {leg.energyKwh.toFixed(2)} kWh
+                      {leg.modelEnergyKwh != null && ` · Model ${leg.modelEnergyKwh.toFixed(2)} kWh`}
+                      {leg.physicsEnergyFloorKwh != null && ` · Physics floor ${leg.physicsEnergyFloorKwh.toFixed(2)} kWh`}
+                    </p>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
 
           {/* Trip Timeline Visualization */}
           <div className="p-6 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-6">
@@ -268,6 +292,8 @@ export const RouteDetails = () => {
                       <span className="text-xs text-slate-500 font-medium">
                         {stop.connectorType}{stop.isSynthetic && " · Synthetic station"}
                       </span>
+                      {stop.expectedArrivalAt && <p className="text-xs text-slate-600">Arrival · <IndiaTime value={stop.expectedArrivalAt} /></p>}
+                      {stop.expectedDepartureAt && <p className="text-xs text-slate-600">Departure · <IndiaTime value={stop.expectedDepartureAt} /></p>}
                     </div>
                   </div>
                   <div className="grid grid-cols-3 gap-6 text-xs w-full md:w-auto pt-3 md:pt-0 border-t md:border-t-0 border-slate-100">

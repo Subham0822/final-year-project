@@ -1,18 +1,17 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import { flushSync } from 'react-dom';
-import { Route, Station, Vehicle, RouteRequest } from '../types';
+import { Route, Station, Vehicle } from '../types';
 import { api } from '../lib/api';
 import { hasValidTrip, validateTripRoutes } from '../lib/tripValidation';
 import {
   getGeocodedLocation,
 } from '../lib/cities';
 import { LOADING_MESSAGES } from '../lib/loadingMessages';
+import { makePlanningRequest, type PlanningOptions } from '../lib/planningRequest';
 
 interface AppVehicle extends Vehicle {
   currentSoC: number;
 }
-
-type PlanningOptions = Pick<RouteRequest, "planningMode" | "assumedWaitMinutesPerStop" | "assumedPriceInrPerKwh">;
 
 export interface PlanTripResult {
   routes: Route[];
@@ -120,35 +119,9 @@ export const TripProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setLoadingMessage(LOADING_MESSAGES.ROUTE);
     setError(null);
     try {
-      const originLoc = getGeocodedLocation(origin);
-      const destLoc = getGeocodedLocation(destination);
-
-      if (!originLoc || !destLoc || origin === destination) {
-        throw new Error("Select a valid origin and a different destination city.");
-      }
-
-      const departureTime = departure ? `${departure}+05:30` : new Date().toISOString();
-      if (Number.isNaN(Date.parse(departureTime))) {
-        throw new Error("Enter a valid departure date and time in India time.");
-      }
-
-      const request: RouteRequest = {
-        origin: originLoc,
-        destination: destLoc,
-        vehicle: {
-          batteryCapacityKwh: Number(vehicle.batteryCapacityKwh),
-          efficiencyKmPerKwh: Number(vehicle.efficiencyKmPerKwh),
-          maxChargingPowerKw: Number(vehicle.maxChargingPowerKw),
-          connectorType: vehicle.connectorType,
-        },
-        departureTime,
-        startingSoc: Number(vehicle.currentSoC),
-        reserveSoc: 10,
-        safetyBufferSoc: 5,
-        mode: "balanced",
-        simulationScenario: "baseline",
-        ...options
-      };
+      const request = makePlanningRequest(
+        getGeocodedLocation(origin), getGeocodedLocation(destination), departure, vehicle, options,
+      );
 
       const data = await api.recommendRoute(request);
       const validated = validateTripRoutes(data.routes || []);
@@ -161,7 +134,7 @@ export const TripProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       flushSync(() => {
         setRoutes(result.routes);
-        setPlannedDeparture(departureTime);
+        setPlannedDeparture(request.departureTime);
         setRecommendationId(result.recommendationId);
         setSelectedRouteId(result.selectedRouteId);
         setHasSearched(true);

@@ -131,6 +131,8 @@ test("route mapping preserves simulation provenance and expected timestamps", as
   };
   const route = {
     ...direct, planningMode: "demo", expectedArrivalAt: destinationArrival, simulationTimelinePasses: 2,
+    minimumArrivalSoc: 27, routeCategory: "recommended", weightedScore: 92,
+    objectives: { timeMinutes: 180, cost: 400, batteryUsageKwh: 20, batteryUsagePercent: 47.6, waitTimeMinutes: 20 },
     roadLegs: [{ expectedArrivalAt: arrival, modelEnergyKwh: 1, physicsEnergyFloorKwh: 6, energyKwh: 6 },
       { expectedDepartureAt: departure }],
     stops: [{
@@ -145,8 +147,26 @@ test("route mapping preserves simulation provenance and expected timestamps", as
   assert.deepEqual(selectedRoute.prediction, prediction);
   assert.equal(selectedRoute.expectedArrivalAt, destinationArrival);
   assert.equal(selectedRoute.simulationTimelinePasses, 2);
+  assert.equal(selectedRoute.minimumArrivalSoc, 27);
+  assert.equal(selectedRoute.routeCategory, "recommended");
+  assert.equal(selectedRoute.weightedScore, 92);
+  assert.deepEqual(selectedRoute.objectives, route.objectives);
   assert.equal(selectedRoute.roadLegs[0].physicsEnergyFloorKwh, 6);
   assert.equal(selectedRoute.roadLegs[0].expectedArrivalAt, selectedRoute.chargingStops[0].expectedArrivalAt);
   assert.equal(selectedRoute.roadLegs[1].expectedDepartureAt, selectedRoute.chargingStops[0].expectedDepartureAt);
   assert.deepEqual(selectedRoute.chargingStops[0].forecast, route.stops[0].forecast);
+});
+
+test("unsupported inference keeps the deterministic fallback reason and timeline", async t => {
+  const prediction = {
+    schemaVersion: 1, simulationOnly: true, basis: "deterministic_demo", reason: "unsupported_road_leg",
+  };
+  const expectedArrivalAt = "2026-11-29T08:30:00+05:30";
+  const route = {
+    ...direct, planningMode: "demo", expectedArrivalAt,
+  };
+  const { selectedRoute } = await recommend(t, route, [], { prediction });
+  assert.deepEqual(selectedRoute.prediction, prediction);
+  assert.equal(selectedRoute.expectedArrivalAt, expectedArrivalAt);
+  assert.equal(selectedRoute.simulationTimelinePasses, undefined);
 });

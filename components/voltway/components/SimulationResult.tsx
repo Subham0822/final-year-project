@@ -1,0 +1,84 @@
+import type { Route } from "../types";
+
+const indiaDateTime = new Intl.DateTimeFormat("en-IN", {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: "Asia/Kolkata",
+});
+
+const fallbackReasons: Record<string, string> = {
+  disabled: "The routing service has trained inference disabled.",
+  bundle_unavailable: "The configured model bundle could not be loaded.",
+  reference_unavailable: "The frozen road or station references could not be loaded.",
+  no_feasible_candidates: "The baseline planner found no candidate that meets the trip constraints.",
+  unsupported_road_leg: "At least one candidate road leg is outside the frozen model references.",
+  unsupported_station: "At least one candidate charging stop is outside the model’s station support.",
+  unsupported_vehicle_or_assumptions: "The vehicle or scenario assumptions are outside model support.",
+  unsupported_charge_window: "A charging stop falls outside the modeled battery window.",
+  deadline: "Inference exceeded its time budget. Trying again may help after the model loads.",
+  simulation_reserve: "A modeled candidate fell below the required battery reserve.",
+  nonconvergence: "The modeled timeline did not stabilize.",
+  invalid_timeline: "The model could not produce a valid timeline.",
+  prediction_unavailable: "A model estimate could not be generated.",
+  invalid_prediction: "A model estimate was outside its valid range.",
+};
+
+const rankingLabels = { balanced: "Balanced", fastest: "Fastest", cheapest: "Lowest charging cost" };
+const categoryLabels = { recommended: "Recommended", fastest: "Fastest", cheapest: "Lowest charging cost" };
+
+export function IndiaTime({ value }: { value: string }) {
+  return <time dateTime={value}>{indiaDateTime.format(new Date(value))} IST</time>;
+}
+
+export function SimulationResult({ route }: { route: Route }) {
+  const { prediction, plan } = route;
+  if (!prediction && !plan?.simulationInference) return null;
+
+  if (!prediction || prediction.basis === "deterministic_demo") {
+    const reason = prediction?.reason;
+    return (
+      <section className="space-y-1 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">
+        <h3 className="font-bold">{prediction ? "Baseline demo fallback" : "Trained simulation unavailable"}</h3>
+        <p>{reason ? fallbackReasons[reason] ?? `The service reported: ${reason}.`
+          : "The routing service returned no trained model provenance."}</p>
+        {route.planningMode === "demo" && <p>Charging availability, wait and cost are demo estimates.</p>}
+      </section>
+    );
+  }
+
+  const { ambientC, payloadKg, rain, hvacKw } = prediction.requestedInputs;
+  return (
+    <section className="space-y-1.5 rounded-lg border border-blue-200 bg-blue-50 p-3 text-xs text-slate-800">
+      <h3 className="font-bold text-blue-950">Trained simulation applied</h3>
+      <p>Models trained on synthetic trips estimate driving and charging. Station values are simulated.</p>
+      {plan && <p>Tata Nexon.ev 45 · {plan.vehicle.batteryCapacityKwh} kWh usable · {ambientC} °C · {payloadKg} kg · {rain ? "Rain" : "Dry"} · {hvacKw.toFixed(2)} kW HVAC</p>}
+      {plan && <p>Ranking · {rankingLabels[plan.mode]}{plan.mode === "balanced" && " · travel time, charging cost, energy and wait when comparable"}</p>}
+      <p>Battery guard uses the greater of model energy and the physics floor on each leg.</p>
+      <details>
+        <summary className="cursor-pointer font-semibold">Model provenance</summary>
+        <p className="mt-1">Version {prediction.modelVersion} · Schema {prediction.modelSchema} · {prediction.source.replaceAll("_", " ")}</p>
+        <p>Bundle created <IndiaTime value={prediction.bundleCreatedAt} /></p>
+        <p className="break-all">Bundle metadata SHA-256 · {prediction.bundleSha256}</p>
+        {route.simulationTimelinePasses != null && <p>Timeline passes · {route.simulationTimelinePasses}</p>}
+      </details>
+    </section>
+  );
+}
+
+export function SimulationRouteMetrics({ route }: { route: Route }) {
+  if (!route.prediction && !route.plan?.simulationInference) return null;
+  const trained = route.prediction?.basis === "simulation_bundle";
+
+  return (
+    <div className="mb-3 space-y-1 text-xs text-slate-700">
+      {route.routeCategory && <p className="font-semibold">{categoryLabels[route.routeCategory]}</p>}
+      {route.plan?.mode === "balanced" && route.weightedScore != null && <p>Balanced rank score · {route.weightedScore}/100</p>}
+      {route.expectedArrivalAt && <p>Destination arrival · <IndiaTime value={route.expectedArrivalAt} /></p>}
+      {route.totalDriveMinutes != null && <p>{trained ? "Modeled driving" : "Planned driving"} · {Math.round(route.totalDriveMinutes)} min
+        {route.providerDriveMinutes != null && ` · Raw provider ETA ${Math.round(route.providerDriveMinutes)} min`}</p>}
+      {trained && route.objectives?.batteryUsageKwh != null && <p>Guarded drive energy · {route.objectives.batteryUsageKwh.toFixed(2)} kWh</p>}
+      {route.minimumArrivalSoc != null && <p>Minimum arrival charge · {route.minimumArrivalSoc.toFixed(1)}%
+        {route.plan && ` · Reserve ${route.plan.reserveSoc}%`}</p>}
+    </div>
+  );
+}

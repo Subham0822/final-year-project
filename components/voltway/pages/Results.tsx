@@ -21,12 +21,8 @@ import { TripErrorState } from '../components/TripErrorState';
 import { FallbackRouteBanner } from '../components/FallbackRouteBanner';
 import { LOADING_MESSAGES } from '../lib/loadingMessages';
 import { getObservation, legMeasurements } from '../lib/observation';
+import { IndiaTime, SimulationResult, SimulationRouteMetrics } from '../components/SimulationResult';
 
-const departureFormat = new Intl.DateTimeFormat('en-IN', {
-  dateStyle: 'medium',
-  timeStyle: 'short',
-  timeZone: 'Asia/Kolkata',
-});
 const tariffFormat = new Intl.NumberFormat('en-IN', {
   style: 'currency',
   currency: 'INR',
@@ -220,7 +216,7 @@ export const Results = () => {
               </p>
               {plannedDeparture && (
                 <p className="text-xs text-slate-600 mt-1">
-                  Departure <time dateTime={plannedDeparture}>{departureFormat.format(new Date(plannedDeparture))}</time> IST
+                  Departure <IndiaTime value={plannedDeparture} />
                 </p>
               )}
             </div>
@@ -234,7 +230,9 @@ export const Results = () => {
           {selectedRoute?.feasible && selectedRoute.fallback && (
             <FallbackRouteBanner />
           )}
-          {(selectedRoute?.planningMode === "demo" || routes.some(route => route.feasible === true && route.chargingStops.length > 0)) && (
+          {selectedRoute && <SimulationResult route={selectedRoute} />}
+          {!(selectedRoute?.prediction || selectedRoute?.plan?.simulationInference) &&
+            (selectedRoute?.planningMode === "demo" || routes.some(route => route.feasible === true && route.chargingStops.length > 0)) && (
             <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">
               {selectedRoute?.planningMode === "demo"
                 ? "Demo route with simulated availability, waits and rates."
@@ -254,7 +252,8 @@ export const Results = () => {
                   </div>
                 );
               }
-              const analysis = analyzeRoutes(r, routes);
+              const simulationRequested = Boolean(r.prediction || r.plan?.simulationInference);
+              const analysis = simulationRequested ? null : analyzeRoutes(r, routes);
               const isSelected = selectedRouteId === r.id;
               const stopsCount = r.chargingStops.length;
 
@@ -287,10 +286,10 @@ export const Results = () => {
                       )}
                     </div>
 
-                    <div className="flex items-center gap-1 text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-1 rounded-lg border border-emerald-200">
+                    {analysis && <div className="flex items-center gap-1 text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-1 rounded-lg border border-emerald-200">
                       <ShieldCheck size={13} className="text-emerald-600" />
                       <span>Heuristic {analysis.confidenceScore}/100</span>
-                    </div>
+                    </div>}
                   </div>
 
                   {/* Primary Metrics Grid */}
@@ -330,6 +329,8 @@ export const Results = () => {
                     </div>
                   </div>
 
+                  <SimulationRouteMetrics route={r} />
+
                   {stopsCount > 0 && (
                     <div className="mb-3 space-y-2 text-xs text-slate-600">
                       <p>{r.waitMinutes == null
@@ -348,13 +349,22 @@ export const Results = () => {
                             {stop.costBasis === "user_assumption" && stop.pricePerKwh != null && (
                               <span className="block">Assumed rate · {tariffFormat.format(stop.pricePerKwh)}/kWh</span>
                             )}
-                            {stop.forecast?.predictedOccupiedPorts != null ? (
-                              <span className="block">Simulated occupancy · {stop.forecast.predictedOccupiedPorts.toFixed(1)} expected occupied ports</span>
-                            ) : stop.forecast?.availablePorts != null && (
-                              <span className="block">Simulated availability · {stop.forecast.availablePorts} free {stop.forecast.availablePorts === 1 ? 'port' : 'ports'}</span>
+                            {stop.expectedArrivalAt && <span className="block">Arrival · <IndiaTime value={stop.expectedArrivalAt} /></span>}
+                            {stop.expectedDepartureAt && <span className="block">Departure · <IndiaTime value={stop.expectedDepartureAt} /></span>}
+                            {stop.forecast?.predictedAvailabilityProbability != null && (
+                              <span className="block">Simulated chance of a free port · {Math.round(stop.forecast.predictedAvailabilityProbability * 100)}%</span>
+                            )}
+                            {stop.forecast?.availablePorts != null && (
+                              <span className="block">Simulated free ports · {stop.forecast.availablePorts}</span>
+                            )}
+                            {stop.forecast?.predictedOccupiedPorts != null && (
+                              <span className="block">Simulated occupied ports · {stop.forecast.predictedOccupiedPorts.toFixed(1)}</span>
                             )}
                             {stop.forecast?.waitEstimateBasis === "deterministic_demo_baseline_stop" && (
-                              <span className="block">Wait uses the baseline demo estimate</span>
+                              <span className="block">Wait uses the baseline demo estimate{stop.waitMinutes != null && ` (${Math.round(stop.waitMinutes)} min)`}{stop.forecast.modelWaitMinutes === 0 && ". The model’s training median was 0 min."}</span>
+                            )}
+                            {r.prediction?.basis === "simulation_bundle" && stop.chargingMinutes != null && stop.chargedEnergyKwh != null && (
+                              <span className="block">Modeled charging · {Math.round(stop.chargingMinutes)} min · {stop.chargedEnergyKwh.toFixed(2)} kWh added</span>
                             )}
                             {stop.forecast?.predictedPricePerKwh != null && (
                               <span className="block">Simulated rate · {tariffFormat.format(stop.forecast.predictedPricePerKwh)}/kWh</span>
