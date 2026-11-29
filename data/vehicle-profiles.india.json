@@ -1,0 +1,89 @@
+{
+  "schemaVersion": 1,
+  "market": "India",
+  "reviewedOn": "2026-11-29",
+  "sources": {
+    "harrier-qwd-specification": {
+      "publisher": "Tata Motors",
+      "url": "https://static-assets.tatamotors.com/Production/www-tatamotors-com-NEW/wp-content/uploads/2025/06/Specification-Sheet-Harrier.ev-QWD.pdf"
+    },
+    "harrier-owner-manual": {
+      "publisher": "Tata Motors",
+      "editionMonth": "2025-08",
+      "url": "https://ev.tata.cars/content/dam/tml/ev/pdf/owners-manual/harrier-ev-onwers-manual.pdf#page=373"
+    },
+    "tata-range-faq": {
+      "publisher": "Tata Motors",
+      "url": "https://ev.tata.cars/support.html"
+    },
+    "sierra-brochure": {
+      "publisher": "Tata Motors",
+      "url": "https://ev.tata.cars/content/dam/tml/ev/products/sierra/year-2026/ev/promoting-vc/brochure/july/sierra-ev-brochure.pdf#page=43"
+    },
+    "sierra-owner-manual": {
+      "publisher": "Tata Motors",
+      "editionMonth": "2026-07",
+      "url": "https://ev.tata.cars/content/dam/tml/ev/pdf/owners-manual/sierra-ev/sierra-ev.pdf#page=370"
+    }
+  },
+  "profiles": [
+    {
+      "id": "tata-harrier-ev-75-qwd-india",
+      "model": "Tata Harrier.ev 75 QWD",
+      "specifications": {
+        "advertisedBatteryPackKwh": {"value": 75, "source": "harrier-qwd-specification"},
+        "manualBatteryPackKwh": {"value": 74.61, "source": "harrier-owner-manual"},
+        "grossBatteryCapacityKwh": {"value": null, "source": "harrier-owner-manual"},
+        "manufacturerUsableBatteryKwh": {"value": null, "source": "harrier-owner-manual"},
+        "kerbMassKg": {"value": [2317, 2335], "source": "harrier-owner-manual"},
+        "certifiedRangeKm": {"value": 622, "cycle": "MIDC Part 1 + Part 2", "source": "harrier-qwd-specification"},
+        "manufacturerC75RangeKm": {"value": [460, 490], "source": "tata-range-faq"},
+        "dcConnector": {"value": "CCS2", "source": "harrier-qwd-specification"},
+        "acWallBoxKw": {"value": 7.2, "source": "harrier-qwd-specification"},
+        "dcChargingReference": {
+          "value": {"startSocPercent": 20, "endSocPercent": 80, "estimatedMinutes": 25, "chargerNameplateKw": 120},
+          "source": "harrier-qwd-specification"
+        },
+        "vehicleMaximumDcAcceptanceKw": {"value": null, "source": "harrier-qwd-specification"},
+        "batteryAcceptanceCurve": {"value": null, "source": "harrier-qwd-specification"}
+      },
+      "planningAssumptions": {
+        "netConsumptionWhPerKm": {
+          "value": 163,
+          "sensitivityRange": [153, 163],
+          "basis": "Advertised pack Wh divided by the endpoints of Tata's C75 range in reverse order, rounded to the nearest Wh/km. The higher value is the planning input. This proxy uses the advertised pack rating and represents a manufacturer-based scenario.",
+          "sources": ["harrier-qwd-specification", "tata-range-faq"]
+        }
+      }
+    },
+    {
+      "id": "tata-sierra-ev-75-qwd-india",
+      "model": "Tata Sierra.ev 75 QWD",
+      "specifications": {
+        "advertisedBatteryPackKwh": {"value": 75, "source": "sierra-brochure"},
+        "manualBatteryPackKwh": {"value": 75, "source": "sierra-owner-manual"},
+        "grossBatteryCapacityKwh": {"value": null, "source": "sierra-brochure"},
+        "manufacturerUsableBatteryKwh": {"value": null, "source": "sierra-brochure"},
+        "kerbMassKg": {"value": [2100, 2130], "source": "sierra-owner-manual"},
+        "certifiedRangeKm": {"value": 624, "cycle": "MIDC Part 1 + Part 2", "source": "sierra-brochure"},
+        "manufacturerC75RangeKm": {"value": [480, 500], "source": "sierra-brochure"},
+        "dcConnector": {"value": "CCS2", "source": "sierra-brochure"},
+        "acWallBoxKw": {"value": 7.2, "source": "sierra-brochure"},
+        "dcChargingReference": {
+          "value": {"startSocPercent": 20, "endSocPercent": 80, "estimatedMinutes": 26, "chargerNameplateKwAbove": 120, "chargerInputA": 330},
+          "source": "sierra-brochure"
+        },
+        "vehicleMaximumDcAcceptanceKw": {"value": null, "source": "sierra-brochure"},
+        "batteryAcceptanceCurve": {"value": null, "source": "sierra-brochure"}
+      },
+      "planningAssumptions": {
+        "netConsumptionWhPerKm": {
+          "value": 156,
+          "sensitivityRange": [150, 156],
+          "basis": "Advertised pack Wh divided by the endpoints of Tata's C75 range in reverse order, rounded to the nearest Wh/km. The higher value is the planning input. This proxy uses the advertised pack rating and represents a manufacturer-based scenario.",
+          "sources": ["sierra-brochure"]
+        }
+      }
+    }
+  ]
+}
