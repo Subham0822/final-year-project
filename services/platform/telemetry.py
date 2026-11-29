@@ -12,7 +12,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 def _storage_file() -> Path:
@@ -119,6 +119,14 @@ class MeasuredTrip(BaseModel):
     ambientC: float = Field(ge=-20, le=60)
     acOn: bool
     passengerCount: int = Field(ge=0, le=12, strict=True)
+    cargoLoadKg: float | None = Field(default=None, ge=0)
+
+    @field_validator("consent", mode="before")
+    @classmethod
+    def require_explicit_consent(cls, value: Any) -> bool:
+        if value is not True:
+            raise ValueError("Explicit consent is required")
+        return True
 
     @model_validator(mode="after")
     def check_trip(self):

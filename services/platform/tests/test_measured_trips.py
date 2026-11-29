@@ -47,7 +47,7 @@ def sample():
         "actualDrivingEnergyKwh": 18.3, "drivingEnergyInstrument": "trip_computer", "drivingEnergyUnit": "kWh",
         "energyAddedKwh": 0, "chargingStartedAt": None, "chargingEndedAt": None,
         "waitMinutes": 0, "amountPaidInr": 0, "stationId": None,
-        "ambientC": 31, "acOn": True, "passengerCount": 2,
+        "ambientC": 31, "acOn": True, "passengerCount": 2, "cargoLoadKg": 24,
     }
 
 
@@ -59,6 +59,7 @@ def test_dummy_trip_submit_and_readback_are_isolated(client, monkeypatch):
     assert record["actualDrivingEnergyKwh"] == 18.3
     assert record["drivingEnergyInstrument"] == "trip_computer"
     assert record["drivingEnergyUnit"] == "kWh"
+    assert record["cargoLoadKg"] == 24
     assert record["energyAddedKwh"] == record["waitMinutes"] == record["amountPaidInr"] == 0
     assert record["stationId"] is None
     assert record["departedAt"].endswith("+05:30")
@@ -73,7 +74,8 @@ def test_dummy_trip_submit_and_readback_are_isolated(client, monkeypatch):
 
 
 @pytest.mark.parametrize("changes", [
-    {"consent": False}, {"startSoc": 101}, {"distanceKm": None},
+    {"consent": False}, {"consent": 1}, {"consent": 1.0}, {"startSoc": 101}, {"distanceKm": None},
+    {"cargoLoadKg": -1},
     {"arrivedAt": "2026-11-29T07:00:00+05:30"},
     {"departedAt": "2026-11-29T08:00:00"},
     {"phone": "1234567890"}, {"source": "synthetic"},
@@ -98,3 +100,11 @@ def test_unknown_driving_energy_stays_null(client):
     assert record["drivingEnergyInstrument"] is None
     assert record["drivingEnergyUnit"] is None
     assert record["energyAddedKwh"] == 12
+
+
+def test_existing_clients_can_omit_cargo_load(client):
+    payload = sample()
+    del payload["cargoLoadKg"]
+    status, response = client("POST", "/measured-trips", payload)
+    assert status == 201, response
+    assert response["data"]["cargoLoadKg"] is None

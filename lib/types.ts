@@ -66,6 +66,7 @@ export type MeasuredTripInput = {
   ambientC: number;
   acOn: boolean;
   passengerCount: number;
+  cargoLoadKg?: number | null;
 };
 
 export type MeasuredTripRecord = MeasuredTripInput & {

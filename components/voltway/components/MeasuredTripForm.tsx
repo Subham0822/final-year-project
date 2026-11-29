@@ -51,6 +51,7 @@ export function MeasuredTripForm({ route }: { route: Route }) {
         </label>
       </div>
       <div className="grid grid-cols-2 gap-2">{field('ambientC', 'Outside temperature (°C)', true)}{field('passengerCount', 'Passengers', true)}</div>
+      {field('cargoLoadKg', 'Luggage and cargo weight (kg, if known)')}
       <label className="text-sm"><input type="checkbox" name="acOn" disabled={saving} /> AC on during trip</label>
       <p className="text-xs">Charging fields are optional for a direct trip.</p>
       <label className="text-sm">Charging station

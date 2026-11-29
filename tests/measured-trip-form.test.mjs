@@ -28,7 +28,14 @@ test('measured trip form preserves zero, unknown and India-time offsets', () => 
   assert.equal(trip.startOdometerKm, null);
   assert.equal(trip.departedAt, '2026-11-29T08:00+05:30');
   assert.equal(trip.acOn, false);
+  assert.equal(trip.cargoLoadKg, null);
   assert.equal('phone' in trip, false);
+});
+
+test('cargo weight preserves an observed zero', () => {
+  const data = form();
+  data.set('cargoLoadKg', '0');
+  assert.equal(measuredTripFromForm(data, 'route').cargoLoadKg, 0);
 });
 
 test('charger energy does not fill an unknown driving-energy reading', () => {

@@ -38,5 +38,6 @@ export function measuredTripFromForm(data: FormData, routeId: string): MeasuredT
     amountPaidInr: optionalNumber('amountPaidInr'),
     stationId: String(data.get('stationId') ?? '').trim() || null,
     ambientC: number('ambientC'), acOn: data.has('acOn'), passengerCount: number('passengerCount'),
+    cargoLoadKg: optionalNumber('cargoLoadKg'),
   };
 }
