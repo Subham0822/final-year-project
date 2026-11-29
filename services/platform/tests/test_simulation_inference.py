@@ -105,9 +105,9 @@ def execute(payload=None):
 
 
 def test_gated_simulation_reranks_with_coherent_timestamps_and_raw_eta(service, monkeypatch):
-    morning = execute()
+    morning = execute(request_payload() | {"energySpread": 0})
     road_calls = service.roads.call_count
-    evening = execute(request_payload("2026-11-29T18:00:00+05:30"))
+    evening = execute(request_payload("2026-11-29T18:00:00+05:30") | {"energySpread": 0})
 
     assert road_calls == service.roads.call_count - road_calls
     assert morning["prediction"]["basis"] == evening["prediction"]["basis"] == "simulation_bundle"
@@ -136,8 +136,12 @@ def test_gated_simulation_reranks_with_coherent_timestamps_and_raw_eta(service, 
     service.cache.get_json.assert_not_called()
     service.cache.set_json.assert_not_called()
 
-    utc = execute(request_payload("2026-11-28T23:30:00Z"))
-    assert utc["bestRoute"]["roadLegs"] == a["roadLegs"]
+    utc = execute(request_payload("2026-11-28T23:30:00Z") | {"energySpread": 0})
+    for utc_leg, india_leg in zip(utc["bestRoute"]["roadLegs"], a["roadLegs"], strict=True):
+        # Equivalent departure instants produce identical estimates computed at different times.
+        assert utc_leg | {"energyEstimateKwh": utc_leg["energyEstimateKwh"] | {
+            "as_of": india_leg["energyEstimateKwh"]["as_of"],
+        }} == india_leg
 
     monkeypatch.delenv("VOLTPATH_ENABLE_SIMULATION_INFERENCE")
     fallback = execute()
@@ -194,7 +198,8 @@ def test_fallbacks_are_atomic_and_labeled(service, monkeypatch, change, reason):
         service.predictor.predict = Mock(return_value=[float("nan")])
     elif change == "reserve":
         payload["destination"] = VIA
-        payload["startingSoc"] = 56
+        # The 18 kWh point leaves 16.64%, but the 19.8 kWh upper bound leaves 12.36%.
+        payload["startingSoc"] = 59.5
         service.stations.clear()
         predict = service.predictor.predict
         service.predictor.predict = lambda target, rows: [18] if target == "synthetic_required_pack_kwh" else predict(target, rows)
@@ -287,6 +292,9 @@ def test_gateway_envelope_preserves_prediction_without_logging_demo(service, mon
     assert response.status_code == 200
     assert body["success"] is True
     assert body["data"]["prediction"]["basis"] == "simulation_bundle"
+    route = body["data"]["bestRoute"]
+    assert route["feasible"] is True
+    assert route["energyEstimateKwh"]["high"] > route["energyEstimateKwh"]["value"]
     assert "recommendationId" not in body["data"]
     log.assert_not_called()
 
@@ -309,7 +317,8 @@ def test_underprediction_cannot_lower_charging_below_physics_reserve(service):
     assert last["modelEnergyKwh"] == 1
     assert last["energyKwh"] == last["physicsEnergyFloorKwh"] > 23
     assert stop["departureSoc"] > 66
-    arrival_using_physics = stop["departureSoc"] - 100 * last["physicsEnergyFloorKwh"] / 42
+    assert last["energyEstimateKwh"]["high"] == pytest.approx(1.10 * last["physicsEnergyFloorKwh"])
+    arrival_using_physics = stop["departureSoc"] - 100 * last["energyEstimateKwh"]["high"] / 42
     assert arrival_using_physics >= 15
     assert route["finalSoc"] == pytest.approx(arrival_using_physics, abs=0.01)
     assert first["durationMinutes"] < first["providerDriveMinutes"]
@@ -443,7 +452,7 @@ def test_verified_bundle_startup_ranking_and_scope(service, monkeypatch):
 
     best = []
     for hour in (5, 18):
-        response = execute(request_payload(f"2026-11-29T{hour:02d}:00:00+05:30"))
+        response = execute(request_payload(f"2026-11-29T{hour:02d}:00:00+05:30") | {"energySpread": 0})
         assert response["prediction"]["basis"] == "simulation_bundle", response["prediction"]
         assert response["prediction"]["bundleSha256"] == digest
         best.append(response["bestRoute"])
@@ -479,6 +488,6 @@ def test_verified_bundle_startup_ranking_and_scope(service, monkeypatch):
         return leg
 
     service.roads.side_effect = unsupported
-    fallback = execute()
+    fallback = execute(request_payload() | {"energySpread": 0})
     assert_mixed_reference_routes(fallback)
     assert inference.get_bundle(path, monotonic() + 1)[0] is predictor

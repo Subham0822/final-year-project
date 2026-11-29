@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field, StrictBool, field_validator, model_validator
@@ -12,11 +12,42 @@ class Coordinates(BaseModel):
     label: str | None = None
 
 
+class Estimate(BaseModel):
+    value: float | None = Field(allow_inf_nan=False)
+    low: float | None = Field(default=None, allow_inf_nan=False)
+    high: float | None = Field(default=None, allow_inf_nan=False)
+    source: str
+    as_of: datetime | None = None
+
+    @classmethod
+    def unknown(cls) -> "Estimate":
+        return cls(value=None, source="unknown")
+
+    @classmethod
+    def known(cls, value: float, source: str, *, low: float | None = None,
+              high: float | None = None) -> "Estimate":
+        return cls(value=value, low=low, high=high, source=source, as_of=datetime.now(UTC))
+
+    @model_validator(mode="after")
+    def check_bounds(self) -> "Estimate":
+        if self.value is None:
+            if self.low is not None or self.high is not None:
+                raise ValueError("Unknown estimates cannot have bounds")
+        elif self.low is not None or self.high is not None:
+            if self.low is None or self.high is None or not self.low <= self.value <= self.high:
+                raise ValueError("Estimate bounds must contain the value")
+        return self
+
+    def conservative_bound(self) -> float | None:
+        return self.high
+
+
 class VehicleInput(BaseModel):
     batteryCapacityKwh: float = Field(gt=0, allow_inf_nan=False)
     efficiencyKmPerKwh: float = Field(gt=0, allow_inf_nan=False)
     maxChargingPowerKw: float = Field(gt=0, allow_inf_nan=False)
     connectorType: str = Field(pattern=r"\S")
+    k_energy: float = Field(default=1.0, gt=0, allow_inf_nan=False)
 
 
 class OptimizationPreferences(BaseModel):
@@ -46,6 +77,7 @@ class TripRequest(BaseModel):
     reserveSoc: float = Field(ge=0, le=100)
     safetyBufferSoc: float | None = Field(default=None, ge=0, le=100)
     simulateAcUsage: bool | None = None
+    energySpread: float = Field(default=0.10, ge=0, le=1, allow_inf_nan=False)
     vehicle: VehicleInput
     mode: Literal["balanced", "fastest", "cheapest"] = "balanced"
     preferences: OptimizationPreferences | None = None

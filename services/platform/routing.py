@@ -7,7 +7,8 @@ from typing import Any, Callable
 
 from .domain import (FROZEN_OSRM, ROAD_PROVIDERS, clamp, haversine_distance_km, heuristic_segment, parse_datetime,
                      road_distance_km, route_segment, route_waypoints, routing_provenance, traffic_multiplier)
-from .models import TripRequest
+from .energy import SOC_EPSILON, energy_estimate, physics_energy, required_soc
+from .models import Estimate, TripRequest
 from .posted_tariffs import BILLING_EFFICIENCY, posted_tariff
 from .repository import station_listing
 
@@ -40,7 +41,7 @@ def full_range_km(request: TripRequest) -> float:
 
 
 def usable_range_km(request: TripRequest, soc: float) -> float:
-    return full_range_km(request) * (soc / 100)
+    return full_range_km(request) * (soc / 100) / (request.vehicle.k_energy * (1 + request.energySpread))
 
 
 def weights(mode: str) -> dict[str, float]:
@@ -76,7 +77,7 @@ def route_variant(stops: list[dict[str, Any]]) -> str:
 
 
 def route_objectives(route: dict[str, Any], request: TripRequest) -> dict[str, float | None]:
-    drive_energy_kwh = route.get("drivingEnergyKwh", route["totalDistanceKm"] / request.vehicle.efficiencyKmPerKwh)
+    drive_energy_kwh = route.get("drivingEnergyKwh", physics_energy(request, route["totalDistanceKm"]))
     battery_usage_kwh = round(drive_energy_kwh, 2)
     battery_usage_percent = round(min(100, (battery_usage_kwh / request.vehicle.batteryCapacityKwh) * 100), 1)
     return {
@@ -130,6 +131,26 @@ def finalize_routes(routes: list[dict[str, Any]], request: TripRequest) -> list[
     comparison_pool = feasible_routes or routes
     for route in routes:
         route["objectives"] = route_objectives(route, request)
+        legs = route.get("roadLegs", [])
+        energy = Estimate.unknown()
+        if legs:
+            estimates = [leg["energyEstimateKwh"] for leg in legs]
+            energy = Estimate.known(
+                sum(item["value"] for item in estimates), estimates[0]["source"],
+                low=sum(item["low"] for item in estimates), high=sum(item["high"] for item in estimates),
+            )
+        route["energyEstimateKwh"] = energy.model_dump(mode="json")
+        for field, estimate_field, basis in (
+            ("totalChargingCost", "chargingCostEstimateInr", "costBasis"),
+            ("totalWaitMinutes", "waitEstimateMinutes", "waitBasis"),
+        ):
+            value = route[field]
+            estimate = Estimate.unknown()
+            if value is not None:
+                sources = {stop[basis] for stop in route["stops"]} - {"no_charging"}
+                source = next(iter(sources)) if len(sources) == 1 else "mixed" if sources else "no_charging"
+                estimate = Estimate.known(value, source)
+            route[estimate_field] = estimate.model_dump(mode="json")
     columns = {
         key: [route["objectives"][key] for route in comparison_pool]
         for key in ("timeMinutes", "cost", "batteryUsageKwh", "waitTimeMinutes")
@@ -173,6 +194,12 @@ def finalize_routes(routes: list[dict[str, Any]], request: TripRequest) -> list[
             f"{route['plannedMinutes']} min {time_basis}, "
             f"{'charging cost unknown' if cost is None else f'INR {round(cost)} estimated charging cost'}."
         )
+        if request.mode == "cheapest" and route.get("feasible", True) and cost is None:
+            route["costRankingNote"] = (
+                "Charging cost is unknown. Routes with a known cost rank first."
+                if known_costs else
+                "Charging costs are unknown. Routes are ordered by planned time."
+            )
         route["explanation"]["chosenBecause"] = [
             f"Route distance: {route['totalDistanceKm']} km",
             f"Charging stops: {len(route['stops'])}",
@@ -226,9 +253,10 @@ def build_stop(
     next_leg_distance_km: float,
     forecast: dict[str, Any],
 ) -> dict[str, Any] | None:
-    span = full_range_km(request)
-    arrival = current_soc - segment_distance_km / span * 100
-    stop = charge_for_leg(request, station, arrival, next_leg_distance_km / span * 100, forecast)
+    incoming = energy_estimate(request, physics_energy(request, segment_distance_km))
+    outgoing = energy_estimate(request, physics_energy(request, next_leg_distance_km))
+    arrival = current_soc - required_soc(request, incoming)
+    stop = charge_for_leg(request, station, arrival, required_soc(request, outgoing), forecast)
     if stop:
         stop.update(arrivalSoc=round(arrival, 2), departureSoc=round(stop["departureSoc"], 2))
     return stop
@@ -265,7 +293,7 @@ def eligible(station, connector, demo=False):
 def charge_for_leg(request, station, arrival_soc, required_soc, forecast, arrival_time=None):
     demo = request.planningMode == "demo"
     connector = request.vehicle.connectorType
-    if (arrival_soc < request.reserveSoc - 1e-9 or required_soc + request.reserveSoc > 100 + 1e-9
+    if (arrival_soc < request.reserveSoc - SOC_EPSILON or required_soc + request.reserveSoc > 100 + SOC_EPSILON
             or not eligible(station, connector, demo)
             or (demo and (not forecast or (forecast.get("availablePorts") or 0) <= 0))):
         return None
@@ -357,7 +385,8 @@ def build_success_response(
         "simulationScenario": request.simulationScenario,
         "planningMode": request.planningMode,
         "assumptions": {
-            "version": "india-planning-v1",
+            "version": "india-planning-v3",
+            "energySpread": request.energySpread,
             "vehicleBasis": "user_assumption",
             "vehicle": request.vehicle.model_dump(),
             "waitMinutesPerStop": request.assumedWaitMinutesPerStop,
@@ -536,16 +565,14 @@ def recommend_route(
                     return
                 continue
             minutes = leg["durationMinutes"]
-            energy = leg["distanceKm"] / request.vehicle.efficiencyKmPerKwh
-            if leg["source"] == FROZEN_OSRM:
-                # Keep the deterministic frozen fallback conservative as well.
-                energy += request.simulationInference.hvacKw * minutes / 60
+            hvac_kw = request.simulationInference.hvacKw if leg["source"] == FROZEN_OSRM else 0
             stop = None
             # At a charging stop select energy for the actual departure-hour AC load.
             # Test the three possible power bands and keep the smallest sufficient charge.
             options = []
             for power in ((.75, 1.25, 1.8) if request.simulateAcUsage else (0,)):
-                needed = (energy + power * minutes / 60) * 100 / request.vehicle.batteryCapacityKwh
+                trial_energy = physics_energy(request, leg["distanceKm"], (hvac_kw + power) * minutes / 60)
+                needed = required_soc(request, energy_estimate(request, trial_energy))
                 stop = charge_for_leg(request, station, arrival_soc, needed, forecast,
                                       departure + timedelta(minutes=elapsed)) if station else None
                 if station and stop is None:
@@ -553,16 +580,18 @@ def recommend_route(
                 leave = elapsed + ((stop["waitMinutes"] or 0) + stop["chargingMinutes"] if stop else 0)
                 hour = (departure + timedelta(minutes=leave)).hour
                 actual_power = (1.8 if 11 <= hour <= 17 else 1.25 if 8 <= hour <= 21 else .75) if request.simulateAcUsage else 0
-                consumption = energy + actual_power * minutes / 60
-                soc = (stop["departureSoc"] if stop else arrival_soc) - consumption * 100 / request.vehicle.batteryCapacityKwh
-                if soc >= request.reserveSoc - 1e-9:
-                    options.append((leave, stop, consumption, soc))
+                consumption = physics_energy(request, leg["distanceKm"], (hvac_kw + actual_power) * minutes / 60)
+                estimate = energy_estimate(request, consumption)
+                soc = (stop["departureSoc"] if stop else arrival_soc) - required_soc(request, estimate)
+                if soc >= request.reserveSoc - SOC_EPSILON:
+                    options.append((leave, stop, estimate, soc))
             if not options:
-                record_gap(point, end, "reserve_gap", f'The {leg["distanceKm"]:.1f} km road leg exceeds usable charge at the required reserve.')
+                record_gap(point, end, "reserve_gap", f'The {leg["distanceKm"]:.1f} km road leg exceeds usable charge at the upper energy estimate and required reserve.')
                 continue
-            leave, stop, consumption, soc = min(options, key=lambda o: o[0])
+            leave, stop, estimate, soc = min(options, key=lambda o: o[0])
             eta = leave + minutes
-            next_leg = dict(leg, energyKwh=consumption, arrivalSoc=round(soc, 2))
+            next_leg = dict(leg, energyKwh=estimate.value, energyEstimateKwh=estimate.model_dump(mode="json"),
+                            arrivalSoc=round(soc, 2))
             if include_timeline:
                 next_leg.update(
                     expectedDepartureAt=(departure + timedelta(minutes=leave)).isoformat(),
@@ -599,7 +628,7 @@ def recommend_route(
                 if include_timeline:
                     candidate["expectedArrivalAt"] = next_legs[-1]["expectedArrivalAt"]
                 for segment in next_legs:
-                    road_leg = {k: segment[k] for k in ("distanceKm", "durationMinutes", "energyKwh", "arrivalSoc")}
+                    road_leg = {k: segment[k] for k in ("distanceKm", "durationMinutes", "energyKwh", "energyEstimateKwh", "arrivalSoc")}
                     if include_timeline:
                         road_leg.update(expectedDepartureAt=segment["expectedDepartureAt"],
                                         expectedArrivalAt=segment["expectedArrivalAt"])

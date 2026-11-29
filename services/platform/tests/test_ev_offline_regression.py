@@ -126,17 +126,11 @@ class EVOfflineRegressionTests(unittest.TestCase):
 
         self.assertIsNotNone(stop)
         full_range = request.vehicle.batteryCapacityKwh * request.vehicle.efficiencyKmPerKwh
-        expected_arrival = round(80 - (120 / full_range) * 100, 2)
-        required_departure = max(
-            request.reserveSoc + 8,
-            min(request.reserveSoc + (100 / full_range) * 100 + 12, 92),
-        )
+        arrival = 80 - (120 / full_range) * 100 * 1.10
+        expected_arrival = round(arrival, 2)
+        required_departure = request.reserveSoc + (100 / full_range) * 100 * 1.10 + 12
         expected_departure = round(required_departure, 2)
-        raw_energy = (
-            (required_departure - (80 - 120 / full_range * 100))
-            / 100
-            * request.vehicle.batteryCapacityKwh
-        )
+        raw_energy = (required_departure - arrival) / 100 * request.vehicle.batteryCapacityKwh
         expected_energy = round(raw_energy, 2)
 
         self.assertEqual(stop["arrivalSoc"], expected_arrival)
@@ -269,12 +263,17 @@ class EVOfflineRegressionTests(unittest.TestCase):
         unknown["totalChargingCost"] = None
         ranked = routing.finalize_routes([quoted, unknown], request)
         self.assertIs(ranked[0], quoted)
+        self.assertIn("known cost rank first", unknown["costRankingNote"])
+        self.assertEqual(unknown["chargingCostEstimateInr"],
+                         dict(value=None, low=None, high=None, source="unknown", as_of=None))
+        self.assertEqual(quoted["chargingCostEstimateInr"]["value"], 500)
         self.assertNotIn("cheapest", [route["routeCategory"] for route in ranked])
         self.assertEqual(routing.tradeoff_chart(ranked), [])
         quoted["totalChargingCost"] = None
         ranked = routing.finalize_routes(ranked, request)
         self.assertTrue(all(route["routeCategory"] != "cheapest" for route in ranked))
         self.assertTrue(all(route["totalChargingCost"] is None for route in ranked))
+        self.assertTrue(all("ordered by planned time" in route["costRankingNote"] for route in ranked))
 
     def test_direct_route_reports_battery_charge_at_destination(self):
         request = _request(starting_soc=95)
@@ -286,9 +285,14 @@ class EVOfflineRegressionTests(unittest.TestCase):
 
         expected_final_soc = request.startingSoc - (
             route["totalDistanceKm"] / routing.full_range_km(request)
-        ) * 100
+        ) * 100 * 1.10
         self.assertTrue(route["feasible"])
         self.assertAlmostEqual(route["finalSoc"], expected_final_soc, places=2)
+        estimate = route["energyEstimateKwh"]
+        self.assertEqual(estimate["source"], "physics")
+        self.assertTrue(estimate["as_of"])
+        self.assertAlmostEqual(estimate["high"], 1.10 * estimate["value"])
+        self.assertAlmostEqual(estimate["low"], 0.90 * estimate["value"])
         self.assertEqual(route["minimumArrivalSoc"], route["finalSoc"])
 
     def test_forecast_uses_india_time_for_equivalent_departure_timestamps(self):

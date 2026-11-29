@@ -115,7 +115,14 @@ def test_offline_bengaluru_bhubaneswar_with_explicit_demo(monkeypatch):
     assert result["feasible"] is True
     route = result["bestRoute"]
     assert len(route["stops"]) >= 2
-    assert route["minimumArrivalSoc"] >= request.reserveSoc
+    departure_soc = [request.startingSoc, *(stop["departureSoc"] for stop in route["stops"])]
+    arrivals = [
+        start - 100 * leg["energyEstimateKwh"]["high"] / request.vehicle.batteryCapacityKwh
+        for start, leg in zip(departure_soc, route["roadLegs"], strict=True)
+    ]
+    assert min(arrivals) >= request.reserveSoc
+    assert route["minimumArrivalSoc"] == pytest.approx(min(arrivals), abs=0.01)
+    assert route["finalSoc"] == pytest.approx(arrivals[-1], abs=0.01)
     assert route["roadProvenance"]["source"] == "osrm"
     assert route["providerDriveMinutes"] == sum(leg["providerDriveMinutes"] for leg in route["roadLegs"])
     assert route["totalChargingCost"] is None

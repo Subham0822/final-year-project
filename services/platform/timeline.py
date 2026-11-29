@@ -4,6 +4,7 @@ from datetime import timedelta
 from time import monotonic
 
 from .domain import parse_datetime
+from .energy import SOC_EPSILON, energy_estimate, physics_energy, required_soc
 from .inference import InferenceFallback, SimulationInference, get_bundle
 
 MAX_PASSES = 3
@@ -23,8 +24,8 @@ def _compatible(previous, current):
     return True
 
 
-def _station_departure(inference, stop, station_id, arrival, soc, next_energy, reserve):
-    needed = reserve + 100 * next_energy / inference.capacity
+def _station_departure(inference, stop, station_id, arrival, soc, next_consumption_soc, reserve):
+    needed = reserve + next_consumption_soc
     if needed > inference.charge_max:
         raise InferenceFallback("unsupported_charge_window")
     target = max(soc, min(inference.charge_max, max(inference.charge_max - 14, needed + 12, soc + 5)))
@@ -91,10 +92,9 @@ def _station_departure(inference, stop, station_id, arrival, soc, next_energy, r
 
 
 def _physics_energy(request, road, minutes):
-    nominal = road["distanceKm"] / request.vehicle.efficiencyKmPerKwh
     # A shortened model ETA must not reduce the deterministic HVAC floor.
     hvac = request.simulationInference.hvacKw * max(road["durationMinutes"], minutes) / 60
-    return max(road["energyKwh"], nominal + hvac)
+    return max(road["energyKwh"], physics_energy(request, road["distanceKm"], hvac))
 
 
 def _candidate(request, route, inference, route_option, direct_distance):
@@ -106,23 +106,28 @@ def _candidate(request, route, inference, route_option, direct_distance):
         inference.edge(points[index], points[index + 1], ids[index], ids[index + 1], road)
         for index, road in enumerate(roads)
     ]
-    energy = [_physics_energy(request, road, road["durationMinutes"]) for road in roads]
+    next_requirements = [
+        required_soc(request, energy_estimate(request, _physics_energy(request, road, road["durationMinutes"])))
+        for road in roads
+    ]
     departure_time = parse_datetime(request.departureTime)
     previous = None
     for pass_count in range(1, MAX_PASSES + 1):
         when, soc = departure_time, request.startingSoc
-        new_roads, new_stops, state, arrival_soc = [], [], [], []
+        new_roads, new_stops, state, arrival_soc, requirements = [], [], [], [], []
         for index, (road, reference) in enumerate(zip(roads, reference_edges, strict=True)):
             row = inference.drive_row(reference, when)
             minutes = inference.predict("drive_minutes", row, low=reference["distance_km"] / 115 * 60, high=1440)
             model_energy = inference.predict("required_pack_kwh", row, low=0.000001, high=500)
             physics_energy = _physics_energy(request, road, minutes)
-            kwh = max(model_energy, physics_energy)
+            estimate = energy_estimate(request, physics_energy, model_energy)
+            consumption_soc = required_soc(request, estimate)
+            requirements.append(consumption_soc)
             arrival = when + timedelta(minutes=minutes)
-            arrive_soc = soc - 100 * kwh / inference.capacity
+            arrive_soc = soc - consumption_soc
             arrival_soc.append(arrive_soc)
             new_roads.append(dict(
-                road, durationMinutes=minutes, energyKwh=kwh,
+                road, durationMinutes=minutes, energyKwh=estimate.value, energyEstimateKwh=estimate.model_dump(mode="json"),
                 modelEnergyKwh=model_energy, physicsEnergyFloorKwh=physics_energy,
                 arrivalSoc=round(arrive_soc, 2),
                 expectedDepartureAt=when.isoformat(), expectedArrivalAt=arrival.isoformat(),
@@ -130,13 +135,15 @@ def _candidate(request, route, inference, route_option, direct_distance):
             state.append(dict(arrival=arrival, departure=when, arrivalSoc=arrive_soc,
                               departureSoc=soc, charging=False))
             if index < len(stops):
-                stop, when, soc = _station_departure(inference, stops[index], ids[index + 1], arrival, arrive_soc,
-                                                      energy[index + 1], request.reserveSoc)
+                stop, when, soc = _station_departure(
+                    inference, stops[index], ids[index + 1], arrival, arrive_soc, next_requirements[index + 1],
+                    request.reserveSoc,
+                )
                 new_stops.append(stop)
                 state.append(dict(arrival=arrival, departure=when, arrivalSoc=arrive_soc,
                                   departureSoc=soc, charging=stop["chargedEnergyKwh"] > 0))
         if previous is not None and _compatible(previous, state):
-            if min(arrival_soc) < request.reserveSoc - 1e-9:
+            if min(arrival_soc) < request.reserveSoc - SOC_EPSILON:
                 raise InferenceFallback("simulation_reserve")
             result = route_option(
                 request, route["label"], route["geometry"], new_stops, direct_distance,
@@ -150,7 +157,7 @@ def _candidate(request, route, inference, route_option, direct_distance):
             )
             return result
         previous = state
-        energy = [road["energyKwh"] for road in new_roads]
+        next_requirements = requirements
     raise InferenceFallback("nonconvergence")
 
 

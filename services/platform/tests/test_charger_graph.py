@@ -10,7 +10,7 @@ from services.platform.tests.test_ev_offline_regression import _forecast, _reque
 
 class ChargerGraphTests(unittest.TestCase):
     def setUp(self):
-        self.trip = _request(starting_soc=90, reserve_soc=10)
+        self.trip = _request(starting_soc=95, reserve_soc=10)
         self.trip.vehicle.batteryCapacityKwh = 10
         self.trip.vehicle.efficiencyKmPerKwh = 10
         self.trip.departureTime = "2026-11-28T09:00:00+05:30"
@@ -118,11 +118,29 @@ class ChargerGraphTests(unittest.TestCase):
 
     def test_exact_reserve_and_ac(self):
         self.stations = []
-        self.trip.startingSoc = 85
+        self.trip.startingSoc = 92.5
         self.edges.add((28, 30))
         self.assertEqual(self.plan()["bestRoute"]["finalSoc"], 10)
         self.trip.simulateAcUsage = True
         self.assertEqual(self.plan()["blockingGap"]["code"], "reserve_gap")
+
+    def test_wider_spread_and_lower_soc_cannot_make_direct_leg_feasible(self):
+        self.stations = []
+        self.edges.add((28, 30))
+        for starting_soc, expected in ((85, [True, False, False]), (95, [True, True, False])):
+            self.trip.startingSoc = starting_soc
+            actual = []
+            for spread in (0, 0.10, 0.20):
+                self.trip.energySpread = spread
+                actual.append(self.plan()["feasible"])
+            self.assertEqual(actual, expected)
+
+    def test_vehicle_energy_factor_changes_feasibility(self):
+        self.stations = []
+        self.edges.add((28, 30))
+        self.assertTrue(self.plan()["feasible"])
+        self.trip.vehicle.k_energy = 1.1
+        self.assertFalse(self.plan()["feasible"])
 
     def test_provider_failure(self):
         with patch.object(routing, "route_segment", return_value=dict(distanceKm=50, durationMinutes=20, geometry=[], source="heuristic")):
