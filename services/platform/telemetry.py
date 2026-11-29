@@ -104,17 +104,19 @@ class MeasuredTrip(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     consent: Literal[True]
     vehicleModel: str = Field(json_schema_extra={"enum": list(_MEASURED_TRIP_VEHICLES)})
+    recommendationId: uuid.UUID
     routeId: str = Field(min_length=1, max_length=1024, pattern=r"^[A-Za-z0-9_-]+$")
     departedAt: AwareDatetime
     arrivedAt: AwareDatetime
-    startSoc: float = Field(ge=0, le=100)
-    endSoc: float = Field(ge=0, le=100)
+    startSoc: float | None = Field(default=None, ge=0, le=100)
+    endSoc: float | None = Field(default=None, ge=0, le=100)
     startOdometerKm: float | None = Field(default=None, ge=0)
     endOdometerKm: float | None = Field(default=None, ge=0)
     distanceKm: float | None = Field(default=None, gt=0)
     actualDrivingEnergyKwh: float | None = Field(default=None, ge=-500, le=500)
     drivingEnergyInstrument: Literal["trip_computer", "bms", "cumulative_meter", "unknown"] | None = None
     drivingEnergyUnit: Literal["kWh"] | None = None
+    charged: bool | None = Field(default=None, strict=True)
     energyAddedKwh: float | None = Field(default=None, ge=0)
     chargingStartedAt: AwareDatetime | None = None
     chargingEndedAt: AwareDatetime | None = None
@@ -144,31 +146,65 @@ class MeasuredTrip(BaseModel):
     def check_trip(self):
         if self.arrivedAt <= self.departedAt:
             raise ValueError("Arrival must follow departure")
-        odometers = (self.startOdometerKm, self.endOdometerKm)
-        if (None in odometers) != (odometers == (None, None)):
-            raise ValueError("Provide both odometer readings or neither")
-        if self.distanceKm is None and odometers == (None, None):
-            raise ValueError("Provide distance or both odometer readings")
-        if odometers != (None, None) and self.endOdometerKm <= self.startOdometerKm:
+        if (self.startOdometerKm is not None and self.endOdometerKm is not None
+                and self.endOdometerKm <= self.startOdometerKm):
             raise ValueError("End odometer must exceed start odometer")
-        if self.actualDrivingEnergyKwh is None:
-            if self.drivingEnergyInstrument is not None or self.drivingEnergyUnit is not None:
-                raise ValueError("Driving energy metadata requires an energy reading")
-        elif self.drivingEnergyInstrument is None or self.drivingEnergyUnit != "kWh":
-            raise ValueError("Driving energy requires an instrument and kWh unit")
-        charge_times = (self.chargingStartedAt, self.chargingEndedAt)
-        if (charge_times[0] is None) != (charge_times[1] is None):
-            raise ValueError("Provide both charging timestamps or neither")
-        if charge_times[0] is not None and not (self.departedAt <= charge_times[0] < charge_times[1] <= self.arrivedAt):
+        if any(stamp is not None and not self.departedAt <= stamp <= self.arrivedAt
+               for stamp in (self.chargingStartedAt, self.chargingEndedAt)):
             raise ValueError("Charging must occur within the trip")
-        if charge_times[0] is not None and self.stationId is None:
-            raise ValueError("Charging timestamps require a station ID")
+        if (self.chargingStartedAt is not None and self.chargingEndedAt is not None
+                and self.chargingEndedAt <= self.chargingStartedAt):
+            raise ValueError("Charging end must follow charging start")
+        if self.charged is False and self.has_charging_details():
+            raise ValueError("Charging details conflict with reporting no charging")
         return self
+
+    def has_charging_details(self) -> bool:
+        return (any(value is not None for value in (self.stationId, self.chargingStartedAt, self.chargingEndedAt))
+                or any(value is not None and value > 0
+                       for value in (self.energyAddedKwh, self.waitMinutes, self.amountPaidInr)))
+
+    def exclusion_reasons(self) -> list[str]:
+        reasons = []
+        has_measured_energy = (self.actualDrivingEnergyKwh is not None and self.drivingEnergyUnit == "kWh"
+                               and self.drivingEnergyInstrument not in (None, "unknown"))
+        has_distance = (self.distanceKm is not None
+                        or (self.startOdometerKm is not None and self.endOdometerKm is not None))
+        if not has_measured_energy and not (self.startSoc is not None and self.endSoc is not None and has_distance):
+            reasons.append("missingDrivingEnergyOrSocAndDistance")
+
+        if self.charged is True or self.has_charging_details():
+            for field in ("stationId", "chargingStartedAt", "chargingEndedAt", "energyAddedKwh",
+                          "waitMinutes", "amountPaidInr"):
+                if getattr(self, field) is None:
+                    reasons.append(f"missingChargingField:{field}")
+        elif self.charged is None and self.energyAddedKwh is None:
+            reasons.append("unknownChargingStatus")
+        return reasons
 
 
 def log_measured_trip(trip: MeasuredTrip) -> dict[str, Any]:
-    record = {"id": _new_id(), "recordedAt": _now_iso(), "source": "measured", **trip.model_dump(mode="json")}
     with _connect() as connection:
+        plan = connection.execute(
+            "SELECT created_at, response_json FROM recommendations WHERE id = ?", (str(trip.recommendationId),)
+        ).fetchone()
+        if plan is None:
+            raise LookupError("Saved plan not found")
+        planned_at = _instant(plan["created_at"])
+        if planned_at is None or planned_at >= trip.departedAt:
+            raise ValueError("The saved plan must have been created before actual departure")
+        if not any(route and route.get("id") == trip.routeId for route in _routes(json.loads(plan["response_json"]))):
+            raise ValueError("Selected route does not belong to the saved plan")
+        reasons = trip.exclusion_reasons()
+        record = {
+            **trip.model_dump(mode="json"),
+            "id": _new_id(),
+            "recordedAt": _now_iso(),
+            "source": "measured",
+            "plannedAt": plan["created_at"],
+            "usable": not reasons,
+            "exclusionReasons": reasons,
+        }
         connection.execute("INSERT INTO measured_trips VALUES (?, ?, ?)",
                            (record["id"], record["recordedAt"], json.dumps(record, separators=(",", ":"))))
     return record
@@ -477,6 +513,10 @@ def analytics_summary() -> dict[str, Any]:
         modes = connection.execute("SELECT mode, COUNT(*) FROM recommendations GROUP BY mode").fetchall()
         choices = connection.execute("SELECT route_label, COUNT(*) FROM route_selections GROUP BY route_label").fetchall()
         feedback_count = connection.execute("SELECT COUNT(*) FROM route_feedback").fetchone()[0]
+        measured_trips = connection.execute("""
+            SELECT COUNT(*), COUNT(CASE WHEN json_type(trip_json, '$.usable') = 'true' THEN 1 END)
+            FROM measured_trips
+        """).fetchone()
 
     eligible = [sample for sample in samples if sample["evaluation"]["eligible"]]
     accuracy = {}
@@ -517,6 +557,7 @@ def analytics_summary() -> dict[str, Any]:
         "modeBreakdown": [{"mode": mode, "count": n} for mode, n in modes],
         "tripEvaluation": {"eligibleJourneys": len(eligible), "excluded": dict(Counter(
             s["evaluation"]["exclusionReason"] for s in samples if not s["evaluation"]["eligible"]))},
+        "measuredTripPilot": {"savedTrips": measured_trips[0], "usableTrips": measured_trips[1]},
         "predictionAccuracy": accuracy, "matchedOutcomeCounts": counts,
         "legAccuracy": {key: {"matchedLegs": len(errors), "mae": round(sum(errors) / len(errors), 2) if errors else None}
                         for key, errors in leg_errors.items()},

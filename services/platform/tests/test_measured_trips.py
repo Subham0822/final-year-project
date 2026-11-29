@@ -1,18 +1,38 @@
 from copy import deepcopy
 import asyncio
 import json
+import sqlite3
 from tempfile import TemporaryDirectory
 
 import pytest
 
 from services.api_gateway.main import app
+from services.platform import telemetry
+
+
+UNKNOWN_PLAN = "00000000-0000-4000-8000-000000000001"
 
 
 @pytest.fixture
 def client(monkeypatch):
     with TemporaryDirectory() as folder:
         monkeypatch.setenv("VOLTPATH_TELEMETRY_DIR", folder)
-        yield request
+        plan_id = save_plan(monkeypatch)
+
+        def request_with_plan(method, path, payload=None):
+            if method == "POST" and path == "/measured-trips":
+                payload = {"recommendationId": plan_id, **payload}
+            return request(method, path, payload)
+
+        yield request_with_plan
+
+
+def save_plan(monkeypatch, created_at="2026-11-29T02:29:59+00:00"):
+    with monkeypatch.context() as clock:
+        clock.setattr(telemetry, "_now_iso", lambda: created_at)
+        return telemetry.log_recommendation({}, {
+            "bestRoute": {"id": "direct-route"}, "alternatives": [{"id": "one-stop-route"}],
+        })
 
 
 def request(method, path, payload=None):
@@ -57,6 +77,18 @@ def test_dummy_trip_submit_and_readback_are_isolated(client, monkeypatch, vehicl
     assert status == 201, submitted
     record = submitted["data"]
     assert record["source"] == "measured"
+    assert record["usable"] is True and record["exclusionReasons"] == []
+    assert record["plannedAt"] == "2026-11-29T02:29:59+00:00"
+    assert record["routeId"] == "one-stop-route"
+    with sqlite3.connect(telemetry._storage_file()) as connection:
+        stored, plan_id = connection.execute("""
+            SELECT trip_json, recommendations.id
+            FROM measured_trips
+            JOIN recommendations ON recommendations.id = json_extract(trip_json, '$.recommendationId')
+            WHERE measured_trips.id = ?
+        """, (record["id"],)).fetchone()
+    assert json.loads(stored) == record
+    assert record["recommendationId"] == plan_id
     assert record["vehicleModel"] == vehicle_model
     assert record["actualDrivingEnergyKwh"] == 18.3
     assert record["drivingEnergyInstrument"] == "trip_computer"
@@ -76,13 +108,15 @@ def test_dummy_trip_submit_and_readback_are_isolated(client, monkeypatch, vehicl
 
 
 @pytest.mark.parametrize("changes", [
-    {"consent": False}, {"consent": 1}, {"consent": 1.0}, {"startSoc": 101}, {"distanceKm": None},
+    {"consent": False}, {"consent": 1}, {"consent": 1.0}, {"startSoc": 101}, {"distanceKm": -1},
     {"cargoLoadKg": -1},
     {"arrivedAt": "2026-11-29T07:00:00+05:30"},
     {"departedAt": "2026-11-29T08:00:00"},
     {"phone": "1234567890"}, {"source": "synthetic"},
-    {"chargingStartedAt": "2026-11-29T09:00:00+05:30"},
-    {"actualDrivingEnergyKwh": 12, "drivingEnergyInstrument": None},
+    {"chargingStartedAt": "2026-11-29T07:00:00+05:30"},
+    {"chargingStartedAt": "2026-11-29T10:00:00+05:30", "chargingEndedAt": "2026-11-29T09:00:00+05:30"},
+    {"charged": False, "energyAddedKwh": 3},
+    {"startOdometerKm": 100, "endOdometerKm": 50},
     {"drivingEnergyUnit": "Wh"},
     {"drivingEnergyInstrument": "charger_receipt"},
 ])
@@ -112,6 +146,8 @@ def test_unknown_driving_energy_stays_null(client):
     assert record["drivingEnergyInstrument"] is None
     assert record["drivingEnergyUnit"] is None
     assert record["energyAddedKwh"] == 12
+    assert record["usable"] is False
+    assert "missingChargingField:stationId" in record["exclusionReasons"]
 
 
 def test_existing_clients_can_omit_cargo_load(client):
@@ -120,3 +156,58 @@ def test_existing_clients_can_omit_cargo_load(client):
     status, response = client("POST", "/measured-trips", payload)
     assert status == 201, response
     assert response["data"]["cargoLoadKg"] is None
+
+
+def test_requires_persisted_plan_and_route_membership(client):
+    assert request("POST", "/measured-trips", sample())[0] == 400
+    assert client("POST", "/measured-trips", sample() | {"recommendationId": "not-a-plan"})[0] == 400
+    status, response = client("POST", "/measured-trips", sample() | {"recommendationId": UNKNOWN_PLAN})
+    assert status == 404 and response["error"] == "Saved plan not found"
+    status, response = client("POST", "/measured-trips", sample() | {"routeId": "other-route"})
+    assert status == 400 and response["error"] == "Selected route does not belong to the saved plan"
+    assert client("GET", "/analytics")[1]["data"]["measuredTripPilot"] == {"savedTrips": 0, "usableTrips": 0}
+
+
+@pytest.mark.parametrize("created_at", ["2026-11-29T02:30:00+00:00", "2026-11-29T08:00:01+05:30",
+                                       "2026-11-29T12:00:00+05:30"])
+def test_rejects_plans_saved_at_or_after_departure(client, monkeypatch, created_at):
+    plan_id = save_plan(monkeypatch, created_at)
+    status, response = client("POST", "/measured-trips", sample() | {"recommendationId": plan_id})
+    assert status == 400 and "created before actual departure" in response["error"]
+    assert client("GET", "/analytics")[1]["data"]["measuredTripPilot"] == {"savedTrips": 0, "usableTrips": 0}
+
+
+def test_pilot_tally_counts_usable_rows_and_retains_partial_and_legacy_rows(client):
+    driving_energy_only = sample() | {"startSoc": None, "endSoc": None, "distanceKm": None}
+    soc_and_odometer = sample() | {
+        "actualDrivingEnergyKwh": None, "drivingEnergyInstrument": None, "drivingEnergyUnit": None,
+        "distanceKm": None, "startOdometerKm": 100, "endOdometerKm": 230,
+    }
+    complete_charging = sample() | {
+        "charged": True, "stationId": "station-1", "energyAddedKwh": 12,
+        "chargingStartedAt": "2026-11-29T09:00:00+05:30", "chargingEndedAt": "2026-11-29T09:30:00+05:30",
+    }
+    incomplete = driving_energy_only | {
+        "drivingEnergyInstrument": "unknown", "charged": True, "startOdometerKm": 100,
+        "chargingStartedAt": "2026-11-29T09:00:00+05:30", "amountPaidInr": None,
+    }
+    unknown_charging = sample() | {"energyAddedKwh": None}
+    for payload, expected_reasons in [
+        (driving_energy_only, []), (soc_and_odometer, []), (complete_charging, []),
+        (incomplete, ["missingDrivingEnergyOrSocAndDistance", "missingChargingField:stationId",
+                      "missingChargingField:chargingEndedAt", "missingChargingField:amountPaidInr"]),
+        (unknown_charging, ["unknownChargingStatus"]),
+        (unknown_charging | {"charged": False}, []),
+    ]:
+        status, response = client("POST", "/measured-trips", payload)
+        assert status == 201, response
+        record = response["data"]
+        assert record["exclusionReasons"] == expected_reasons
+        assert record["usable"] is (not expected_reasons)
+        assert client("GET", f'/measured-trips/{record["id"]}')[1]["data"] == record
+
+    legacy = sample() | {"id": "legacy", "source": "measured"}
+    with sqlite3.connect(telemetry._storage_file()) as connection:
+        connection.execute("INSERT INTO measured_trips VALUES (?, ?, ?)", ("legacy", "", json.dumps(legacy)))
+    assert client("GET", "/measured-trips/legacy")[1]["data"] == legacy
+    assert client("GET", "/analytics")[1]["data"]["measuredTripPilot"] == {"savedTrips": 7, "usableTrips": 4}
