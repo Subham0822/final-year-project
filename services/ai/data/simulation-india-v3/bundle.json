@@ -1,0 +1,209 @@
+{
+  "created_at": "2026-11-29T10:19:00+05:30",
+  "hashes": {
+    "coefficients.json": "1e741f6edfe0f08068a2a733996f2a902e5188840cd6a1fde82fcfc9af3570d2",
+    "evaluation.json": "824c9eed880fb3fa4901d97e389a7a7c825422255cd455904b14ed4cda24bf9d",
+    "station_catalog": "ea79feebf87c051542698e44ea8b7225976513ce38d553eaad35ae5fcb876989"
+  },
+  "schema": "india-simulation-v3",
+  "simulation_only": true,
+  "source": "synthetic_simulation",
+  "support": {
+    "bounds": {
+      "ambient_c": [
+        21,
+        40
+      ],
+      "arrival_hour_ist": [
+        0,
+        23
+      ],
+      "charge_start_soc_pct": [
+        10,
+        70
+      ],
+      "charge_target_soc_pct": [
+        15,
+        80
+      ],
+      "departure_soc_pct": [
+        0,
+        100
+      ],
+      "distance_km": [
+        0.1,
+        1000
+      ],
+      "effective_charge_kw": [
+        15,
+        350
+      ],
+      "hour_ist": [
+        0,
+        23
+      ],
+      "hvac_kw": [
+        0.2,
+        2.12
+      ],
+      "listed_ccs2_plugs": [
+        1,
+        32
+      ],
+      "modeled_nameplate_kw_assumption": [
+        15,
+        500
+      ],
+      "nominal_wh_per_km": [
+        83.33333333333333,
+        333.3333333333333
+      ],
+      "payload_kg": [
+        70,
+        330
+      ],
+      "provider_minutes": [
+        0.05,
+        960
+      ],
+      "usable_battery_kwh_assumption": [
+        10,
+        160
+      ],
+      "vehicle_cap_kw_assumption": [
+        15,
+        350
+      ]
+    },
+    "connector": "CCS2",
+    "latitude": [
+      6,
+      38
+    ],
+    "longitude": [
+      67,
+      98
+    ],
+    "provider_speed_kmh": [
+      3,
+      130
+    ],
+    "road_providers": [
+      "osrm",
+      "mapbox",
+      "frozen_osrm"
+    ],
+    "station_count": 1442,
+    "vehicle_ids": [
+      "tata-nexon-ev-45-india",
+      "custom-ccs2"
+    ]
+  },
+  "targets": {
+    "synthetic_active_charge_minutes": {
+      "model_features": [
+        "high_soc_energy_fraction"
+      ],
+      "selected": "ridge_regression",
+      "unit": "minutes"
+    },
+    "synthetic_arrival_soc_pct": {
+      "model_features": [],
+      "selected": "derived_from_energy",
+      "unit": "percentage points"
+    },
+    "synthetic_available_probability": {
+      "model_features": [
+        "station_peak",
+        "weekend",
+        "log_ports",
+        "peak_log_ports",
+        "weekend_log_ports"
+      ],
+      "selected": "logistic_regression",
+      "unit": "probability"
+    },
+    "synthetic_bill_paise": {
+      "model_features": [
+        "metered_pack_kwh",
+        "peak_metered_pack_kwh",
+        "power_metered_pack_kwh"
+      ],
+      "selected": "ridge_regression",
+      "unit": "INR"
+    },
+    "synthetic_drive_minutes": {
+      "model_features": [
+        "peak",
+        "rain",
+        "weekend"
+      ],
+      "selected": "ridge_regression",
+      "unit": "minutes"
+    },
+    "synthetic_free_plugs": {
+      "model_features": [
+        "ports",
+        "peak_ports",
+        "weekend_ports",
+        "all_busy_index"
+      ],
+      "selected": "ridge_regression",
+      "unit": "plugs"
+    },
+    "synthetic_occupied_plugs": {
+      "model_features": [
+        "ports",
+        "peak_ports",
+        "weekend_ports",
+        "all_busy_index"
+      ],
+      "selected": "ridge_regression",
+      "unit": "plugs"
+    },
+    "synthetic_queue_length": {
+      "model_features": [
+        "ports",
+        "peak_ports",
+        "weekend_ports",
+        "all_busy_index"
+      ],
+      "selected": "ridge_regression",
+      "unit": "vehicles"
+    },
+    "synthetic_required_pack_kwh": {
+      "model_features": [
+        "speed_squared",
+        "peak",
+        "rain",
+        "weekend",
+        "payload_fraction",
+        "speed_squared_peak",
+        "speed_squared_rain",
+        "speed_squared_weekend",
+        "speed_squared_payload"
+      ],
+      "selected": "ridge_regression",
+      "unit": "kWh"
+    },
+    "synthetic_tariff_paise_per_kwh": {
+      "model_features": [
+        "station_peak",
+        "station_power_fraction"
+      ],
+      "selected": "ridge_regression",
+      "unit": "INR/kWh"
+    },
+    "synthetic_wait_minutes": {
+      "model_features": [
+        "ports",
+        "peak_ports",
+        "weekend_ports",
+        "all_busy_index"
+      ],
+      "selected": "ridge_regression",
+      "unit": "minutes"
+    }
+  },
+  "version": 3
+}

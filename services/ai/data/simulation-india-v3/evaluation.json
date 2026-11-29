@@ -1,0 +1,184 @@
+{
+  "baselines": {
+    "active_charge": "ideal pack transfer with no taper or losses",
+    "drive_time": "raw provider minutes",
+    "energy_and_soc": "declared nominal traction energy plus HVAC at provider minutes",
+    "other_targets": "training mean"
+  },
+  "feature_code_sha256": "a7bc39854af1991e0c12718f0bcf3e559626abd9c5593227ee2ba78046244a68",
+  "holdout_scope": "Independent seeded road scenarios and disjoint catalog station IDs",
+  "label_source": "synthetic_simulation",
+  "road_scenarios": {
+    "test": 6000,
+    "train": 18000
+  },
+  "scikit_learn": "1.5.2",
+  "seed": 20261129,
+  "simulation_only": true,
+  "station_ids": {
+    "test": 289,
+    "train": 1153
+  },
+  "station_ids_test_sha256": "ee27766ed499bc9c0e743fe87e269ed7e430b7b3cb7aaee99d64c76079c9bcf0",
+  "station_scenarios": {
+    "test": 6936,
+    "train": 27672
+  },
+  "targets": {
+    "synthetic_active_charge_minutes": {
+      "baseline": {
+        "bias": -52.71251,
+        "mae": 52.71251,
+        "rmse": 79.16306
+      },
+      "count": 6936,
+      "model": {
+        "bias": -0.18247,
+        "mae": 17.89034,
+        "rmse": 29.71912
+      },
+      "unit": "minutes"
+    },
+    "synthetic_arrival_soc_pct": {
+      "baseline": {
+        "bias": 0.22859,
+        "mae": 0.76033,
+        "rmse": 2.08352
+      },
+      "count": 6000,
+      "model": {
+        "bias": -0.03042,
+        "mae": 0.3184,
+        "rmse": 0.88993
+      },
+      "unit": "percentage points"
+    },
+    "synthetic_available_probability": {
+      "baseline": {
+        "bias": -0.00714,
+        "mae": 0.46121,
+        "rmse": 0.4792
+      },
+      "count": 6936,
+      "model": {
+        "bias": 0.00198,
+        "mae": 0.37893,
+        "rmse": 0.43357
+      },
+      "unit": "probability"
+    },
+    "synthetic_bill_paise": {
+      "baseline": {
+        "bias": 6.41832,
+        "mae": 306.53691,
+        "rmse": 405.32406
+      },
+      "count": 6936,
+      "model": {
+        "bias": 1.38053,
+        "mae": 62.02515,
+        "rmse": 95.48382
+      },
+      "unit": "INR"
+    },
+    "synthetic_drive_minutes": {
+      "baseline": {
+        "bias": -9.42646,
+        "mae": 11.71589,
+        "rmse": 31.82754
+      },
+      "count": 6000,
+      "model": {
+        "bias": 0.48333,
+        "mae": 7.07828,
+        "rmse": 18.93036
+      },
+      "unit": "minutes"
+    },
+    "synthetic_free_plugs": {
+      "baseline": {
+        "bias": -0.04915,
+        "mae": 0.68792,
+        "rmse": 1.0728
+      },
+      "count": 6936,
+      "model": {
+        "bias": 0.00798,
+        "mae": 0.56281,
+        "rmse": 0.68137
+      },
+      "unit": "plugs"
+    },
+    "synthetic_occupied_plugs": {
+      "baseline": {
+        "bias": -0.04694,
+        "mae": 0.69094,
+        "rmse": 1.06161
+      },
+      "count": 6936,
+      "model": {
+        "bias": -0.00505,
+        "mae": 0.56088,
+        "rmse": 0.68208
+      },
+      "unit": "plugs"
+    },
+    "synthetic_queue_length": {
+      "baseline": {
+        "bias": 0.02241,
+        "mae": 0.81468,
+        "rmse": 1.11438
+      },
+      "count": 6936,
+      "model": {
+        "bias": 0.01209,
+        "mae": 0.70201,
+        "rmse": 1.05175
+      },
+      "unit": "vehicles"
+    },
+    "synthetic_required_pack_kwh": {
+      "baseline": {
+        "bias": -1.77695,
+        "mae": 2.94963,
+        "rmse": 9.42436
+      },
+      "count": 6000,
+      "model": {
+        "bias": 0.02024,
+        "mae": 1.2076,
+        "rmse": 3.83256
+      },
+      "unit": "kWh"
+    },
+    "synthetic_tariff_paise_per_kwh": {
+      "baseline": {
+        "bias": 0.08415,
+        "mae": 2.72853,
+        "rmse": 3.27694
+      },
+      "count": 6936,
+      "model": {
+        "bias": 0.07682,
+        "mae": 2.53295,
+        "rmse": 2.93832
+      },
+      "unit": "INR/kWh"
+    },
+    "synthetic_wait_minutes": {
+      "baseline": {
+        "bias": 1.009,
+        "mae": 31.49278,
+        "rmse": 43.63152
+      },
+      "count": 6936,
+      "model": {
+        "bias": 0.40163,
+        "mae": 26.22176,
+        "rmse": 39.62213
+      },
+      "unit": "minutes"
+    }
+  },
+  "training_code_sha256": "e9ee669c25c96e13d3071a5b86c7949d0bfb7272cb2bcf0154c903a8ac9a7882"
+}

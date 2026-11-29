@@ -118,7 +118,7 @@ def test_real_corruption_rejected_before_deserializing(real_bundle, tmp_path, mo
     def fail_load(*_):
         pytest.fail("Corrupt bundle reached pickle deserialization")
 
-    monkeypatch.setattr("services.ai.simulation.inference.joblib.load", fail_load)
+    monkeypatch.setattr("joblib.load", fail_load)
     good_metadata = json.loads((tmp_path / "bundle.json").read_bytes())
     metadata = json.loads((tmp_path / "bundle.json").read_bytes())
     metadata["targets"][ENERGY]["features"].reverse()

@@ -9,14 +9,11 @@ import re
 from threading import Lock
 from types import MappingProxyType
 
-import joblib
-import numpy as np
-from threadpoolctl import ThreadpoolController
-
 from .contracts import (
     ARRIVAL_SOC, AVAILABILITY, BOOL_FIELDS, BUNDLE_VERSION, DRIVE, ENERGY, INTEGER_FIELDS,
     PORT_TARGETS, RELEASE, SCHEMA, SOURCE, SOURCE_FILES, TARGETS, finite_number,
 )
+from .regional import SCHEMA as REGIONAL_SCHEMA, load_regional_bundle
 
 
 _CREATED_AT = re.compile(
@@ -102,6 +99,8 @@ def _validate_metadata(metadata):
 
 def _predict_numeric(estimator, target, x, scale, baseline):
     """Apply shared postprocessing to ordered numeric feature matrices."""
+    import numpy as np
+
     if estimator is None:
         raw = np.full(len(x), baseline, dtype=float)
     elif target == AVAILABILITY:
@@ -123,6 +122,8 @@ class SimulationPredictor:
     """Bounded predictor for the frozen India reference inputs."""
 
     def __init__(self, metadata, models):
+        from threadpoolctl import ThreadpoolController
+
         self._metadata = metadata
         self._models = MappingProxyType(models)
         self._threadpools = ThreadpoolController()
@@ -176,6 +177,8 @@ class SimulationPredictor:
 
     def predict(self, target: str, rows: list[dict]) -> list[float]:
         """Predict in documented units; reject invalid inputs or model outputs."""
+        import numpy as np
+
         _require(isinstance(target, str) and target in TARGETS, "Unsupported simulation target")
         _require(isinstance(rows, list), "Rows must be a list")
         if not rows:
@@ -204,11 +207,13 @@ class SimulationPredictor:
             raise ValueError(f"Invalid prediction for {target}: {exc}") from exc
 
 
-def load_bundle(path) -> SimulationPredictor:
+def load_bundle(path):
     """Load a known-trusted local directory. Checksums verify integrity, not authenticity."""
     try:
         path = Path(path)
         metadata = json.loads((path / "bundle.json").read_bytes())
+        if metadata.get("schema") == REGIONAL_SCHEMA:
+            return load_regional_bundle(path, metadata)
         _validate_metadata(metadata)
         selection_bytes = (path / "selection.json").read_bytes()
         _require(hashlib.sha256(selection_bytes).hexdigest() == metadata["hashes"]["selection.json"],
@@ -220,6 +225,8 @@ def load_bundle(path) -> SimulationPredictor:
         model_bytes = (path / "models.joblib").read_bytes()
         _require(hashlib.sha256(model_bytes).hexdigest() == metadata["hashes"]["models.joblib"],
                  "Estimator checksum mismatch")
+        import joblib
+
         models = joblib.load(io.BytesIO(model_bytes))
         selected = {name for name, choice in expected_selection.items()
                     if choice not in {"baseline", "derived_from_energy"}}
