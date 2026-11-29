@@ -14,11 +14,16 @@ import json
 import os
 from pathlib import Path
 import sqlite3
+import sys
 
 from services.ai.simulation.contracts import ENERGY
 from services.ai.simulation.hybrid_energy import load as load_hybrid, physics_baseline
 from services.ai.simulation.inference import load_bundle
 from services.ai.simulation.regional import DEFAULT_BUNDLE_PATH, supported_drive
+
+# Add scripts directory to path for predeparture_ledger import
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from predeparture_ledger import store_snapshot
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -128,6 +133,7 @@ def main() -> None:
     parser.add_argument("route_id")
     parser.add_argument("vehicle_code", choices=CAPACITY)
     parser.add_argument("output", type=Path, help="Restricted output outside the repository")
+    parser.add_argument("--ledger", action="store_true", help="Also store in predeparture ledger")
     args = parser.parse_args()
     snapshot = capture(args.database, args.plan_id, args.route_id, args.vehicle_code)
     content = json.dumps(snapshot, sort_keys=True, indent=2, allow_nan=False).encode() + b"\n"
@@ -136,6 +142,10 @@ def main() -> None:
     with os.fdopen(fd, "wb") as stream:
         stream.write(content)
     print(f"Predeparture snapshot SHA-256: {sha256(content).hexdigest()}")
+
+    if args.ledger:
+        ledger_id = store_snapshot(snapshot)
+        print(f"Ledger entry created: {ledger_id}")
 
 
 if __name__ == "__main__":
