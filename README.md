@@ -7,7 +7,7 @@ VoltPath AI is a final-year project prototype for planning intercity EV trips in
 - A bounded search for direct and multi-stop routes. Feasibility depends on the vehicle, energy reserve on each road leg and compatible catalog coverage.
 - Balanced, fastest and cheapest ranking, with a map and battery and charging estimates.
 - OSRM road routing with optional Mapbox fallback. When road providers are unavailable, the app returns an approximate preview.
-- Explicit demo mode for synthetic wait, availability and price scenarios. Normal planning leaves unsupported values unknown.
+- One Find Routes flow that automatically applies the bundled regional models to supported route candidates and labels deterministic fallback for others. The older demo API remains for compatibility; it is not a planning choice in the app.
 
 ## Data and estimates
 
@@ -16,7 +16,7 @@ VoltPath AI is a final-year project prototype for planning intercity EV trips in
 | Charger location and connector | The data service reads a local JSON catalog. The catalog has 1,853 stations. It combines 1,837 stations retained from the pinned Open Charge Map India export with 16 additional public-listing stations. The 1,872 figure counts fetched OCM records before deduplication and quarantine. |
 | Reported operational status | The catalog carries historical operational flags for 1,802 stations. Those entries reflect the registry snapshot. Current operator status, opening hours and compatible-port occupancy require separate verification. |
 | Price | The catalog includes 958 base rates derived from historical listings and 895 estimated base rates. Normal route estimates require a complete posted quote valid for the modeled session, or a user-provided price assumption. |
-| Available ports, wait and forecast price | Unknown in normal planning unless supported by evidence or an explicit user assumption. The demo forecast uses profiles and simulated labels. Its timestamp represents projected arrival. |
+| Available ports, wait and forecast price | Live availability is unknown in normal planning. The regional bundle can produce synthetic scenario estimates, which are labeled as modeled rather than observed. A user wait assumption is labeled separately. |
 | Road distance and time | OSRM and Mapbox can provide road geometry, distance and time. The raw provider ETA is retained separately from the planned duration. Heuristic fallback values are approximate. Historical traffic modeling and simulator scenarios do not observe conditions during the trip. |
 | Trip outcomes | The gateway writes recommendations, selections and submitted outcomes to local SQLite. Reported outcomes may support later evaluation when they can be matched to the original predictions. The Compose configuration mounts a named volume for gateway telemetry. |
 
@@ -24,7 +24,7 @@ The active data service uses `data/stations.india.json` or a file configured wit
 
 ## Run the app locally
 
-Install the frontend dependencies from the repository root with `npm ci`. Run `npm run dev` for the Next.js frontend, which usually serves on port 3000. It needs the Python API gateway at `http://127.0.0.1:8000` by default. Set the server-side `API_GATEWAY_URL` if your gateway uses another address.
+Install the frontend dependencies from the repository root with `npm ci`. Install the Python dependencies from `services/requirements.txt`. Then run `npm run dev:all` from the repository root for the frontend and four services together. The frontend usually serves on port 3000 and the gateway on port 8000. Set the server-side `API_GATEWAY_URL` if your gateway uses another address. The checked-in regional bundle loads automatically; no separate bundle path is required.
 
 Choose one way to run the backend:
 
@@ -93,7 +93,7 @@ rows for the same scenario share a split. The report records each target's
 validation-based predictor choice and a separate final test score. See the [simulation workflow](docs/india-simulation-ml.md)
 for the fields, assumptions and outputs.
 
-Artifacts stay under the chosen output directory. The route planner and public training API do not load these artifacts. Opt-in measured-trip evaluation follows the separate [Indian trips protocol](docs/measured-indian-trips.md).
+The v2 artifacts stay under the chosen output directory; the route planner uses the checked-in v3 regional bundle by default. Its training inputs, coverage limits and synthetic holdout metrics are documented in [the regional model release](docs/india-regional-simulation.md). Synthetic holdout scores do not establish field accuracy. Opt-in measured-trip evaluation follows the separate [Indian trips protocol](docs/measured-indian-trips.md).
 
 ## Project layout
 
