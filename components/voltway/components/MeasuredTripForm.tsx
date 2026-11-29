@@ -32,7 +32,7 @@ export function MeasuredTripForm({ route, recommendationId }: { route: Route; re
       }
       const missing = readback.exclusionReasons?.map(reason => exclusionText.get(reason) ?? reason).join(', ');
       const assessment = readback.usable
-        ? 'Counts toward the pilot.'
+        ? 'Readings meet the pilot capture criteria. A custodian must verify the unique journey and slot before counting it.'
         : `Excluded from the pilot tally. Please record ${missing || 'the missing readings'}.`;
       setMessage(`Trip saved and read back. Record ID: ${readback.id}. ${assessment}`);
     } catch (error) {
