@@ -1,0 +1,21 @@
+slot,vehicle_code,road_mix,planned_en_route_charge,planned_distance_target,partition,attempt_1_code,attempt_2_code,attempt_3_code
+1,tata-nexon-ev-30-india,city,no,,quality,ea2c44f986d7baec0db0baf93e850f5f,57d224cafe0ba7e8da09501640013d53,8f5bcb91ca9b696dbc2f5d0d87c9262f
+2,tata-nexon-ev-30-india,city,yes,,quality,63956a6fa96b466804dc7aaa3b48a016,52fe5f169ccac6b330a908995002bec3,2225a609928b014fd9b62a829adfefc8
+3,tata-nexon-ev-30-india,highway,no,,quality,b0d78f12ac5355b4073c3b27c69deb6e,28ed39b96e006a2fcbdab4c417dea36d,e4703234634965695813c9a5311552b6
+4,tata-nexon-ev-30-india,highway,yes,>200 km,quality,8162ebf935e05a16c54e8f3d3b571155,b433210176daec928e1880cbb9dffde2,fe8e78905f0a1261d85e8ad4f4b69f83
+5,tata-nexon-ev-45-india,city,no,,holdout,d4b4fd1a8025a894cc46d1f6adfb25e8,b72a87a45c2e129f4ad4fd62dea0d9c8,781f149a9b350ab69398bebfd1ddb247
+6,tata-nexon-ev-45-india,city,yes,,holdout,2cfbe471ab130c68fb11ad96c8e8e210,9d92e07924ba6fff86ccda1c6b3d6912,bcd226340dceac85df934f9be52f78aa
+7,tata-nexon-ev-45-india,highway,no,,quality,6a6018e52b57d89a56823d79e6c0021c,24e11459801ae2d4533b8a70139e414d,576c3cc9c9e5134b2ad6a4ceafc26951
+8,tata-nexon-ev-45-india,highway,yes,>200 km,holdout,0036ebc89d06778163c988dcdf7db3cb,88f12bec1e60eb93ac7c426621dc52cf,675951b9c353a9d8f5a6c66c3c24eec3
+9,tata-nexon-ev-30-india,city,no,,holdout,8ef995da1857fc626ac3aa51f3f768e2,807a65271da2c57a6a7b7e543c4adfd9,8118ed81f85782cedfe03fd7a6b66439
+10,tata-nexon-ev-30-india,city,yes,,holdout,4a2191bbae2196b8a19e97fe20c3fad2,fc706a1eba13ab2ca4ba0113db94189e,551c2ea77498f808507d1413df244d54
+11,tata-nexon-ev-30-india,highway,no,,holdout,aea1cd869019bf5d826f0b5551ceaa47,c18eb391b237e803eaa2337314953a6b,5a8eb8922affa57dc6b02e5a53bbb8ea
+12,tata-nexon-ev-30-india,highway,yes,>200 km,holdout,f78e7c7530764634eccf53fc190d3527,b7c6965536e48f7e645bfbb679fc6ecd,7e6680e9a6a024a794c769d64b27a105
+13,tata-nexon-ev-45-india,city,no,,quality,bc99522c1a3b651c05d33c24edbad548,3f5f0a882fe83b75c31fbabe755cfb3f,f0c16322ea23561764cb88b302a79861
+14,tata-nexon-ev-45-india,city,yes,,quality,5658412c4cadb509131920c2007b0dd4,ee7dabccfd7157f4bfff7aee15cb8cfa,48989e07393abd7b091c8ae199a8df16
+15,tata-nexon-ev-45-india,highway,no,,holdout,7c338cca6b034c38d107136170635a5a,a0bc82837852162ad2d36faa3b3aa34f,73a70a7508ae92459ce3b232d2c5aafb
+16,tata-nexon-ev-45-india,highway,yes,>200 km,quality,33d7c3012dc5135d2997aca750d0c093,58547d1745e8d4d07040d9a77a4e0aec,84a1f0cfab4783b4bd49275d646a4f8f
+17,tata-nexon-ev-30-india,city,no,,quality,47fd2e994674209bf8693e3eb9f3d5d1,c26be0537d6b4a82da6dfe8ccf784a2a,8ea3f629e5bf30655504e8c6055b2743
+18,tata-nexon-ev-30-india,highway,yes,>200 km,holdout,2c07f695717b728d45b650644ede4562,da08c4456e9f6ce39c78fa76cd45b8ac,138ded50a80fd398e4dc8984a0e0d179
+19,tata-nexon-ev-45-india,city,yes,,holdout,a27ccec1f6732cef554f379d5ea8847a,d981340a7b65477699732b49394b9acf,b7a3d93e9d5d2d2d97d9a4bded9eb663
+20,tata-nexon-ev-45-india,highway,no,,quality,f9f948795b2b3e96bc432618aa2a377f,6c02482b0438e7a37e5d4c42c935340f,9889ce803fb31f055aa02c927c2cf115
