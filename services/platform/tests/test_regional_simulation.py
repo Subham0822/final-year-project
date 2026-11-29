@@ -11,7 +11,10 @@ import pytest
 from services.ai.simulation.inference import load_bundle
 from services.ai.simulation.regional import SCHEMA
 from services.platform import routing, timeline
-from services.platform.inference import DEFAULT_BUNDLE_PATH, InferenceFallback, SimulationInference, get_bundle
+from services.platform.domain import traffic_multiplier
+from services.platform.inference import (
+    DEFAULT_BUNDLE_PATH, InferenceFallback, SimulationInference, get_bundle, reference_waypoints, verified_references,
+)
 from services.platform.models import SimulationInferenceInput, TripRequest
 from services.platform.repository import get_station, station_listing
 from services.platform.routing import recommend_route
@@ -68,8 +71,7 @@ def test_new_corridor_and_vehicle_use_a_packaged_bundle(bundle, source):
     assert route["totalDriveMinutes"] != route["providerDriveMinutes"]
     assert all(leg["energyKwh"] >= leg["physicsEnergyFloorKwh"] for leg in route["roadLegs"])
     assert stop["chargingMinutes"] >= 60 * stop["chargedEnergyKwh"] / stop["chargingPowerKw"]
-    assert stop["forecast"]["isRealtime"] is False
-    assert 0 <= stop["forecast"]["predictedAvailabilityProbability"] <= 1
+    assert stop["forecast"] is None
 
 
 @pytest.mark.parametrize(("end", "road"), (
@@ -137,6 +139,100 @@ def test_normal_request_loads_default_bundle_at_startup(monkeypatch):
     assert stop["availabilityState"] == "unknown"
     assert stop["pricePerKwh"] is None
     assert response["bestRoute"]["minimumArrivalSoc"] >= request.reserveSoc
+
+
+@pytest.mark.parametrize(
+    ("receipt", "index", "station_id", "battery", "efficiency", "power", "start", "reserve",
+     "departure", "wait", "spread", "reason", "minimum_soc"),
+    [
+        ("osrm-eastbound", 2, "statiq-8337", 42, 1000 / 150, 60, 65, 15, "05:00", 10, 0, None, 27),
+        ("osrm-eastbound", 3, "statiq-8800", 56, 4, 60, 80, 25, "18:00", None, 0, None, 29.58),
+        ("osrm-eastbound", 5, "statiq-12187", 75, 5, 60, 95, 15, "05:00", None, 0, None, 27),
+        ("osrm-eastbound", 11, "statiq-4164", 75, 4, 60, 100, 25, "05:00", None, 0, None, 26.80),
+        ("osrm-balugaon", 0, "ocm-479129", 38, 5.5, 40, 80, 12, "10:00", None, 0, None, 21.14),
+        ("osrm-balugaon-reverse", 0, "ocm-479129", 38, 5.5, 40, 80, 12, "10:00", None, 0, None, 20.29),
+        ("osrm-eastbound", 0, "ocm-308879", 75, 3, 60, 70, 15, "09:00", None, 0,
+         "unsupported_charge_window", 22.88),
+        ("osrm-eastbound", 5, "statiq-12187", 56, 6.5, 60, 95, 10, "05:00", None, 0.10, None, 22),
+        ("osrm-westbound", 1, "ocm-479253", 42, 6.5, 60, 95, 15, "18:00", None, 0.10, None, 18.43),
+    ],
+    ids=["tirupati-kavali", "chillakur-ongole", "ongole-kovvur", "odisha-no-charge",
+         "balugaon-eastbound", "balugaon-reverse", "kolar-outside-charge-window",
+         "vijayawada-default-energy-spread", "odisha-no-charge-default-energy-spread"],
+)
+def test_normal_routes_replay_reviewed_road_receipts(
+    bundle, monkeypatch, receipt, index, station_id, battery, efficiency, power, start, reserve,
+    departure, wait, spread, reason, minimum_soc,
+):
+    monkeypatch.delenv("VOLTPATH_ENABLE_SIMULATION_INFERENCE", raising=False)
+    monkeypatch.delenv("VOLTPATH_SIMULATION_BUNDLE", raising=False)
+    reference = verified_references().routes[receipt]
+    first, second = reference["legs"][index:index + 2]
+    points = reference_waypoints(reference)
+    station = get_station(first["to"]).to_dict()
+    assert station["id"] == station_id
+    origin = dict(zip(("lat", "lng"), points[first["from"]]))
+    destination = dict(zip(("lat", "lng"), points[second["to"]]))
+    charger = station["coordinates"]
+
+    def replay(a, b, hour):
+        a_point, b_point = ({key: point[key] for key in ("lat", "lng")} for point in (a, b))
+        if (a_point, b_point) == (origin, charger):
+            leg = first
+        elif (a_point, b_point) == (charger, destination):
+            leg = second
+        else:
+            return None
+        raw_minutes = leg["rawDriveSeconds"] / 60
+        return dict(source="osrm", distanceKm=leg["distanceMetres"] / 1000, geometry=[a, b],
+                    providerDriveMinutes=raw_minutes, durationMinutes=round(raw_minutes * traffic_multiplier(hour), 2))
+
+    predict = bundle.predict
+
+    def predict_planning_target(name, rows):
+        assert name in {"synthetic_drive_minutes", "synthetic_required_pack_kwh", "synthetic_active_charge_minutes"}
+        return predict(name, rows)
+
+    monkeypatch.setattr(bundle, "predict", predict_planning_target)
+    monkeypatch.setattr(routing, "route_segment", replay)
+    monkeypatch.setattr(routing_service, "resolve_candidate_stations", lambda _: [station])
+    request = TripRequest.model_validate({
+        "origin": origin, "destination": destination, "departureTime": f"2026-11-29T{departure}:00+05:30",
+        "startingSoc": start, "reserveSoc": reserve, "energySpread": spread, "assumedWaitMinutesPerStop": wait,
+        "vehicle": {"batteryCapacityKwh": battery, "efficiencyKmPerKwh": efficiency,
+                    "maxChargingPowerKw": power, "connectorType": "CCS2"},
+    })
+
+    response = routing_service.route_recommend(request)
+    route = response["bestRoute"]
+    assert response["_diagnostics"]["network_calls"] == 0
+    assert route["minimumArrivalSoc"] == pytest.approx(minimum_soc, abs=0.02)
+    assert route["minimumArrivalSoc"] >= reserve
+    assert route["prediction"].get("reason") == reason
+    assert route["prediction"]["basis"] == ("deterministic_demo" if reason else "simulation_bundle")
+    assert response["prediction"]["basis"] == route["prediction"]["basis"]
+    assert [leg["providerDriveMinutes"] for leg in route["roadLegs"]] == pytest.approx(
+        [first["rawDriveSeconds"] / 60, second["rawDriveSeconds"] / 60],
+    )
+    stop, = route["stops"]
+    assert stop["station"]["id"] == station_id
+    assert stop["forecast"] is None
+    assert stop["pricePerKwh"] is None
+    if station_id in {"statiq-4164", "ocm-479253"}:
+        assert stop["arrivalSoc"] == stop["departureSoc"] > 80
+        assert stop["chargedEnergyKwh"] == stop["chargingMinutes"] == stop["waitMinutes"] == 0
+        assert route["expectedArrivalAt"]
+    elif wait is None:
+        assert stop["waitMinutes"] is None
+        assert stop["waitBasis"] == "unknown"
+        assert "expectedDepartureAt" not in route["roadLegs"][1]
+        assert "expectedArrivalAt" not in route
+    else:
+        assert stop["waitMinutes"] == wait
+        assert stop["waitBasis"] == "user_assumption"
+        dwell = datetime.fromisoformat(stop["expectedDepartureAt"]) - datetime.fromisoformat(stop["expectedArrivalAt"])
+        assert dwell.total_seconds() / 60 == pytest.approx(wait + stop["chargingMinutes"])
+        assert route["roadLegs"][1]["expectedDepartureAt"] == stop["expectedDepartureAt"]
 
 
 def test_normal_request_keeps_supported_route_when_other_station_is_unsupported(bundle, monkeypatch):

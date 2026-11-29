@@ -164,13 +164,6 @@ def _planned_stop(stop, station, request, timing_known):
     wait = stop["waitMinutes"]
     active = stop["chargingMinutes"]
     charged = stop["chargedEnergyKwh"]
-    forecast = stop["forecast"]
-    if active > 0 and forecast.get("waitEstimateBasis") == "deterministic_demo_baseline_stop":
-        # The training median cannot establish that the queue is empty.
-        wait = request.assumedWaitMinutesPerStop
-        wait_basis = "unknown" if wait is None else "user_assumption"
-    else:
-        wait_basis = "simulated" if active > 0 else "no_charging"
 
     quote = None
     billed = charged / BILLING_EFFICIENCY
@@ -190,7 +183,7 @@ def _planned_stop(stop, station, request, timing_known):
             cost, price, basis = None, None, "unknown"
 
     return dict(
-        stop, waitMinutes=wait, waitBasis=wait_basis, chargingCost=cost, pricePerKwh=price,
+        stop, chargingCost=cost, pricePerKwh=price,
         costBasis=basis, postedQuote=quote.model_dump(mode="json") if quote else None,
         estimatedBilledEnergyKwh=round(billed, 2), forecast=None, availabilityState="unknown",
     )
@@ -222,14 +215,6 @@ def _automatic_evaluation(bundle_path, stations):
             _clear_arrival_times_after_unknown_wait(candidates)
             return [dict(route, prediction=route_prediction) for route in candidates], prediction
 
-        # The timeline uses this provisional delay to advance after a zero
-        # training median. Unknown waits and downstream ETAs stay null below.
-        provisional_wait = {"predictedWaitMinutes": request.assumedWaitMinutesPerStop or 0}
-        model_candidates = [
-            dict(route, stops=[dict(stop, forecast=provisional_wait) for stop in route["stops"]])
-            for route in candidates
-        ]
-
         def guarded_route_option(trip, label, geometry, stops, *args):
             timing_known = True
             planned = []
@@ -240,7 +225,7 @@ def _automatic_evaluation(bundle_path, stations):
             return route_option(trip, label, geometry, planned, *args)
 
         evaluated, prediction = evaluate_candidates(
-            request, model_candidates, enabled=True, bundle_path=bundle_path,
+            request, candidates, enabled=True, bundle_path=bundle_path,
             route_option=guarded_route_option, **kwargs,
         )
         model_bases = dict(
