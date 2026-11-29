@@ -1,5 +1,5 @@
 import type { Route, Station, StationForecast, RouteRequest } from "../types";
-import type { CatalogProvenance, PlanningAssumptions, RouteFeedbackPayload } from "@/lib/types";
+import type { CatalogProvenance, PlanningAssumptions, RouteFeedbackPayload, SimulationInferenceInput } from "@/lib/types";
 
 const API_BASE = "/api";
 
@@ -69,10 +69,16 @@ type BackendRouteOption = {
   roadProvenance?: Route["roadProvenance"];
   stops: BackendChargingStop[];
   fallback?: boolean;
+  prediction?: Route["prediction"];
 };
 
 type BackendRecommendation = {
-  prediction?: Route["prediction"];
+  prediction?: Route["prediction"] | {
+    basis: "mixed";
+    requestedInputs: SimulationInferenceInput;
+    modeledRouteCount: number;
+    fallbackRouteCount: number;
+  };
   frozenRoadScenario?: Route["frozenRoadScenario"];
   recommendationId?: string;
   catalogProvenance?: CatalogProvenance;
@@ -184,7 +190,9 @@ function mapRecommendation(payload: BackendRecommendation, plan: RouteRequest): 
       }
       return {
         ...mapRoute(route, feasible, payload.recommendationId, recommendationFallback, plan),
-        prediction: payload.prediction,
+        prediction: route.prediction
+          ? { ...route.prediction, requestedInputs: payload.prediction?.requestedInputs ?? plan.simulationInference } as Route["prediction"]
+          : payload.prediction?.basis === "mixed" ? undefined : payload.prediction,
         frozenRoadScenario: payload.frozenRoadScenario,
         catalogProvenance: payload.catalogProvenance,
         assumptions: payload.assumptions,

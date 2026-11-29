@@ -144,6 +144,19 @@ test("normal model results keep provider ETA, modeled charging and posted tariff
   assert.deepEqual(selectedRoute.chargingStops[0].postedQuote, postedQuote);
 });
 
+test("mixed route pool keeps each candidate's own model status", async t => {
+  const requestedInputs = { vehicleId: "custom-ccs2", rain: false, ambientC: 30, payloadKg: 100, hvacKw: 0.97 };
+  const modeled = { ...direct, prediction: { basis: "simulation_bundle", modelVersion: "v3" } };
+  const fallback = { ...direct, id: "unsupported", prediction: { basis: "deterministic_demo", reason: "unsupported_station" } };
+  const trip = await recommend(t, modeled, [fallback], {
+    prediction: { basis: "mixed", requestedInputs, modeledRouteCount: 1, fallbackRouteCount: 1 },
+  });
+  assert.equal(trip.routes[0].prediction.basis, "simulation_bundle");
+  assert.deepEqual(trip.routes[0].prediction.requestedInputs, requestedInputs);
+  assert.equal(trip.routes[1].prediction.basis, "deterministic_demo");
+  assert.equal(trip.routes[1].prediction.reason, "unsupported_station");
+});
+
 test("normal fallback reaches the results without treating unknown charging as zero", async t => {
   const prediction = {
     basis: "deterministic_demo", fallbackBasis: "deterministic_planner",
