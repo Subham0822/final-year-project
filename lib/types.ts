@@ -48,17 +48,19 @@ type MeasuredTripVehicleModel = keyof typeof import("../data/measured-trip-vehic
 export type MeasuredTripInput = {
   consent: true;
   vehicleModel: MeasuredTripVehicleModel;
+  recommendationId: string;
   routeId: string;
   departedAt: string;
   arrivedAt: string;
-  startSoc: number;
-  endSoc: number;
+  startSoc?: number | null;
+  endSoc?: number | null;
   startOdometerKm?: number | null;
   endOdometerKm?: number | null;
   distanceKm?: number | null;
   actualDrivingEnergyKwh?: number | null;
   drivingEnergyInstrument?: "trip_computer" | "bms" | "cumulative_meter" | "unknown" | null;
   drivingEnergyUnit?: "kWh" | null;
+  charged?: boolean | null;
   energyAddedKwh?: number | null;
   chargingStartedAt?: string | null;
   chargingEndedAt?: string | null;
@@ -71,8 +73,12 @@ export type MeasuredTripInput = {
   cargoLoadKg?: number | null;
 };
 
-export type MeasuredTripRecord = Omit<MeasuredTripInput, "vehicleModel"> & {
+export type MeasuredTripRecord = Omit<MeasuredTripInput, "vehicleModel" | "recommendationId"> & {
   vehicleModel: string;
+  recommendationId?: string;
+  plannedAt?: string;
+  usable?: boolean;
+  exclusionReasons?: string[];
   id: string;
   recordedAt: string;
   source: "measured";
@@ -527,6 +533,10 @@ export type AnalyticsSummary = {
     feedbackEntries: number;
     retrainingSamples: number;
     feedbackCoverage: number;
+  };
+  measuredTripPilot: {
+    savedTrips: number;
+    usableTrips: number;
   };
   routeChoiceBreakdown: Array<{
     routeLabel: string;
