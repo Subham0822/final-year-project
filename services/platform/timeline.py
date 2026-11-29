@@ -23,19 +23,16 @@ def _compatible(previous, current):
     return True
 
 
-def _station_departure(inference, stop, station_id, arrival, soc, next_energy, reserve):
-    needed = reserve + 100 * next_energy / inference.capacity
-    if needed > inference.charge_max:
+def _station_departure(request, inference, stop, station_id, arrival, soc, next_energy):
+    needed = request.reserveSoc + 100 * next_energy / inference.capacity
+    if needed > inference.charge_max and soc < needed:
         raise InferenceFallback("unsupported_charge_window")
     target = max(soc, min(inference.charge_max, max(inference.charge_max - 14, needed + 12, soc + 5)))
     supported_charge = inference.charge_min <= soc <= inference.charge_max - 10 and target - soc >= 5
     if soc >= needed and not supported_charge:
         target = soc
     station = inference.station_row(stop, station_id, arrival)
-    probability = inference.predict("available_probability", station, high=1)
-    ports = station["listed_ccs2_plugs"]
-    free = inference.predict("free_plugs", station, high=ports)
-    occupied = inference.predict("occupied_plugs", station, high=ports)
+    demo = request.planningMode == "demo"
     power = min(inference.vehicle_kw, station["modeled_nameplate_kw_assumption"], stop["chargingPowerKw"])
     pack = (target - soc) * inference.capacity / 100
     wait = active = bill = 0.0
@@ -43,14 +40,18 @@ def _station_departure(inference, stop, station_id, arrival, soc, next_energy, r
     if pack > 0:
         if not supported_charge or power <= 0:
             raise InferenceFallback("unsupported_charge_window")
-        model_wait = inference.predict("wait_minutes", station, high=1440)
-        wait = model_wait
-        wait_estimate_basis = "simulation_bundle"
-        selected_wait = inference.metadata["targets"].get("synthetic_wait_minutes", {}).get("selected")
-        if selected_wait == "baseline" and model_wait == 0:
-            # A zero training median says nothing about the queue on arrival.
-            wait = stop["forecast"]["predictedWaitMinutes"]
-            wait_estimate_basis = "deterministic_demo_baseline_stop"
+        if demo:
+            model_wait = inference.predict("wait_minutes", station, high=1440)
+            wait = model_wait
+            wait_estimate_basis = "simulation_bundle"
+            selected_wait = inference.metadata["targets"].get("synthetic_wait_minutes", {}).get("selected")
+            if selected_wait == "baseline" and model_wait == 0:
+                # A zero training median says nothing about the queue on arrival.
+                wait = stop["forecast"]["predictedWaitMinutes"]
+                wait_estimate_basis = "deterministic_demo_baseline_stop"
+        else:
+            # Zero advances the internal timeline when no wait assumption is available.
+            wait = request.assumedWaitMinutesPerStop or 0
         charge_start = arrival + timedelta(minutes=wait)
         # The selected charging model is conditioned on the station snapshot at
         # arrival. Waiting advances the timeline but does not mutate that snapshot.
@@ -59,34 +60,46 @@ def _station_departure(inference, stop, station_id, arrival, soc, next_energy, r
                    vehicle_cap_kw_assumption=inference.vehicle_kw)
         active = inference.predict("active_charge_minutes", row, high=1440)
         active = max(active, pack / power * 60)
-        rate = inference.predict("tariff_paise_per_kwh", station, high=1000)
-        bill = inference.predict("bill_paise", row, high=100000)
+        if demo:
+            rate = inference.predict("tariff_paise_per_kwh", station, high=1000)
+            bill = inference.predict("bill_paise", row, high=100000)
     else:
         charge_start = arrival
     departure = charge_start + timedelta(minutes=active)
-    forecast = {
-        "stationId": stop["station"]["id"],
-        "timestamp": arrival.isoformat(),
-        "isSimulated": True,
-        "isRealtime": False,
-        "availabilityState": "simulated",
-        "availablePorts": round(free),
-        "availabilityRatio": free / station["listed_ccs2_plugs"],
-        "predictedAvailabilityProbability": probability,
-        "predictedOccupiedPorts": occupied,
-        "modelWaitMinutes": model_wait,
-        "waitEstimateBasis": wait_estimate_basis,
-        "source": "synthetic_simulation",
-        "predictedWaitMinutes": wait,
-        "predictedPricePerKwh": rate,
-    }
+    forecast = None
+    if demo:
+        ports = station["listed_ccs2_plugs"]
+        free = inference.predict("free_plugs", station, high=ports)
+        forecast = {
+            "stationId": stop["station"]["id"],
+            "timestamp": arrival.isoformat(),
+            "isSimulated": True,
+            "isRealtime": False,
+            "availabilityState": "simulated",
+            "availablePorts": round(free),
+            "availabilityRatio": free / ports,
+            "predictedAvailabilityProbability": inference.predict("available_probability", station, high=1),
+            "predictedOccupiedPorts": inference.predict("occupied_plugs", station, high=ports),
+            "modelWaitMinutes": model_wait,
+            "waitEstimateBasis": wait_estimate_basis,
+            "source": "synthetic_simulation",
+            "predictedWaitMinutes": wait,
+            "predictedPricePerKwh": rate,
+        }
+    if pack == 0:
+        wait_basis = cost_basis = "no_charging"
+    elif demo:
+        wait_basis = cost_basis = "simulated"
+    else:
+        wait = request.assumedWaitMinutesPerStop
+        wait_basis = "unknown" if wait is None else "user_assumption"
+        bill, cost_basis = None, "unknown"
     return dict(
         stop, arrivalSoc=round(soc, 2), departureSoc=round(target, 2),
         expectedArrivalAt=arrival.isoformat(), expectedDepartureAt=departure.isoformat(),
         chargedEnergyKwh=round(pack, 2), chargingPowerKw=power, chargingMinutes=active,
         waitMinutes=wait, chargingCost=bill, pricePerKwh=rate, forecast=forecast,
-        waitBasis="simulated" if pack > 0 else "no_charging",
-        costBasis="simulated" if pack > 0 else "no_charging",
+        waitBasis=wait_basis, costBasis=cost_basis,
     ), departure, target
 
 
@@ -130,8 +143,9 @@ def _candidate(request, route, inference, route_option, direct_distance):
             state.append(dict(arrival=arrival, departure=when, arrivalSoc=arrive_soc,
                               departureSoc=soc, charging=False))
             if index < len(stops):
-                stop, when, soc = _station_departure(inference, stops[index], ids[index + 1], arrival, arrive_soc,
-                                                      energy[index + 1], request.reserveSoc)
+                stop, when, soc = _station_departure(
+                    request, inference, stops[index], ids[index + 1], arrival, arrive_soc, energy[index + 1],
+                )
                 new_stops.append(stop)
                 state.append(dict(arrival=arrival, departure=when, arrivalSoc=arrive_soc,
                                   departureSoc=soc, charging=stop["chargedEnergyKwh"] > 0))
