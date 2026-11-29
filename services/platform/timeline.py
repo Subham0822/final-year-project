@@ -6,6 +6,7 @@ from time import monotonic
 from .domain import parse_datetime
 from .energy import SOC_EPSILON, energy_estimate, physics_energy, required_soc
 from .inference import InferenceFallback, SimulationInference, get_bundle
+from .predictors import DriveTimePredictor, EnergyPredictor
 
 MAX_PASSES = 3
 INFERENCE_BUDGET_SECONDS = 0.250
@@ -124,16 +125,17 @@ def _candidate(request, route, inference, route_option, direct_distance):
         for road in roads
     ]
     departure_time = parse_datetime(request.departureTime)
+    drive_predictor = DriveTimePredictor(inference)
+    energy_predictor = EnergyPredictor(inference, request)
     previous = None
     for pass_count in range(1, MAX_PASSES + 1):
         when, soc = departure_time, request.startingSoc
         new_roads, new_stops, state, arrival_soc, requirements = [], [], [], [], []
         for index, (road, reference) in enumerate(zip(roads, reference_edges, strict=True)):
             row = inference.drive_row(reference, when)
-            minutes = inference.predict("drive_minutes", row, low=reference["distance_km"] / 115 * 60, high=1440)
-            model_energy = inference.predict("required_pack_kwh", row, low=0.000001, high=500)
+            minutes = drive_predictor.predict(row).value
             physics_energy = _physics_energy(request, road, minutes)
-            estimate = energy_estimate(request, physics_energy, model_energy)
+            estimate = energy_predictor.predict(dict(row, physics_floor_kwh=physics_energy))
             consumption_soc = required_soc(request, estimate)
             requirements.append(consumption_soc)
             arrival = when + timedelta(minutes=minutes)
@@ -141,7 +143,7 @@ def _candidate(request, route, inference, route_option, direct_distance):
             arrival_soc.append(arrive_soc)
             new_roads.append(dict(
                 road, durationMinutes=minutes, energyKwh=estimate.value, energyEstimateKwh=estimate.model_dump(mode="json"),
-                modelEnergyKwh=model_energy, physicsEnergyFloorKwh=physics_energy,
+                modelEnergyKwh=energy_predictor.last_raw_energy_kwh, physicsEnergyFloorKwh=physics_energy,
                 arrivalSoc=round(arrive_soc, 2),
                 expectedDepartureAt=when.isoformat(), expectedArrivalAt=arrival.isoformat(),
             ))
@@ -236,7 +238,18 @@ def evaluate_candidates(
             except OverflowError:
                 reason = "invalid_timeline"
             else:
-                evaluated.append(dict(result, prediction=modeled))
+                energy_sources = {leg["energyEstimateKwh"]["source"] for leg in result["roadLegs"]}
+                energy_model = next(iter(energy_sources)) if len(energy_sources) == 1 else "mixed"
+                card = None
+                if energy_model == "hybrid_simulated":
+                    from services.ai.simulation.hybrid_energy import load as load_hybrid
+                    hybrid_card = load_hybrid().card
+                    card = {key: hybrid_card[key] for key in (
+                        "estimator", "source", "simulationOnly", "calibrationRelativeError90",
+                        "intervalFloorRelative", "modelSha256", "limitations",
+                    )}
+                evaluated.append(dict(result, prediction=dict(modeled, energyModel=energy_model,
+                                                              energyModelCard=card)))
                 modeled_count += 1
                 continue
         else:

@@ -10,12 +10,17 @@ def physics_energy(request: TripRequest, distance_km: float, hvac_kwh: float = 0
     return request.vehicle.k_energy * (distance_km / request.vehicle.efficiencyKmPerKwh + hvac_kwh)
 
 
-def energy_estimate(request: TripRequest, physics_kwh: float, model_kwh: float | None = None) -> Estimate:
+def energy_estimate(request: TripRequest, physics_kwh: float, model_kwh: float | None = None,
+                    *, source: str | None = None, calibration_relative_error: float | None = None) -> Estimate:
     value = physics_kwh if model_kwh is None else max(physics_kwh, model_kwh)
-    spread = request.energySpread
+    spread = max(0.10, request.energySpread)
+    if calibration_relative_error is not None:
+        # Synthetic calibration cannot justify relaxing the existing 10% margin.
+        spread = max(spread, 0.10, calibration_relative_error)
     return Estimate.known(
-        value, "physics" if model_kwh is None else "model_and_physics",
-        low=value * (1 - spread), high=value * (1 + spread),
+        value, source or ("physics" if model_kwh is None else "model_and_physics"),
+        low=max(physics_kwh, value * (1 - spread)) if calibration_relative_error is not None else value * (1 - spread),
+        high=value * (1 + spread),
     )
 
 

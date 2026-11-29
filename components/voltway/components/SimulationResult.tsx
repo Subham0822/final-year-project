@@ -77,16 +77,18 @@ export function SimulationResult({ route }: { route: Route }) {
   const { ambientC, payloadKg, rain, hvacKw } = prediction.requestedInputs;
   return (
     <section className="space-y-1.5 rounded-lg border border-blue-200 bg-blue-50 p-3 text-xs text-slate-800">
-      <h3 className="font-bold text-blue-950">Trained model applied</h3>
+      <h3 className="font-bold text-blue-950">Simulated model estimate</h3>
       <p>Models trained on synthetic trips estimate driving and charging.
         {route.planningMode === "demo" ? " Station values are simulated." : " Live charger availability is unknown."}
       </p>
       {plan && <p>{plan.vehicle.batteryCapacityKwh} kWh usable · {plan.vehicle.efficiencyKmPerKwh} km/kWh · {ambientC} °C · {payloadKg} kg · {rain ? "Rain" : "Dry"} · {hvacKw.toFixed(2)} kW HVAC</p>}
       {plan && <p>Ranking · {rankingLabels[plan.mode]}{plan.mode === "balanced" && " · travel time, charging cost, energy and wait when comparable"}</p>}
-      <p>Each leg must meet the battery reserve at the upper energy estimate ({Math.round((route.plan?.energySpread ?? 0.10) * 100)}% above the point estimate).</p>
+      <p>Each leg must meet the battery reserve at the upper energy estimate. Hybrid energy keeps at least a 10% margin; synthetic calibration does not establish real-trip coverage.</p>
       <details>
         <summary className="cursor-pointer font-semibold">Model provenance</summary>
         <p className="mt-1">Version {prediction.modelVersion} · Schema {prediction.modelSchema} · {prediction.source.replaceAll("_", " ")}</p>
+        {prediction.energyModel && <p>Energy predictor · {prediction.energyModel.replaceAll("_", " ")}</p>}
+        {prediction.energyModelCard && <p>Energy model SHA-256 · {prediction.energyModelCard.modelSha256} · Synthetic validation only</p>}
         <p>Bundle created <IndiaTime value={prediction.bundleCreatedAt} /></p>
         <p className="break-all">Bundle metadata SHA-256 · {prediction.bundleSha256}</p>
         {route.simulationTimelinePasses != null && <p>Timeline passes · {route.simulationTimelinePasses}</p>}
@@ -110,6 +112,9 @@ export function SimulationRouteMetrics({ route }: { route: Route }) {
       {energy?.value != null && energy.low != null && energy.high != null && (
         <p>Estimated drive energy · {energy.value.toFixed(1)} kWh ({energy.low.toFixed(1)}–{energy.high.toFixed(1)} kWh)</p>
       )}
+      {trained && <p className="font-semibold">Simulated model · driving and energy</p>}
+      {route.chargingStops?.some(stop => stop.waitBasis === "simulated" || stop.costBasis === "simulated") &&
+        <p className="font-semibold">Simulated charger wait and price · not live observations</p>}
       {route.costRankingNote && <p>{route.costRankingNote}</p>}
       {route.minimumArrivalSoc != null && <p>Conservative minimum arrival charge · {route.minimumArrivalSoc.toFixed(1)}%
         {route.plan && ` · Reserve ${route.plan.reserveSoc}%`}</p>}

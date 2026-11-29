@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from typing import Any, Literal
+from typing import Any, Literal, Mapping, Protocol
 
 from pydantic import BaseModel, Field, StrictBool, field_validator, model_validator
 
@@ -40,6 +40,12 @@ class Estimate(BaseModel):
 
     def conservative_bound(self) -> float | None:
         return self.high
+
+
+class EstimatePredictor(Protocol):
+    """Shared contract for energy and drive-time predictors."""
+
+    def predict(self, features: Mapping[str, Any]) -> Estimate: ...
 
 
 class VehicleInput(BaseModel):

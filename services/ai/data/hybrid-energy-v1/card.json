@@ -1,0 +1,29 @@
+{
+  "calibrationRelativeError90": 0.10998638319577614,
+  "estimator": "physics_plus_hist_gradient_boosting_residual",
+  "features": [
+    "distance_km",
+    "provider_minutes",
+    "hour_ist",
+    "weekend",
+    "rain_scenario",
+    "ambient_c",
+    "payload_kg",
+    "hvac_kw",
+    "nominal_wh_per_km"
+  ],
+  "intervalFloorRelative": 0.1,
+  "limitations": "Synthetic validation only. No measured-trip accuracy or coverage claim.",
+  "modelSha256": "54b3c2517dcf870abfce276953415fa8540e3babdc3e470655f04cd8f0036147",
+  "simulationOnly": true,
+  "source": "synthetic_simulation",
+  "splitCounts": {
+    "calibration": 3000,
+    "train": 12000
+  },
+  "splitSeeds": {
+    "calibration": 20261132,
+    "train": 20261131
+  },
+  "version": 1
+}

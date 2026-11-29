@@ -9,6 +9,11 @@ loads JSON coefficients and verifies the artifact and station catalog hashes.
 Training runs offline. The earlier frozen-reference bundle remains available
 through an explicitly configured trusted release directory.
 
+Simulation routes can also use the checked-in synthetic hybrid energy residual.
+Its artifact, calibration and scope are recorded in
+[the hybrid model card](model-cards/hybrid-energy-v1.md). Normal routes retain
+the regional ridge energy model until measured validation supports a change.
+
 ## Model inputs and coverage
 
 | Input | Supported values |

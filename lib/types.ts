@@ -196,6 +196,16 @@ export type SimulationPrediction = {
   modelSchema: string | number;
   source: string;
   bundleCreatedAt: string;
+  energyModel?: "hybrid_simulated" | "ridge_simulated" | "mixed";
+  energyModelCard?: {
+    estimator: string;
+    source: "synthetic_simulation";
+    simulationOnly: true;
+    calibrationRelativeError90: number;
+    intervalFloorRelative: number;
+    modelSha256: string;
+    limitations: string;
+  } | null;
 });
 
 export type TripRequest = {

@@ -127,7 +127,7 @@ class ChargerGraphTests(unittest.TestCase):
     def test_wider_spread_and_lower_soc_cannot_make_direct_leg_feasible(self):
         self.stations = []
         self.edges.add((28, 30))
-        for starting_soc, expected in ((85, [True, False, False]), (95, [True, True, False])):
+        for starting_soc, expected in ((85, [False, False, False]), (95, [True, True, False])):
             self.trip.startingSoc = starting_soc
             actual = []
             for spread in (0, 0.10, 0.20):
