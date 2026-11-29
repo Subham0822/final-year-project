@@ -5,7 +5,6 @@ import {
   MapPin, 
   Battery, 
   CalendarClock,
-  Zap, 
   Navigation,
   ArrowRight,
   Info,
@@ -15,10 +14,6 @@ import { useTrip } from '../context/TripContext';
 import { CitySearchInput } from '../components/CitySearchInput';
 import { LoadingIndicator } from '../components/LoadingIndicator';
 import { LOADING_MESSAGES } from '../lib/loadingMessages';
-import {
-  SIMULATION_CAPACITIES, SIMULATION_PRESET, simulationHvacKw,
-  type PlanningOptions,
-} from '../lib/planningRequest';
 
 export const Home = () => {
   const navigate = useNavigate();
@@ -29,49 +24,16 @@ export const Home = () => {
     destination, setDestination, 
     departure, setDeparture,
     vehicle, setVehicle,
-    planTrip, routes,
+    planTrip,
     isLoading,
     loadingMessage,
     error,
     setError,
   } = useTrip();
 
-
-
-  const lastPlan = routes[0]?.plan;
-  const previousSimulation = lastPlan?.simulationInference;
-  const [mode, setMode] = React.useState<PlanningOptions["mode"]>(() =>
-    previousSimulation ? "simulation" : lastPlan?.planningMode ?? "normal");
-  const [usePreset, setUsePreset] = React.useState(() => previousSimulation
-    ? lastPlan?.origin.label === SIMULATION_PRESET.origin.label
-    : false);
-  const [capacity, setCapacity] = React.useState(() =>
-    SIMULATION_CAPACITIES.find(value => previousSimulation && value === lastPlan?.vehicle.batteryCapacityKwh) ?? 42);
-  const [rain, setRain] = React.useState(previousSimulation?.rain ?? false);
-  const [ambient, setAmbient] = React.useState(String(previousSimulation?.ambientC ?? 30));
-  const [payload, setPayload] = React.useState(String(previousSimulation?.payloadKg ?? 100));
-  const [ranking, setRanking] = React.useState(lastPlan?.mode ?? "balanced");
-
-  const simulation = mode === "simulation";
-  const preset = simulation && usePreset;
-  const ambientC = Number(ambient);
-  const ambientSupported = ambientC >= 21 && ambientC <= 40;
-
-  const loadPreset = () => {
-    setUsePreset(true);
-    setCapacity(42);
-    setVehicle({ ...vehicle, currentSoC: SIMULATION_PRESET.startingSoc });
-    setDeparture(SIMULATION_PRESET.departure);
-    setRain(false);
-    setAmbient("30");
-    setPayload("100");
-    setRanking("cheapest");
-    setError(null);
-  };
-
   const handlePlan = async () => {
     setError(null);
-    if (!simulation && [vehicle.batteryCapacityKwh, vehicle.efficiencyKmPerKwh, vehicle.maxChargingPowerKw]
+    if ([vehicle.batteryCapacityKwh, vehicle.efficiencyKmPerKwh, vehicle.maxChargingPowerKw]
       .some(value => !Number.isFinite(value) || value <= 0)) {
       setError("Enter a positive battery capacity, efficiency and charging limit.");
       return;
@@ -79,18 +41,15 @@ export const Home = () => {
 
     const assumedWaitMinutesPerStop = wait === "" ? null : Number(wait);
     const assumedPriceInrPerKwh = price === "" ? null : Number(price);
-    if (mode === "normal" && ((assumedWaitMinutesPerStop != null && (!Number.isFinite(assumedWaitMinutesPerStop)
+    if ((assumedWaitMinutesPerStop != null && (!Number.isFinite(assumedWaitMinutesPerStop)
         || assumedWaitMinutesPerStop < 0 || assumedWaitMinutesPerStop > 1440))
-        || (assumedPriceInrPerKwh != null && (!Number.isFinite(assumedPriceInrPerKwh) || assumedPriceInrPerKwh < 0)))) {
+        || (assumedPriceInrPerKwh != null && (!Number.isFinite(assumedPriceInrPerKwh) || assumedPriceInrPerKwh < 0))) {
       setError("Enter a wait buffer between 0 and 1440 minutes and a nonnegative charging rate.");
       return;
     }
 
-    const options: PlanningOptions = simulation
-      ? { mode, usePreset, capacity, rain, ranking, ambientC, payloadKg: Number(payload) }
-      : mode === "demo" ? { mode } : { mode, assumedWaitMinutesPerStop, assumedPriceInrPerKwh };
     try {
-      const result = await planTrip(options);
+      const result = await planTrip({ mode: "normal", assumedWaitMinutesPerStop, assumedPriceInrPerKwh });
       if (result.routes.length > 0 && result.selectedRouteId) {
         navigate('/results');
       }
@@ -125,73 +84,26 @@ export const Home = () => {
               <h2 className="text-lg font-bold text-slate-900">Trip Details</h2>
             </div>
 
-            <fieldset className="space-y-3" disabled={isLoading}>
-              <legend className="text-sm font-bold text-slate-900">Planning mode</legend>
-              <div className="flex flex-wrap gap-x-5 gap-y-2">
-                {([
-                  ["normal", "Standard"],
-                  ["demo", "Baseline demo"],
-                  ["simulation", "Simulation (trained model)"],
-                ] as const).map(([value, label]) => (
-                  <label key={value} className="flex items-center gap-2 text-sm text-slate-700">
-                    <input type="radio" name="planning-mode" checked={mode === value}
-                      onChange={() => { setMode(value); setError(null); }} />
-                    {label}
-                  </label>
-                ))}
-              </div>
-              {mode === "demo" && <p className="text-xs text-slate-600">Uses baseline simulated availability, waits and charging rates.</p>}
-              {simulation && (
-                <>
-                  <p className="text-xs text-slate-600">
-                    Uses models trained on synthetic trips to estimate driving and charging for supported road legs and stops.
-                  </p>
-                  <p className="text-xs text-slate-600">
-                    The default local Simulation startup supports the Tirupati–Kavali preset only. It uses frozen historical road evidence, a restricted charging-stop pool and approximate map geometry. Standard planning uses the configured road provider.
-                  </p>
-                  <button type="button" onClick={preset ? () => setUsePreset(false) : loadPreset}
-                    className="rounded-lg border border-blue-200 px-3 py-2 text-xs font-semibold text-blue-800 hover:bg-blue-50">
-                    {preset ? "Choose cities instead" : "Load Tirupati–Kavali preset"}
-                  </button>
-                </>
-              )}
-            </fieldset>
-
             <div className="grid md:grid-cols-2 gap-5">
-              {preset ? (
-                <>
-                  <InputGroup label="Starting Location" icon={<MapPin size={16} />}>
-                    <p className="text-sm font-semibold text-slate-800">{SIMULATION_PRESET.origin.label}</p>
-                  </InputGroup>
-                  <InputGroup label="Destination" icon={<Navigation size={16} />}>
-                    <p className="text-sm font-semibold text-slate-800">{SIMULATION_PRESET.destination.label}</p>
-                  </InputGroup>
-                </>
-              ) : (
-                <>
-                  <InputGroup label="Starting Location" icon={<MapPin size={16} />}>
-                    <CitySearchInput
-                      value={origin}
-                      onChange={setOrigin}
-                      disabled={isLoading}
-                      placeholder="Search starting city…"
-                      exclude={[destination]}
-                    />
-                  </InputGroup>
+              <InputGroup label="Starting Location" icon={<MapPin size={16} />}>
+                <CitySearchInput
+                  value={origin}
+                  onChange={setOrigin}
+                  disabled={isLoading}
+                  placeholder="Search starting city…"
+                  exclude={[destination]}
+                />
+              </InputGroup>
 
-                  {/* Destination Selection */}
-                  <InputGroup label="Destination" icon={<Navigation size={16} />}>
-                    <CitySearchInput
-                      value={destination}
-                      onChange={setDestination}
-                      disabled={isLoading}
-                      placeholder="Search destination…"
-                      exclude={[origin]}
-                    />
-                  </InputGroup>
-
-                </>
-              )}
+              <InputGroup label="Destination" icon={<Navigation size={16} />}>
+                <CitySearchInput
+                  value={destination}
+                  onChange={setDestination}
+                  disabled={isLoading}
+                  placeholder="Search destination…"
+                  exclude={[origin]}
+                />
+              </InputGroup>
 
               <InputGroup label="Departure (India time)" icon={<CalendarClock size={16} />} htmlFor="trip-departure">
                 <input
@@ -233,68 +145,50 @@ export const Home = () => {
 
             </div>
 
-            {simulation ? (
-              <fieldset className="space-y-3 border-t border-slate-100 pt-3" disabled={isLoading}>
-                <legend className="px-1 text-sm font-bold text-slate-900">Simulation inputs</legend>
-                <p className="text-xs text-slate-600">
-                  Tata Nexon.ev 45 · CCS2 · 60 kW charging limit · 150 Wh/km · 15% battery reserve
-                </p>
-                <div className="grid md:grid-cols-2 gap-3">
-                  <label className="space-y-1 text-xs font-medium text-slate-700">
-                    <span>Usable battery capacity</span>
-                    <select value={capacity}
-                      onChange={event => setCapacity(SIMULATION_CAPACITIES.find(value => value === Number(event.target.value)) ?? 42)}
-                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm">
-                      {SIMULATION_CAPACITIES.map(value => <option key={value} value={value}>{value} kWh</option>)}
-                    </select>
-                  </label>
-                  <label className="space-y-1 text-xs font-medium text-slate-700">
-                    <span>Route ranking</span>
-                    <select value={ranking} onChange={event => setRanking(event.target.value as typeof ranking)}
-                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm">
-                      <option value="balanced">Balanced</option>
-                      <option value="fastest">Fastest</option>
-                      <option value="cheapest">Lowest charging cost</option>
-                    </select>
-                  </label>
-                  <PlanningInput label="Ambient temperature (21–40 °C)" value={ambient} disabled={isLoading}
-                    min={21} max={40} onChange={setAmbient} />
-                  <PlanningInput label="Payload (70–330 kg)" value={payload} disabled={isLoading}
-                    min={70} max={330} onChange={setPayload} />
-                </div>
-                <label className="flex items-center gap-2 text-sm text-slate-700">
-                  <input type="checkbox" checked={rain} onChange={event => setRain(event.target.checked)} />
-                  Simulate rain
-                </label>
-                {ambientSupported && <p className="text-xs text-slate-600">Modeled HVAC load · {simulationHvacKw(ambientC, rain).toFixed(2)} kW</p>}
-              </fieldset>
-            ) : (
-              <fieldset className="space-y-3 border-t border-slate-100 pt-3">
-                <legend className="px-1 text-sm font-bold text-slate-900">Vehicle assumptions</legend>
-                <p className="text-xs text-slate-500">These editable values describe a generic CCS2 vehicle. Enter your usable battery capacity, efficiency and charging limit.</p>
-                <div className="grid md:grid-cols-3 gap-3">
-                  {([
-                    ["batteryCapacityKwh", "Usable capacity (kWh)"],
-                    ["efficiencyKmPerKwh", "Efficiency (km/kWh)"],
-                    ["maxChargingPowerKw", "Charge limit (kW)"],
-                  ] as const).map(([key, label]) => (
-                    <PlanningInput key={key} label={label} value={vehicle[key] || ""} disabled={isLoading}
-                      onChange={(value) => setVehicle({ ...vehicle, [key]: Number(value) })} />
-                  ))}
-                </div>
-              </fieldset>
-            )}
+            <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 space-y-1" aria-label="Active planning settings">
+              <p className="text-sm font-semibold text-slate-800">
+                Generic CCS2 vehicle
+                <span className="font-normal text-slate-600"> · {vehicle.batteryCapacityKwh} kWh</span>
+              </p>
+              <p className="text-xs text-slate-600">
+                {vehicle.efficiencyKmPerKwh} km/kWh · {vehicle.maxChargingPowerKw} kW charging limit.
+                Edit these assumptions to match your EV.
+              </p>
+            </div>
 
-            {mode === "normal" && (
-              <fieldset className="space-y-3 border-t border-slate-100 pt-3">
-                <legend className="px-1 text-sm font-bold text-slate-900">Charging assumptions</legend>
-                <p className="text-xs text-slate-500">Leave the wait blank if unknown. Your rate applies where a complete posted quote is unavailable.</p>
-                <div className="grid md:grid-cols-2 gap-3">
-                  <PlanningInput label="Wait buffer per stop (min)" value={wait} disabled={isLoading} onChange={setWait} />
-                  <PlanningInput label="Assumed charging rate (₹/kWh)" value={price} disabled={isLoading} onChange={setPrice} />
-                </div>
-              </fieldset>
-            )}
+            <details className="group rounded-xl border border-slate-200 bg-slate-50/50">
+              <summary className="cursor-pointer rounded-xl px-4 py-3 text-sm font-semibold text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
+                Vehicle &amp; optional settings
+                <span className="mt-1 block text-xs font-normal text-slate-500">
+                  Vehicle specifications and charging assumptions
+                </span>
+              </summary>
+              <div className="space-y-5 border-t border-slate-200 px-4 py-4">
+                <fieldset className="space-y-3 border-t border-slate-100 pt-3">
+                  <legend className="px-1 text-sm font-bold text-slate-900">Vehicle assumptions</legend>
+                  <p className="text-xs text-slate-500">These editable values describe a generic CCS2 vehicle. Enter your usable battery capacity, efficiency and charging limit.</p>
+                  <div className="grid md:grid-cols-3 gap-3">
+                    {([
+                      ["batteryCapacityKwh", "Usable capacity (kWh)"],
+                      ["efficiencyKmPerKwh", "Efficiency (km/kWh)"],
+                      ["maxChargingPowerKw", "Charge limit (kW)"],
+                    ] as const).map(([key, label]) => (
+                      <PlanningInput key={key} label={label} value={vehicle[key] || ""} disabled={isLoading}
+                        onChange={(value) => setVehicle({ ...vehicle, [key]: Number(value) })} />
+                    ))}
+                  </div>
+                </fieldset>
+
+                <fieldset className="space-y-3 border-t border-slate-100 pt-3">
+                  <legend className="px-1 text-sm font-bold text-slate-900">Charging assumptions</legend>
+                  <p className="text-xs text-slate-500">Enter a wait buffer for stops where a model estimate is unavailable. Your rate applies where a complete posted quote is unavailable.</p>
+                  <div className="grid md:grid-cols-2 gap-3">
+                    <PlanningInput label="Wait buffer per stop (min)" value={wait} disabled={isLoading} onChange={setWait} />
+                    <PlanningInput label="Assumed charging rate (₹/kWh)" value={price} disabled={isLoading} onChange={setPrice} />
+                  </div>
+                </fieldset>
+              </div>
+            </details>
 
             {/* Find Routes Button */}
             <div className="pt-4 border-t border-slate-100">
@@ -312,7 +206,7 @@ export const Home = () => {
                   />
                 ) : (
                   <>
-                    <span className="tracking-wide">{simulation ? "Run Simulation" : "Find Routes"}</span>
+                    <span className="tracking-wide">Find Routes</span>
                     <ArrowRight size={18} />
                   </>
                 )}
@@ -343,7 +237,7 @@ export const Home = () => {
             <div className="space-y-3 text-xs">
               <div className="flex justify-between items-center text-slate-600">
                 <span className="text-slate-500">Route</span>
-                <span className="font-semibold text-slate-900">{preset ? "Tirupati–Kavali preset" : `${origin} → ${destination}`}</span>
+                <span className="font-semibold text-slate-900">{origin} → {destination}</span>
               </div>
               <div className="flex justify-between items-center text-slate-600">
                 <span className="text-slate-500">Starting Battery</span>
@@ -351,7 +245,7 @@ export const Home = () => {
               </div>
               <div className="flex justify-between items-center text-slate-600">
                 <span className="text-slate-500">Max Charger Speed</span>
-                <span className="font-semibold text-slate-900">{simulation ? 60 : vehicle.maxChargingPowerKw} kW</span>
+                <span className="font-semibold text-slate-900">{vehicle.maxChargingPowerKw} kW</span>
               </div>
             </div>
 

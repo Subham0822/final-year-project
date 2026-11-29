@@ -59,6 +59,7 @@ def test_key_identity():
 
 @pytest.mark.parametrize("fallback_source", ["mapbox", "heuristic", "mixed"])
 def test_fallback_expires_immediately_and_primary_cache_preserves_scope(monkeypatch, fallback_source):
+    monkeypatch.setenv("VOLTPATH_ENABLE_SIMULATION_INFERENCE", "0")
     memory = _MemoryCache()
     sources = iter([fallback_source, "osrm", "osrm"])
     monkeypatch.setattr(routing_service, "cache", memory)

@@ -3,7 +3,9 @@ from __future__ import annotations
 import logging
 import os
 from contextlib import asynccontextmanager
+from datetime import timedelta
 from functools import partial
+from pathlib import Path
 import time
 import uuid
 
@@ -20,7 +22,8 @@ from services.platform.forecasting import forecast_station
 from services.platform.frozen_roads import prepare_scenario
 from services.platform.http import try_fetch_json
 from services.platform.inference import InferenceFallback, get_bundle
-from services.platform.models import ServiceHealth, TripRequest
+from services.platform.models import ServiceHealth, SimulationInferenceInput, TripRequest
+from services.platform.posted_tariffs import BILLING_EFFICIENCY, posted_tariff
 from services.platform.repository import get_dataset_metadata, list_stations, load_stations
 from services.platform.response_cache import build_route_cache_key
 from services.platform.routing import recommend_route
@@ -30,25 +33,38 @@ DATA_SERVICE_URL = os.getenv("DATA_SERVICE_URL", "http://127.0.0.1:8001")
 FORECASTING_SERVICE_URL = os.getenv("FORECASTING_SERVICE_URL", "http://127.0.0.1:8002")
 ROUTE_TTL_SECONDS = int(os.getenv("ROUTE_CACHE_TTL_SECONDS", "180"))
 SIMULATION_STARTUP_BUDGET_SECONDS = 5
+DEFAULT_BUNDLE_PATH = Path(__file__).resolve().parents[2] / "services/ai/data/simulation-india-v3"
+# The public explicit-simulation schema retains its legacy vehicle ID.
+AUTOMATIC_MODEL_INPUTS = SimulationInferenceInput.model_construct(
+    vehicleId="custom-ccs2", rain=False, ambientC=30, payloadKg=100, hvacKw=0.97,
+)
 cache = JsonCache("route")
 logger = logging.getLogger(__name__)
 
 
+def _automatic_bundle_path() -> str | None:
+    if os.getenv("VOLTPATH_ENABLE_SIMULATION_INFERENCE") == "0":
+        return None
+    configured = os.getenv("VOLTPATH_SIMULATION_BUNDLE")
+    if configured is not None:
+        return configured or None
+    return str(DEFAULT_BUNDLE_PATH) if (DEFAULT_BUNDLE_PATH / "bundle.json").is_file() else None
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    if os.getenv("VOLTPATH_ENABLE_SIMULATION_INFERENCE") == "1":
-        bundle_path = os.getenv("VOLTPATH_SIMULATION_BUNDLE")
-        if bundle_path:
-            try:
-                await run_in_threadpool(
-                    get_bundle, bundle_path, time.monotonic() + SIMULATION_STARTUP_BUDGET_SECONDS,
-                )
-            except InferenceFallback as exc:
-                logger.warning("Simulation bundle startup check: %s", exc.reason)
-            else:
-                logger.info("Simulation bundle loaded")
+    bundle_path = _automatic_bundle_path()
+    if bundle_path:
+        try:
+            await run_in_threadpool(
+                get_bundle, bundle_path, time.monotonic() + SIMULATION_STARTUP_BUDGET_SECONDS,
+            )
+        except InferenceFallback as exc:
+            logger.warning("Simulation bundle startup check: %s", exc.reason)
         else:
-            logger.warning("Simulation bundle startup check: bundle_unavailable")
+            logger.info("Simulation bundle loaded")
+    elif os.getenv("VOLTPATH_ENABLE_SIMULATION_INFERENCE") == "1":
+        logger.warning("Simulation bundle startup check: bundle_unavailable")
     yield
 
 
@@ -104,7 +120,7 @@ def _response_cache_key(payload: TripRequest, catalog_sha256: str) -> str:
     )
 
 
-def _recommend_simulation(payload, stations, forecast_resolver, *, frozen):
+def _recommend_legacy_simulation(payload, stations, forecast_resolver, *, frozen):
     evaluation = partial(
         evaluate_candidates,
         enabled=os.getenv("VOLTPATH_ENABLE_SIMULATION_INFERENCE") == "1",
@@ -136,6 +152,106 @@ def _recommend_simulation(payload, stations, forecast_resolver, *, frozen):
     return result
 
 
+def _automatic_fallback(reason: str) -> dict:
+    return dict(
+        schemaVersion=1, simulationOnly=True, basis="deterministic_demo",
+        fallbackBasis="deterministic_planner", reason=reason,
+        requestedInputs=AUTOMATIC_MODEL_INPUTS.model_dump(mode="json"),
+    )
+
+
+def _planned_stop(stop, station, request, timing_known):
+    wait = stop["waitMinutes"]
+    active = stop["chargingMinutes"]
+    charged = stop["chargedEnergyKwh"]
+    forecast = stop["forecast"]
+    if active > 0 and forecast.get("waitEstimateBasis") == "deterministic_demo_baseline_stop":
+        # The training median cannot establish that the queue is empty.
+        wait = request.assumedWaitMinutesPerStop
+        wait_basis = "unknown" if wait is None else "user_assumption"
+    else:
+        wait_basis = "simulated" if active > 0 else "no_charging"
+
+    quote = None
+    billed = charged / BILLING_EFFICIENCY
+    if active == 0:
+        cost, price, basis = 0, None, "no_charging"
+    else:
+        if timing_known and wait is not None:
+            start = parse_datetime(stop["expectedArrivalAt"]) + timedelta(minutes=wait)
+            quote = posted_tariff(station, request.vehicle.connectorType, start, active)
+        if quote:
+            price = quote.inrPerKwh
+            cost, basis = round(billed * price + quote.sessionFeeInr + quote.parkingFeeInr, 2), "posted_quote"
+        elif request.assumedPriceInrPerKwh is not None:
+            price = request.assumedPriceInrPerKwh
+            cost, basis = round(billed * price, 2), "user_assumption"
+        else:
+            cost, price, basis = None, None, "unknown"
+
+    return dict(
+        stop, waitMinutes=wait, waitBasis=wait_basis, chargingCost=cost, pricePerKwh=price,
+        costBasis=basis, postedQuote=quote.model_dump(mode="json") if quote else None,
+        estimatedBilledEnergyKwh=round(billed, 2), forecast=None, availabilityState="unknown",
+    )
+
+
+def _clear_arrival_times_after_unknown_wait(routes):
+    for route in routes:
+        for index, stop in enumerate(route["stops"]):
+            if stop["waitMinutes"] is not None:
+                continue
+            route.pop("expectedArrivalAt", None)
+            stop.pop("expectedDepartureAt", None)
+            for later in route["stops"][index + 1:]:
+                later.pop("expectedArrivalAt", None)
+                later.pop("expectedDepartureAt", None)
+            for road in route["roadLegs"][index + 1:]:
+                road.pop("expectedDepartureAt", None)
+                road.pop("expectedArrivalAt", None)
+            break
+
+
+def _automatic_evaluation(bundle_path, stations):
+    listings = {station["id"]: station for station in stations}
+
+    def evaluate(request, candidates, *, route_option, **kwargs):
+        if not 2 <= parse_datetime(request.departureTime).year <= 9998:
+            return candidates, _automatic_fallback("invalid_timeline")
+
+        # The timeline uses this provisional delay to advance after a zero
+        # training median. Unknown waits and downstream ETAs stay null below.
+        provisional_wait = {"predictedWaitMinutes": request.assumedWaitMinutesPerStop or 0}
+        model_candidates = [
+            dict(route, stops=[dict(stop, forecast=provisional_wait) for stop in route["stops"]])
+            for route in candidates
+        ]
+
+        def guarded_route_option(trip, label, geometry, stops, *args):
+            timing_known = True
+            planned = []
+            for stop in stops:
+                planned_stop = _planned_stop(stop, listings[stop["station"]["id"]], trip, timing_known)
+                planned.append(planned_stop)
+                timing_known = timing_known and planned_stop["waitMinutes"] is not None
+            return route_option(trip, label, geometry, planned, *args)
+
+        evaluated, prediction = evaluate_candidates(
+            request, model_candidates, enabled=True, bundle_path=bundle_path,
+            route_option=guarded_route_option, **kwargs,
+        )
+        if prediction["basis"] != "simulation_bundle":
+            _clear_arrival_times_after_unknown_wait(candidates)
+            return candidates, _automatic_fallback(prediction["reason"])
+        _clear_arrival_times_after_unknown_wait(evaluated)
+        return evaluated, dict(
+            prediction, driveBasis="synthetic_model", chargingDurationBasis="synthetic_model",
+            availabilityBasis="unknown", tariffBasis="posted_quote_or_user_assumption",
+        )
+
+    return evaluate
+
+
 @app.post("/route/recommend")
 def route_recommend(payload: TripRequest):
     # Generate correlation ID for this request
@@ -149,11 +265,13 @@ def route_recommend(payload: TripRequest):
     if metadata["isSynthetic"] and payload.planningMode != "demo":
         raise HTTPException(status_code=400, detail="Synthetic catalog requires planningMode=demo")
 
-    # Neither simulation results nor transient fallbacks enter the shared
-    # response cache. Ordinary routes keep their existing cache identity.
-    cache_key = None if payload.simulationInference is not None else _response_cache_key(
-        payload, metadata["catalogSha256"],
-    )
+    automatic = payload.planningMode == "normal"
+    bundle_path = _automatic_bundle_path() if automatic else None
+    unavailable = "disabled" if os.getenv("VOLTPATH_ENABLE_SIMULATION_INFERENCE") == "0" else "bundle_unavailable"
+    # Model results and transient model fallbacks must never be reused.
+    cache_key = None
+    if payload.simulationInference is None and not bundle_path:
+        cache_key = _response_cache_key(payload, metadata["catalogSha256"])
     cached = cache.get_json(cache_key) if cache_key is not None else None
     if cached:
         # For cached responses, we still want to report diagnostics
@@ -167,6 +285,8 @@ def route_recommend(payload: TripRequest):
                 "from_cache": True,
                 **osrm_diagnostics
             }
+        if automatic:
+            cached["prediction"] = _automatic_fallback(unavailable)
         return cached
 
     stations = resolve_candidate_stations(payload.vehicle.connectorType)
@@ -174,10 +294,17 @@ def route_recommend(payload: TripRequest):
     if payload.planningMode == "demo":
         forecast_resolver = build_forecast_resolver(payload.departureTime, payload.simulationScenario)
     frozen = payload.simulationInference is not None and os.getenv("VOLTPATH_SIMULATION_FROZEN_ROADS") == "1"
-    if payload.simulationInference is None:
-        result = recommend_route(payload, stations, forecast_resolver)
+    if payload.simulationInference is not None:
+        result = _recommend_legacy_simulation(payload, stations, forecast_resolver, frozen=frozen)
+    elif bundle_path:
+        # The public request remains normal planning. Attach server-owned model
+        # inputs for the internal evaluator without changing station eligibility.
+        model_request = payload.model_copy(update={"simulationInference": AUTOMATIC_MODEL_INPUTS})
+        result = recommend_route(
+            model_request, stations, evaluate_simulation=_automatic_evaluation(bundle_path, stations),
+        )
     else:
-        result = _recommend_simulation(payload, stations, forecast_resolver, frozen=frozen)
+        result = recommend_route(payload, stations, forecast_resolver)
 
     # Get OSRM diagnostics
     osrm_diagnostics = {"network_calls": 0} if frozen else get_osrm_diagnostics()
@@ -200,4 +327,6 @@ def route_recommend(payload: TripRequest):
         osrm_diagnostics[name] for name in ("mapbox_attempts", "errors", "timeouts")
     ):
         cache.set_json(cache_key, result, ROUTE_TTL_SECONDS)
+    if automatic and not bundle_path:
+        result = {**result, "prediction": _automatic_fallback(unavailable)}
     return result

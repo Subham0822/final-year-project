@@ -121,6 +121,43 @@ test("normal routes preserve unknown wait and cost and only display the partial 
   assert.equal(selectedRoute.chargingStops[0].arrivalSoc, 25);
 });
 
+test("normal model results keep provider ETA, modeled charging and posted tariffs separate", async t => {
+  const postedQuote = { inrPerKwh: 18, sourceUrl: "https://example.com/charging" };
+  const route = {
+    ...direct, planningMode: "normal", providerDriveMinutes: 90, totalDriveMinutes: 103,
+    totalTravelMinutes: null, totalWaitMinutes: null, totalChargingCost: 195,
+    stops: [{
+      station: { id: "s1", name: "Charger" }, chargingMinutes: 25, waitMinutes: null,
+      availabilityState: "unknown", forecast: null, costBasis: "posted_quote", postedQuote,
+    }],
+  };
+  const prediction = { basis: "simulation_bundle", simulationOnly: true };
+  const { selectedRoute } = await recommend(t, route, [], { prediction });
+  assert.deepEqual(selectedRoute.prediction, prediction);
+  assert.equal(selectedRoute.planningMode, "normal");
+  assert.equal(selectedRoute.providerDriveMinutes, 90);
+  assert.equal(selectedRoute.totalDriveMinutes, 103);
+  assert.equal(selectedRoute.waitMinutes, null);
+  assert.equal(selectedRoute.chargingStops[0].chargingMinutes, 25);
+  assert.equal(selectedRoute.chargingStops[0].availabilityState, "unknown");
+  assert.equal(selectedRoute.chargingStops[0].forecast, null);
+  assert.deepEqual(selectedRoute.chargingStops[0].postedQuote, postedQuote);
+});
+
+test("normal fallback reaches the results without treating unknown charging as zero", async t => {
+  const prediction = {
+    basis: "deterministic_demo", fallbackBasis: "deterministic_planner",
+    reason: "unsupported_vehicle_or_assumptions",
+  };
+  const route = { ...direct, planningMode: "normal", totalChargingCost: null, totalWaitMinutes: null };
+  const { selectedRoute } = await recommend(t, route, [], { prediction });
+  assert.equal(selectedRoute.feasible, true);
+  assert.equal(selectedRoute.planningMode, "normal");
+  assert.deepEqual(selectedRoute.prediction, prediction);
+  assert.equal(selectedRoute.chargingCost, null);
+  assert.equal(selectedRoute.waitMinutes, null);
+});
+
 test("route mapping preserves simulation provenance and expected timestamps", async t => {
   const arrival = "2026-11-29T06:30:00+05:30";
   const departure = "2026-11-29T07:00:00+05:30";
