@@ -214,7 +214,12 @@ def feedback_outcome(payload: dict[str, Any]):
 
 @app.post("/measured-trips")
 def measured_trip_create(payload: MeasuredTrip):
-    return api_success(log_measured_trip(payload), 201)
+    try:
+        return api_success(log_measured_trip(payload), 201)
+    except LookupError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
 
 
 @app.get("/measured-trips/{trip_id}")
