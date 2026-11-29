@@ -42,6 +42,7 @@ test("the simulation preset uses real frozen endpoints and posts an offset-aware
   });
   assert.equal(posted.startingSoc, 65);
   assert.equal(posted.reserveSoc, 15);
+  assert.equal(posted.energySpread, 0.10);
   assert.deepEqual(posted.simulationInference, {
     vehicleId: "tata-nexon-ev-45-india", rain: true, ambientC: 30.05, payloadKg: 100, hvacKw: 1.2245,
   });
@@ -60,6 +61,7 @@ test("standard and baseline demo keep their own assumptions without requesting t
   for (const trip of [standard, demo]) {
     assert.equal(trip.vehicle.batteryCapacityKwh, 75);
     assert.equal(trip.reserveSoc, 10);
+    assert.equal(trip.energySpread, 0.10);
     assert.equal(trip.simulationInference, undefined);
   }
 });

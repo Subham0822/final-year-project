@@ -9,6 +9,7 @@ export const SIMULATION_PRESET = {
 };
 
 export const SIMULATION_CAPACITIES = [40, 42, 44] as const;
+export const ENERGY_SPREAD = 0.10;
 type SimulationCapacity = typeof SIMULATION_CAPACITIES[number];
 
 export type PlanningOptions =
@@ -69,6 +70,7 @@ export function makePlanningRequest(
     startingSoc: Number(vehicle.currentSoC),
     reserveSoc,
     safetyBufferSoc: 5,
+    energySpread: ENERGY_SPREAD,
     mode: "balanced",
     simulationScenario: "baseline",
     planningMode: options.mode === "normal" ? "normal" : "demo",

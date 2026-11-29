@@ -160,6 +160,16 @@ def _automatic_fallback(reason: str) -> dict:
     )
 
 
+def _label_automatic_fallback(result: dict, reason: str) -> dict:
+    prediction = _automatic_fallback(reason)
+    route_prediction = {key: value for key, value in prediction.items() if key != "requestedInputs"}
+    for route in [result.get("bestRoute"), *result.get("alternatives", []), *result.get("paretoRoutes", [])]:
+        if route is not None:
+            route["prediction"] = route_prediction
+    result["prediction"] = prediction
+    return result
+
+
 def _planned_stop(stop, station, request, timing_known):
     wait = stop["waitMinutes"]
     active = stop["chargingMinutes"]
@@ -285,7 +295,7 @@ def route_recommend(payload: TripRequest):
                 **osrm_diagnostics
             }
         if automatic:
-            cached["prediction"] = _automatic_fallback(unavailable)
+            _label_automatic_fallback(cached, unavailable)
         return cached
 
     stations = resolve_candidate_stations(payload.vehicle.connectorType)
@@ -327,5 +337,5 @@ def route_recommend(payload: TripRequest):
     ):
         cache.set_json(cache_key, result, ROUTE_TTL_SECONDS)
     if automatic and not bundle_path:
-        result = {**result, "prediction": _automatic_fallback(unavailable)}
+        _label_automatic_fallback(result, unavailable)
     return result

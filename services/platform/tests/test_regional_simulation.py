@@ -141,6 +141,31 @@ def test_normal_request_loads_default_bundle_at_startup(monkeypatch):
     assert response["bestRoute"]["minimumArrivalSoc"] >= request.reserveSoc
 
 
+@pytest.mark.parametrize("cached", (False, True))
+def test_disabled_bundle_labels_every_normal_route_even_from_cache(monkeypatch, cached):
+    monkeypatch.setenv("VOLTPATH_ENABLE_SIMULATION_INFERENCE", "0")
+    monkeypatch.setattr(routing, "route_segment", partial(road, "osrm"))
+    monkeypatch.setattr(routing_service, "resolve_candidate_stations", lambda _: [get_station(STATION_ID).to_dict()])
+    request = vehicle_request().model_copy(update={"simulationInference": None})
+    monkeypatch.setattr(routing_service.cache, "get_json", lambda _: None)
+    monkeypatch.setattr(routing_service.cache, "set_json", lambda *_: None)
+    fresh = routing_service.route_recommend(request)
+    if cached:
+        # A cached deterministic response can predate route-level provenance.
+        old_response = deepcopy(fresh)
+        old_response.pop("prediction")
+        for route in [old_response["bestRoute"], *old_response["alternatives"], *old_response["paretoRoutes"]]:
+            route.pop("prediction", None)
+        monkeypatch.setattr(routing_service.cache, "get_json", lambda _: deepcopy(old_response))
+    response = routing_service.route_recommend(request)
+    assert response["prediction"]["reason"] == "disabled"
+    assert response["_diagnostics"]["from_cache"] is cached
+    for route in [response["bestRoute"], *response["alternatives"], *response["paretoRoutes"]]:
+        assert route["prediction"]["basis"] == "deterministic_demo"
+        assert route["prediction"]["fallbackBasis"] == "deterministic_planner"
+        assert route["prediction"]["reason"] == "disabled"
+
+
 @pytest.mark.parametrize(
     ("receipt", "index", "station_id", "battery", "efficiency", "power", "start", "reserve",
      "departure", "wait", "spread", "reason", "minimum_soc"),

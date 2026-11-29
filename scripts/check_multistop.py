@@ -35,6 +35,11 @@ def check(public=False):
                 assert result["feasible"]
                 assert route["minimumArrivalSoc"] >= trip.reserveSoc
                 assert route["providerDriveMinutes"] == sum(leg["providerDriveMinutes"] for leg in route["roadLegs"])
+                for index, leg in enumerate(route["roadLegs"]):
+                    departure_soc = (trip.startingSoc if index == 0 else route["stops"][index - 1]["departureSoc"])
+                    upper_arrival_soc = departure_soc - 100 * leg["energyEstimateKwh"]["high"] / trip.vehicle.batteryCapacityKwh
+                    assert upper_arrival_soc >= trip.reserveSoc - 0.01
+                    assert leg["arrivalSoc"] == round(upper_arrival_soc, 2)
                 if name == "Bengaluru–Bhubaneswar":
                     assert len(route["stops"]) >= 3
                     assert route["totalWaitMinutes"] is route["totalChargingCost"] is None

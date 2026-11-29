@@ -83,7 +83,7 @@ export function SimulationResult({ route }: { route: Route }) {
       </p>
       {plan && <p>{plan.vehicle.batteryCapacityKwh} kWh usable · {plan.vehicle.efficiencyKmPerKwh} km/kWh · {ambientC} °C · {payloadKg} kg · {rain ? "Rain" : "Dry"} · {hvacKw.toFixed(2)} kW HVAC</p>}
       {plan && <p>Ranking · {rankingLabels[plan.mode]}{plan.mode === "balanced" && " · travel time, charging cost, energy and wait when comparable"}</p>}
-      <p>Each leg must meet the battery reserve at the upper energy estimate.</p>
+      <p>Each leg must meet the battery reserve at the upper energy estimate ({Math.round((route.plan?.energySpread ?? 0.10) * 100)}% above the point estimate).</p>
       <details>
         <summary className="cursor-pointer font-semibold">Model provenance</summary>
         <p className="mt-1">Version {prediction.modelVersion} · Schema {prediction.modelSchema} · {prediction.source.replaceAll("_", " ")}</p>
