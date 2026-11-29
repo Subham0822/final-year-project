@@ -106,3 +106,4 @@ Range (km) = min(pack, estimated_energy / 0.9) × 409 / estimated_energy → thi
 - The 10% reserve rule uses the upper energy estimate for feasibility checks.
 - No model parameters were fitted to the Autocar road-test figures.
 - Two source conditions (Autocar and Team-BHP) cannot support general claims.
+- Across every tested condition (70 to 100 km/h, 25 to 35°C), all three models estimate more energy than the published figure of 68.30 kWh. That is about 2 to 4% over for physics, 4 to 14% over for ridge, and 4 to 16% over for hybrid. On a trip planner this is the cautious direction.
