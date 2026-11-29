@@ -1,4 +1,4 @@
-import type { CatalogProvenance, CostBasis, ForecastSnapshot, FrozenRoadScenario, PlanningAssumptions, PlanningMode, PostedQuote, RecommendationMode, RoadProvenance, RouteOption, SimulationInferenceInput, SimulationPrediction, SimulationScenario, TimeBasis, WaitBasis } from "@/lib/types";
+import type { CatalogProvenance, CostBasis, Estimate, ForecastSnapshot, FrozenRoadScenario, PlanningAssumptions, PlanningMode, PostedQuote, RecommendationMode, RoadProvenance, RouteOption, SimulationInferenceInput, SimulationPrediction, SimulationScenario, TimeBasis, WaitBasis } from "@/lib/types";
 export interface Location {
   lat: number;
   lng: number;
@@ -53,7 +53,11 @@ export interface Route {
   simulationTimelinePasses?: number;
   prediction?: SimulationPrediction;
   frozenRoadScenario?: FrozenRoadScenario;
-  roadLegs?: { distanceKm: number; durationMinutes: number; energyKwh: number; modelEnergyKwh?: number; physicsEnergyFloorKwh?: number; providerDriveMinutes?: number | null; routeSource?: string; provenance?: RoadProvenance; expectedArrivalAt?: string; expectedDepartureAt?: string }[];
+  roadLegs?: RouteOption["roadLegs"];
+  energyEstimateKwh?: Estimate;
+  waitEstimateMinutes?: Estimate;
+  chargingCostEstimateInr?: Estimate;
+  costRankingNote?: string;
   finalSoc?: number | null;
   minimumArrivalSoc?: number | null;
   routeCategory?: RouteOption["routeCategory"] | null;
@@ -87,6 +91,7 @@ export interface Vehicle {
   efficiencyKmPerKwh: number;
   maxChargingPowerKw: number;
   connectorType: string;
+  k_energy?: number;
 }
 
 export interface RouteRequest {
@@ -97,6 +102,7 @@ export interface RouteRequest {
   startingSoc: number;
   reserveSoc: number;
   safetyBufferSoc: number;
+  energySpread?: number;
   mode: RecommendationMode;
   simulationScenario: SimulationScenario;
   simulationInference?: SimulationInferenceInput;

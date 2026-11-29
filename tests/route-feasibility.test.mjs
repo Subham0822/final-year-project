@@ -267,3 +267,23 @@ test("the unsupported frozen preset stays a blocked preview and a standard route
   assert.equal(routes[0].approximateGeometry, false);
   assert.equal(routes[0].frozenRoadScenario, undefined);
 });
+
+test("mapping keeps energy bounds, unknown estimates and an explicit backend reserve veto", async t => {
+  const energy = { value: 40, low: 36, high: 44, source: "physics", as_of: "2026-11-29T00:00:00Z" };
+  const unknown = { value: null, low: null, high: null, source: "unknown", as_of: null };
+  const option = {
+    ...direct, feasible: false, minimumArrivalSoc: 8, totalChargingCost: null, totalWaitMinutes: null,
+    energyEstimateKwh: energy, chargingCostEstimateInr: unknown, waitEstimateMinutes: unknown,
+    costRankingNote: "Charging cost is unknown. Routes with a known cost rank first.",
+    roadLegs: [{ energyKwh: 40, energyEstimateKwh: energy, arrivalSoc: 8 }],
+  };
+  const trip = await recommend(t, option, [], { feasible: true });
+  const [route] = trip.routes;
+  assert.equal(route.feasible, false);
+  assert.equal(route.minimumArrivalSoc, 8);
+  assert.deepEqual(route.energyEstimateKwh, energy);
+  assert.deepEqual(route.roadLegs[0].energyEstimateKwh, energy);
+  assert.deepEqual(route.chargingCostEstimateInr, unknown);
+  assert.deepEqual(route.waitEstimateMinutes, unknown);
+  assert.equal(route.costRankingNote, option.costRankingNote);
+});

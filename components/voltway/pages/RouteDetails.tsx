@@ -165,7 +165,9 @@ export const RouteDetails = () => {
                     {leg.provenance?.etaBasis === "historical_provider_estimate" && leg.provenance.sourceReceipt && (
                       <p>Historical OSRM receipt · {leg.provenance.sourceReceipt}</p>
                     )}
-                    <p>Energy used · {leg.energyKwh.toFixed(2)} kWh
+                    <p>Estimated energy · {leg.energyKwh.toFixed(2)} kWh
+                      {leg.energyEstimateKwh?.high != null &&
+                        ` · Upper estimate ${leg.energyEstimateKwh.high.toFixed(2)} kWh`}
                       {leg.modelEnergyKwh != null && ` · Model ${leg.modelEnergyKwh.toFixed(2)} kWh`}
                       {leg.physicsEnergyFloorKwh != null && ` · Physics floor ${leg.physicsEnergyFloorKwh.toFixed(2)} kWh`}
                     </p>
@@ -212,7 +214,7 @@ export const RouteDetails = () => {
           <div className="p-6 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-6">
              <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                 <div>
-                   <h3 className="text-lg font-display font-bold text-slate-900">Battery Level (SoC) vs. Distance</h3>
+                   <h3 className="text-lg font-display font-bold text-slate-900">Conservative Battery Level vs. Distance</h3>
                    <p className="text-xs text-slate-500 font-normal">State of Charge profile including fast-charging recoveries</p>
                 </div>
                 <div className="flex items-center gap-1.5">

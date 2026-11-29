@@ -70,7 +70,7 @@ type BackendRouteOption = {
   stops: BackendChargingStop[];
   fallback?: boolean;
   prediction?: Route["prediction"];
-};
+} & Pick<Route, "energyEstimateKwh" | "waitEstimateMinutes" | "chargingCostEstimateInr" | "costRankingNote">;
 
 type BackendRecommendation = {
   prediction?: Route["prediction"] | {
@@ -134,6 +134,10 @@ function mapRoute(
     weightedScore: option.weightedScore,
     objectives: option.objectives,
     roadLegs: option.roadLegs,
+    energyEstimateKwh: option.energyEstimateKwh,
+    waitEstimateMinutes: option.waitEstimateMinutes,
+    chargingCostEstimateInr: option.chargingCostEstimateInr,
+    costRankingNote: option.costRankingNote,
     expectedArrivalAt: option.expectedArrivalAt,
     simulationTimelinePasses: option.simulationTimelinePasses,
     roadSource: option.routeSource,

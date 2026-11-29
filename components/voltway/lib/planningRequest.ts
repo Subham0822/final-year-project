@@ -63,6 +63,7 @@ export function makePlanningRequest(
       efficiencyKmPerKwh: Number(vehicle.efficiencyKmPerKwh),
       maxChargingPowerKw: Number(vehicle.maxChargingPowerKw),
       connectorType: vehicle.connectorType,
+      ...(vehicle.k_energy === undefined ? {} : { k_energy: vehicle.k_energy }),
     },
     departureTime,
     startingSoc: Number(vehicle.currentSoC),

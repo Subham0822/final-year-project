@@ -78,10 +78,12 @@ export function SimulationResult({ route }: { route: Route }) {
   return (
     <section className="space-y-1.5 rounded-lg border border-blue-200 bg-blue-50 p-3 text-xs text-slate-800">
       <h3 className="font-bold text-blue-950">Trained model applied</h3>
-      <p>Models trained on synthetic trips estimate driving and charging. Station values are simulated.</p>
+      <p>Models trained on synthetic trips estimate driving and charging.
+        {route.planningMode === "demo" ? " Station values are simulated." : " Live charger availability is unknown."}
+      </p>
       {plan && <p>{plan.vehicle.batteryCapacityKwh} kWh usable · {plan.vehicle.efficiencyKmPerKwh} km/kWh · {ambientC} °C · {payloadKg} kg · {rain ? "Rain" : "Dry"} · {hvacKw.toFixed(2)} kW HVAC</p>}
       {plan && <p>Ranking · {rankingLabels[plan.mode]}{plan.mode === "balanced" && " · travel time, charging cost, energy and wait when comparable"}</p>}
-      <p>Battery guard uses the greater of model energy and the physics floor on each leg.</p>
+      <p>Each leg must meet the battery reserve at the upper energy estimate.</p>
       <details>
         <summary className="cursor-pointer font-semibold">Model provenance</summary>
         <p className="mt-1">Version {prediction.modelVersion} · Schema {prediction.modelSchema} · {prediction.source.replaceAll("_", " ")}</p>
@@ -94,8 +96,8 @@ export function SimulationResult({ route }: { route: Route }) {
 }
 
 export function SimulationRouteMetrics({ route }: { route: Route }) {
-  if (!route.prediction && !route.plan?.simulationInference) return null;
   const trained = route.prediction?.basis === "simulation_bundle";
+  const energy = route.energyEstimateKwh;
   const baselineDriveLabel = usesFrozenRoads(route) ? "Historical OSRM drive time" : "Raw provider ETA";
 
   return (
@@ -105,8 +107,11 @@ export function SimulationRouteMetrics({ route }: { route: Route }) {
       {route.expectedArrivalAt && <p>Destination arrival · <IndiaTime value={route.expectedArrivalAt} /></p>}
       {route.totalDriveMinutes != null && <p>{trained ? "Modeled driving" : "Planned driving"} · {Math.round(route.totalDriveMinutes)} min
         {route.providerDriveMinutes != null && ` · ${baselineDriveLabel} ${Math.round(route.providerDriveMinutes)} min`}</p>}
-      {trained && route.objectives?.batteryUsageKwh != null && <p>Guarded drive energy · {route.objectives.batteryUsageKwh.toFixed(2)} kWh</p>}
-      {route.minimumArrivalSoc != null && <p>Minimum arrival charge · {route.minimumArrivalSoc.toFixed(1)}%
+      {energy?.value != null && energy.low != null && energy.high != null && (
+        <p>Estimated drive energy · {energy.value.toFixed(1)} kWh ({energy.low.toFixed(1)}–{energy.high.toFixed(1)} kWh)</p>
+      )}
+      {route.costRankingNote && <p>{route.costRankingNote}</p>}
+      {route.minimumArrivalSoc != null && <p>Conservative minimum arrival charge · {route.minimumArrivalSoc.toFixed(1)}%
         {route.plan && ` · Reserve ${route.plan.reserveSoc}%`}</p>}
     </div>
   );

@@ -35,11 +35,20 @@ export type Station = {
   availablePorts: null;
 };
 
+export type Estimate = {
+  value: number | null;
+  low: number | null;
+  high: number | null;
+  source: string;
+  as_of: string | null;
+};
+
 export type VehicleInput = {
   batteryCapacityKwh: number;
   efficiencyKmPerKwh: number;
   maxChargingPowerKw: number;
   connectorType: string;
+  k_energy?: number;
 };
 
 export type RecommendationMode = "balanced" | "fastest" | "cheapest";
@@ -115,6 +124,7 @@ export type PlanningAssumptions = {
   priceInrPerKwh: number | null;
   chargingTimeFactor: number;
   billingEfficiency: number;
+  energySpread?: number;
 };
 
 export type PostedQuote = {
@@ -165,6 +175,7 @@ export type TripRequest = {
   reserveSoc: number;
   safetyBufferSoc?: number;
   simulateAcUsage?: boolean;
+  energySpread?: number;
   vehicle: VehicleInput;
   mode: RecommendationMode;
   preferences?: OptimizationPreferences;
@@ -332,6 +343,7 @@ export type RouteOption = {
     distanceKm: number;
     durationMinutes: number;
     energyKwh: number;
+    energyEstimateKwh?: Estimate;
     modelEnergyKwh?: number;
     physicsEnergyFloorKwh?: number;
     arrivalSoc: number;
@@ -359,6 +371,10 @@ export type RouteOption = {
   plannedMinutes: number;
   timeBasis: TimeBasis;
   totalChargingCost: number | null;
+  energyEstimateKwh?: Estimate;
+  waitEstimateMinutes?: Estimate;
+  chargingCostEstimateInr?: Estimate;
+  costRankingNote?: string;
   planningMode: PlanningMode;
   roadProvenance: RoadProvenance;
   detourKm: number;
