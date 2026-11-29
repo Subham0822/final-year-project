@@ -508,8 +508,13 @@ export const Results = () => {
             </form>
           </div>}
           {selectedRoute?.feasible === true && selectedRoute.planningMode !== "demo" && (
-            <MeasuredTripForm key={`${selectedRoute.recommendationId || recommendationId}:${selectedRoute.id}`} route={selectedRoute}
-              recommendationId={selectedRoute.recommendationId || recommendationId || undefined} />
+            <>
+              <p className="mt-4 text-sm text-slate-600">
+                The 20-trip pilot was canceled before any participant trips. The form is available for future validation.
+              </p>
+              <MeasuredTripForm key={`${selectedRoute.recommendationId || recommendationId}:${selectedRoute.id}`} route={selectedRoute}
+                recommendationId={selectedRoute.recommendationId || recommendationId || undefined} />
+            </>
           )}
         </div>
       </aside>

@@ -2,7 +2,7 @@
 
 The offline pipeline builds labeled scenarios from the frozen Bengaluru–Bhubaneswar reference release. Every generated row carries `label_source=synthetic_simulation`, a scenario and row ID, a fixed split, and the referenced evidence release and source receipts. OSRM distances and raw drive times are provider estimates. Station ports and nameplate power are dated listing fields. Tata's advertised pack and OEM charging reference are specifications. Usable capacity, effective power and all outcome labels are modeled.
 
-Use the [reference release](india-reference-release-2026-11-28.md) and [source register](../data/india-source-register.2026-11-28.1.json) for acquisition dates, rights, source URLs and field limits. The earlier HOLD decisions still apply to supervised training on measured Indian outcomes. This pipeline uses the existing bounded reference files and makes no network requests. It has no gateway, analytics or telemetry integration. Opt-in pilot observations stay in the platform's existing telemetry store and eligibility rules.
+Use the [reference release](india-reference-release-2026-11-28.md) and [source register](../data/india-source-register.2026-11-28.1.json) for acquisition dates, rights, source URLs and field limits. The earlier HOLD decisions still apply to supervised training on measured Indian outcomes. This pipeline uses the existing bounded reference files and makes no network requests. It has no gateway, analytics or telemetry integration. The 20-trip pilot was canceled before participant collection. The platform retains its separate opt-in trip capture for future studies.
 
 ## Reproduce the run
 
