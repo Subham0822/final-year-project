@@ -50,6 +50,53 @@ If every evaluated route falls back for different reasons, the root reason is
 `no_feasible_candidates` without loading the model, unless a more specific
 request-wide scope failure already applies.
 
+## Normal Find Routes coverage replay
+
+Normal planning calls the bundle for road time, road energy and active charging
+duration. It advances the charging timeline with the user's wait assumption
+when supplied. With an unknown wait, the model evaluates later driving with
+zero provisional delay and the response omits downstream arrival and departure
+times. Availability stays unknown. Tariff and cost use a valid posted quote or
+the user's assumption when available. Explicit Simulation mode still evaluates
+the synthetic station targets.
+
+These checks replay two directed legs at a time from the checked-in OSRM
+receipts through normal planning, with the named catalog stop as the only
+candidate charger. Departures use 29 November 2026 India time. Vehicle
+inputs and resulting SOC are simulation assumptions and estimates. The table
+uses zero energy spread to isolate the timeline change against `66e2b66`.
+
+| Route and stop | Declared vehicle and SOC | Receipt legs, km / raw min | Before → after |
+|---|---|---|---|
+| Tirupati–Kavali via Chillakur (`statiq-8337`), 05:00, 10-minute assumed wait | 42 kWh, 6.67 km/kWh, 60 kW, 65% start, 15% reserve | 90.18 / 68.00 + 105.22 / 78.61 | Modeled → modeled, with the 10-minute assumption in place of a 2.98-minute synthetic queue and 27.00% minimum SOC |
+| Chillakur–Ongole via Kavali (`statiq-8800`), 18:00 | 56 kWh, 4 km/kWh, 60 kW, 80% start, 25% reserve | 105.22 / 78.61 + 66.63 / 48.88 | `nonconvergence` → modeled, 29.58% minimum SOC, wait unknown |
+| Ongole–Kovvur via Vijayawada (`statiq-12187`), 05:00 | 75 kWh, 5 km/kWh, 60 kW, 95% start, 15% reserve | 170.06 / 127.60 + 137.50 / 101.17 | `nonconvergence` → modeled, 27.00% minimum SOC, wait unknown |
+| Ichchapuram–Uttarmundamuhan via Brahmapur (`statiq-4164`), 05:00 | 75 kWh, 4 km/kWh, 60 kW, 100% start, 25% reserve | 43.96 / 32.51 + 153.32 / 109.12 | `unsupported_charge_window` → modeled road legs, zero charging at 83.88% stop SOC, 26.80% minimum SOC |
+| Ichchapuram–Uttarmundamuhan via Balugaon (`ocm-479129`), 10:00 | 38 kWh, 5.5 km/kWh, 40 kW, 80% start, 12% reserve | 112.22 / 82.52 + 79.63 / 60.47 outbound, 79.15 / 60.08 + 111.06 / 81.00 reverse | Modeled in both directions before and after, 21.14% and 20.29% minimum SOC, wait unknown |
+| Bengaluru–Tirupati via Kolar (`ocm-308879`), 09:00 | 75 kWh, 3 km/kWh, 60 kW, 70% start, 15% reserve | 74.98 / 65.85 + 173.52 / 140.19 | `unsupported_charge_window` in both runs. The next leg needs a departure above 80% and the simulated arrival charge is insufficient. |
+
+Two additional replays use the default 10% energy spread and compare against
+`b922d54`, which already includes the upper-bound reserve check.
+
+- Ongole–Kovvur via Vijayawada at 05:00, 56 kWh, 6.5 km/kWh, 60 kW,
+  95% start and 10% reserve. `nonconvergence` became modeled with 22.00%
+  minimum SOC and unknown wait.
+- Bhubaneswar–Brahmapur via Uttarmundamuhan (`ocm-479253`) at 18:00,
+  42 kWh, 6.5 km/kWh, 60 kW, 95% start and 15% reserve. The legs were
+  17.67 km / 13.51 min and 152.25 km / 107.76 min. An
+  `unsupported_charge_window` fallback became modeled with zero charging at
+  87.11% stop SOC and 18.43% minimum SOC.
+
+A trip can continue past a verified stop on its existing charge even when
+the next leg needs more than 80% departure SOC. Charging above the model's
+window still falls back. The bundle and its 1,442-station snapshot are unchanged.
+A missing or changed listing still yields `unsupported_station`. Unsupported
+vehicle inputs and road measurements still fall back. If the road provider
+cannot verify a feasible route, normal planning reports
+`no_feasible_candidates` with the provider gap. The replays do not measure live
+provider availability, all-catalog candidate selection, real-world energy
+accuracy, or charging performance.
+
 ## Training and evaluation
 
 The training command fits nine ridge regressions and one logistic regression.
