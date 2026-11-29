@@ -41,7 +41,7 @@ def request(method, path, payload=None):
 
 def sample():
     return {
-        "consent": True, "vehicleModel": "Nexon.ev 45", "routeId": "one-stop-route",
+        "consent": True, "vehicleModel": "tata-nexon-ev-45-india", "routeId": "one-stop-route",
         "departedAt": "2026-11-29T08:00:00+05:30", "arrivedAt": "2026-11-29T11:00:00+05:30",
         "startSoc": 80, "endSoc": 42, "distanceKm": 130,
         "actualDrivingEnergyKwh": 18.3, "drivingEnergyInstrument": "trip_computer", "drivingEnergyUnit": "kWh",
@@ -51,11 +51,13 @@ def sample():
     }
 
 
-def test_dummy_trip_submit_and_readback_are_isolated(client, monkeypatch):
-    status, submitted = client("POST", "/measured-trips", sample())
+@pytest.mark.parametrize("vehicle_model", ["tata-nexon-ev-30-india", "tata-nexon-ev-45-india"])
+def test_dummy_trip_submit_and_readback_are_isolated(client, monkeypatch, vehicle_model):
+    status, submitted = client("POST", "/measured-trips", sample() | {"vehicleModel": vehicle_model})
     assert status == 201, submitted
     record = submitted["data"]
     assert record["source"] == "measured"
+    assert record["vehicleModel"] == vehicle_model
     assert record["actualDrivingEnergyKwh"] == 18.3
     assert record["drivingEnergyInstrument"] == "trip_computer"
     assert record["drivingEnergyUnit"] == "kWh"
@@ -88,6 +90,16 @@ def test_missing_consent_invalid_core_and_pii_are_rejected(client, changes):
     payload = deepcopy(sample()) | changes
     status, response = client("POST", "/measured-trips", payload)
     assert status == 400, response
+
+
+@pytest.mark.parametrize("vehicle_model", ["Example Driver", "Nexon.ev 45", "custom-ccs2", "constructor"])
+def test_unsupported_vehicle_model_is_rejected_without_echoing_input(client, vehicle_model):
+    payload = sample() | {"vehicleModel": vehicle_model}
+    status, response = client("POST", "/measured-trips", payload)
+    assert status == 400
+    assert response["data"] is None
+    assert "Choose a supported pilot vehicle model" in response["error"]
+    assert vehicle_model not in response["error"]
 
 
 def test_unknown_driving_energy_stays_null(client):

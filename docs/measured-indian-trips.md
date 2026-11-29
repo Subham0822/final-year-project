@@ -48,6 +48,8 @@ Keep Minnesota traffic-count and Belgian battery experiments in separate researc
 
 ## Vehicle provenance
 
+New entries in the separate measured-trip form require one of two pilot vehicle codes. Tata Nexon.ev MR (30 kWh) uses `tata-nexon-ev-30-india` and Tata Nexon.ev 45 uses `tata-nexon-ev-45-india`. The gateway rejects other values. Older records retain their original values. These capture codes identify the declared trim for the pilot.
+
 At this checkpoint the UI starts with generic editable values of 75 kWh, 6.5 km/kWh, 200 kW and CCS2. These have no named trim. For one Indian example, Tata lists the Nexon.ev medium range at 30 kWh and the 45 variant at 45 kWh, with CCS2. Its quoted charging time specifies a test charger and SOC window. The 60 kW charger rating cannot establish sustained vehicle input power. Capture the exact trim document for each participant and measure trip efficiency separately. [Tata Motors Nexon.ev MR and 45 brochure](https://ev.tatamotors.com/content/dam/tml/ev/products/nexon/year-2024/ev/promoting-vc/brochure/nexon-ev-mr-and-45-brochure.pdf)
 
 ## Durability check

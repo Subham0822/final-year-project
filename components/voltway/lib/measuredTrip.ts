@@ -1,4 +1,11 @@
 import type { MeasuredTripInput } from '@/lib/types';
+import pilotVehicles from '../../../data/measured-trip-vehicles.json' with { type: 'json' };
+
+export { pilotVehicles };
+
+function isPilotVehicle(value: unknown): value is MeasuredTripInput['vehicleModel'] {
+  return typeof value === 'string' && Object.hasOwn(pilotVehicles, value);
+}
 
 export function measuredTripFromForm(data: FormData, routeId: string): MeasuredTripInput {
   const required = (name: string) => {
@@ -17,12 +24,14 @@ export function measuredTripFromForm(data: FormData, routeId: string): MeasuredT
     return value ? `${value}+05:30` : null;
   };
   if (!data.has('consent')) throw new Error('Consent is required.');
+  const vehicleModel = data.get('vehicleModel');
+  if (!isPilotVehicle(vehicleModel)) throw new Error('Choose a supported pilot vehicle model.');
   const drivingEnergyKwh = optionalNumber('actualDrivingEnergyKwh');
   const instrument = String(data.get('drivingEnergyInstrument') ?? '').trim();
   if (drivingEnergyKwh === null && instrument) throw new Error('Enter driving energy for its instrument.');
   if (drivingEnergyKwh !== null && !instrument) throw new Error('Choose a driving energy instrument.');
   return {
-    consent: true, vehicleModel: required('vehicleModel'), routeId,
+    consent: true, vehicleModel, routeId,
     departedAt: time('departedAt'), arrivedAt: time('arrivedAt'),
     startSoc: number('startSoc'), endSoc: number('endSoc'),
     startOdometerKm: optionalNumber('startOdometerKm'),

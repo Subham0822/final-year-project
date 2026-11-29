@@ -58,7 +58,10 @@ def http_exception_handler(_request: Request, exc: HTTPException) -> JSONRespons
 
 
 @app.exception_handler(RequestValidationError)
-def validation_exception_handler(_request: Request, exc: RequestValidationError) -> JSONResponse:
+def validation_exception_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
+    if request.url.path.rstrip("/") == "/measured-trips":
+        # Full validation errors include submitted values.
+        return api_error(". ".join(error["msg"] for error in exc.errors()), 400)
     return api_error(str(exc), 400)
 
 

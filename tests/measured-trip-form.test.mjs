@@ -5,7 +5,7 @@ import { measuredTripFromForm } from '../components/voltway/lib/measuredTrip.ts'
 function form() {
   const data = new FormData();
   for (const [key, value] of Object.entries({
-    vehicleModel: 'Nexon.ev 45', departedAt: '2026-11-29T08:00', arrivedAt: '2026-11-29T11:00',
+    vehicleModel: 'tata-nexon-ev-45-india', departedAt: '2026-11-29T08:00', arrivedAt: '2026-11-29T11:00',
     startSoc: '80', endSoc: '42', distanceKm: '130', ambientC: '31', passengerCount: '2',
     energyAddedKwh: '0', waitMinutes: '0', amountPaidInr: '0',
     actualDrivingEnergyKwh: '18.3', drivingEnergyInstrument: 'trip_computer',
@@ -17,6 +17,7 @@ function form() {
 test('measured trip form preserves zero, unknown and India-time offsets', () => {
   const trip = measuredTripFromForm(form(), 'one-stop-route');
   assert.equal(trip.consent, true);
+  assert.equal(trip.vehicleModel, 'tata-nexon-ev-45-india');
   assert.equal(trip.routeId, 'one-stop-route');
   assert.equal(trip.energyAddedKwh, 0);
   assert.equal(trip.actualDrivingEnergyKwh, 18.3);
@@ -30,6 +31,16 @@ test('measured trip form preserves zero, unknown and India-time offsets', () => 
   assert.equal(trip.acOn, false);
   assert.equal(trip.cargoLoadKg, null);
   assert.equal('phone' in trip, false);
+});
+
+test('measured trip form accepts the 30 kWh pilot code and rejects arbitrary text', () => {
+  const data = form();
+  data.set('vehicleModel', 'tata-nexon-ev-30-india');
+  assert.equal(measuredTripFromForm(data, 'route').vehicleModel, 'tata-nexon-ev-30-india');
+  for (const model of ['', 'Example Driver', 'constructor']) {
+    data.set('vehicleModel', model);
+    assert.throws(() => measuredTripFromForm(data, 'route'), /Choose a supported pilot vehicle model/);
+  }
 });
 
 test('cargo weight preserves an observed zero', () => {

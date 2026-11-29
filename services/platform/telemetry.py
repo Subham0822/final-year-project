@@ -15,6 +15,11 @@ from typing import Any, Literal
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
+_MEASURED_TRIP_VEHICLES = json.loads(
+    (Path(__file__).resolve().parents[2] / "data" / "measured-trip-vehicles.json").read_text(encoding="utf-8")
+)
+
+
 def _storage_file() -> Path:
     storage_dir = Path(os.environ.get("VOLTPATH_TELEMETRY_DIR", ".voltpath"))
     storage_dir.mkdir(parents=True, exist_ok=True)
@@ -98,7 +103,7 @@ class MeasuredTrip(BaseModel):
 
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     consent: Literal[True]
-    vehicleModel: str = Field(min_length=2, max_length=80)
+    vehicleModel: str = Field(json_schema_extra={"enum": list(_MEASURED_TRIP_VEHICLES)})
     routeId: str = Field(min_length=1, max_length=1024, pattern=r"^[A-Za-z0-9_-]+$")
     departedAt: AwareDatetime
     arrivedAt: AwareDatetime
@@ -120,6 +125,13 @@ class MeasuredTrip(BaseModel):
     acOn: bool
     passengerCount: int = Field(ge=0, le=12, strict=True)
     cargoLoadKg: float | None = Field(default=None, ge=0)
+
+    @field_validator("vehicleModel", mode="before")
+    @classmethod
+    def require_pilot_vehicle(cls, value: Any) -> str:
+        if not isinstance(value, str) or value not in _MEASURED_TRIP_VEHICLES:
+            raise ValueError("Choose a supported pilot vehicle model")
+        return value
 
     @field_validator("consent", mode="before")
     @classmethod

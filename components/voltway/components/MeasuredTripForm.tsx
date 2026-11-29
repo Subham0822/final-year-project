@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import type { Route } from '../types';
 import { api } from '../lib/api';
-import { measuredTripFromForm } from '../lib/measuredTrip';
+import { measuredTripFromForm, pilotVehicles } from '../lib/measuredTrip';
 
 export function MeasuredTripForm({ route }: { route: Route }) {
   const [message, setMessage] = useState('');
@@ -32,7 +32,12 @@ export function MeasuredTripForm({ route }: { route: Route }) {
     <p className="mb-3 text-sm">Enter only actual readings after the trip. Do not enter names, phone numbers, number plates or exact home locations. Blank means unknown; enter 0 only when observed.</p>
     <p className="mb-3 text-xs">Selected route: {route.name}</p>
     <form onSubmit={submit} className="grid gap-3">
-      {field('vehicleModel', 'Vehicle model and trim', true, 'text')}
+      <label className="text-sm">Vehicle model and trim
+        <select name="vehicleModel" required defaultValue="" className="mt-1 block w-full rounded border p-2" disabled={saving}>
+          <option value="" disabled>Select your vehicle</option>
+          {Object.entries(pilotVehicles).map(([code, label]) => <option key={code} value={code}>{label}</option>)}
+        </select>
+      </label>
       <div className="grid grid-cols-2 gap-2">{field('departedAt', 'Departure (India time)', true, 'datetime-local')}{field('arrivedAt', 'Arrival (India time)', true, 'datetime-local')}</div>
       <div className="grid grid-cols-2 gap-2">{field('startSoc', 'Start battery (%)', true)}{field('endSoc', 'End battery (%)', true)}</div>
       <p className="text-xs">Enter distance, or both odometer readings.</p>

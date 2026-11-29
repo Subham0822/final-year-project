@@ -43,9 +43,11 @@ export type Estimate = {
   as_of: string | null;
 };
 
+type MeasuredTripVehicleModel = keyof typeof import("../data/measured-trip-vehicles.json");
+
 export type MeasuredTripInput = {
   consent: true;
-  vehicleModel: string;
+  vehicleModel: MeasuredTripVehicleModel;
   routeId: string;
   departedAt: string;
   arrivedAt: string;
@@ -69,7 +71,8 @@ export type MeasuredTripInput = {
   cargoLoadKg?: number | null;
 };
 
-export type MeasuredTripRecord = MeasuredTripInput & {
+export type MeasuredTripRecord = Omit<MeasuredTripInput, "vehicleModel"> & {
+  vehicleModel: string;
   id: string;
   recordedAt: string;
   source: "measured";
