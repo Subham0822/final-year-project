@@ -13,7 +13,7 @@ copy. The default local ports are 3000 (app), 8000 (gateway), 8001 (data),
 
 ```sh
 lsof -nP -iTCP:3000 -iTCP:8000 -iTCP:8001 -iTCP:8002 -iTCP:8003 -sTCP:LISTEN
-VOLTPATH_SIMULATION_BUNDLE=/Users/subhamrakshit/voltpath-ml-phase-artifacts npm run dev:all:simulation
+VOLTPATH_SIMULATION_BUNDLE=services/ai/data/simulation-serving-v1 npm run dev:all:simulation
 ```
 
 The simulation script sets `VOLTPATH_ENABLE_SIMULATION_INFERENCE=1` and
@@ -23,7 +23,7 @@ If the other project services are already running, stop the existing routing
 process and run only its replacement in a terminal.
 
 ```sh
-VOLTPATH_SIMULATION_BUNDLE=/Users/subhamrakshit/voltpath-ml-phase-artifacts npm run dev:routing:simulation
+VOLTPATH_SIMULATION_BUNDLE=services/ai/data/simulation-serving-v1 npm run dev:routing:simulation
 ```
 
 Open [VoltPath](http://localhost:3000) once the gateway and routing service
@@ -68,7 +68,7 @@ can cause a baseline demo fallback.
 
 ```sh
 VOLTPATH_SIMULATION_FROZEN_ROADS=0 \
-  VOLTPATH_SIMULATION_BUNDLE=/Users/subhamrakshit/voltpath-ml-phase-artifacts npm run dev:all:simulation
+  VOLTPATH_SIMULATION_BUNDLE=services/ai/data/simulation-serving-v1 npm run dev:all:simulation
 ```
 
 **Standard** uses the configured road provider and ordinary trip planning.

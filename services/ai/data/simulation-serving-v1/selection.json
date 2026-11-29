@@ -1,0 +1,30 @@
+{
+  "criteria": {
+    "synthetic_active_charge_minutes": "mae",
+    "synthetic_arrival_soc_pct": "selected energy estimator",
+    "synthetic_available_probability": "brier",
+    "synthetic_bill_paise": "mae",
+    "synthetic_drive_minutes": "mae",
+    "synthetic_free_plugs": "mae",
+    "synthetic_occupied_plugs": "mae",
+    "synthetic_queue_length": "mae",
+    "synthetic_required_pack_kwh": "mae",
+    "synthetic_tariff_paise_per_kwh": "mae",
+    "synthetic_wait_minutes": "mae"
+  },
+  "scenario_ids_sha256": "4e7791603e6facee355086d65e9309de304215f6bba7ea75db01b76dc3f7d105",
+  "selected": {
+    "synthetic_active_charge_minutes": "hist_gradient_boosting",
+    "synthetic_arrival_soc_pct": "derived_from_energy",
+    "synthetic_available_probability": "hist_gradient_boosting",
+    "synthetic_bill_paise": "hist_gradient_boosting",
+    "synthetic_drive_minutes": "hist_gradient_boosting",
+    "synthetic_free_plugs": "hist_gradient_boosting",
+    "synthetic_occupied_plugs": "hist_gradient_boosting",
+    "synthetic_queue_length": "baseline",
+    "synthetic_required_pack_kwh": "hist_gradient_boosting",
+    "synthetic_tariff_paise_per_kwh": "hist_gradient_boosting",
+    "synthetic_wait_minutes": "baseline"
+  },
+  "selection_split": "validation"
+}

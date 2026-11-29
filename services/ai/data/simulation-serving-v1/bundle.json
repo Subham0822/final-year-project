@@ -1,0 +1,594 @@
+{
+  "created_at": "2026-11-28T19:37:18.055288+00:00",
+  "hashes": {
+    "datasets": {
+      "v1": {
+        "drive.jsonl": "ddedf0406074250e1a1c4791980829150f2adc5deda4f94a13eaf01109cc56c1",
+        "manifest.json": "cc4be6022388d2348b4230537f144bcbbcaeed1bad097c4fc4e976d615ef5cea",
+        "station.jsonl": "7f2e3ee4b18e03651dee1fa84638301f2e793bd8d29790e7c62a479c28fff39b"
+      },
+      "v2": {
+        "drive.jsonl": "36a0650a648272e8ec6ed5ffdc09f05543d095cc2cecbb52eed042c4453f61ff",
+        "manifest.json": "8b3ff547ac068b76aecc3c413a1681672c6f44f50e69f608aa336aec2092b1f3",
+        "station.jsonl": "2376edad654d3e3ca8be380715b697d80daa674ed97064ff2129b85ffd56278b"
+      }
+    },
+    "models.joblib": "3e19443067744a67c2e57eba9cf75b76602a7da854e79a738a3a4c4f8f8a3eb2",
+    "references": {
+      "data/corridor.bengaluru-bhubaneswar.json": "b0cede29876f05b06c07aa879df8acbcb44a59b26e51b91b154c21832bcbea44",
+      "data/india-reference-evidence.2026-11-28.1.json": "489fd5330472d3c0cfa2e602f4c56b3b95f4fbc8898b592c38ab6b245b3080d6",
+      "data/india-source-register.2026-11-28.1.json": "389741332eb34b5c92a65e1c275bea6c43191106064ecc3444a9934a2fa04c28",
+      "data/vehicle-presets.india.2026-11-28.1.json": "29183be6fe9a90b4e09039521b726a39d481d1856e1580909f8d594f2a1560e1"
+    },
+    "selection.json": "dcabf5ffa00bae5361de4f4806b7cd1978de0a7e90182df9b7a88c0befd53b3f"
+  },
+  "nominal_wh_per_km": 150.0,
+  "reference_release": "2026-11-28.1",
+  "schema": "india-simulation-v2",
+  "simulation_only": true,
+  "source": "synthetic_simulation",
+  "support": {
+    "bounds": {
+      "ambient_c": [
+        21,
+        40
+      ],
+      "arrival_hour_ist": [
+        0,
+        23
+      ],
+      "charge_start_soc_pct": [
+        10,
+        70
+      ],
+      "charge_target_soc_pct": [
+        66,
+        80
+      ],
+      "departure_soc_pct": [
+        0,
+        100
+      ],
+      "distance_km": [
+        4,
+        179
+      ],
+      "hour_ist": [
+        0,
+        23
+      ],
+      "hvac_kw": [
+        0.2,
+        2.12
+      ],
+      "listed_ccs2_plugs": [
+        1,
+        4
+      ],
+      "modeled_nameplate_kw_assumption": [
+        24,
+        240
+      ],
+      "payload_kg": [
+        70,
+        330
+      ],
+      "provider_minutes": [
+        5,
+        151
+      ],
+      "usable_battery_kwh_assumption": [
+        40,
+        44
+      ],
+      "vehicle_cap_kw_assumption": [
+        60,
+        60
+      ]
+    },
+    "connector": "CCS2",
+    "directed_legs": [
+      {
+        "distance_km": 112.2245,
+        "leg_from": "statiq-12217",
+        "leg_to": "bee-bpcl-balugaon",
+        "provider_minutes": 82.51666666666667,
+        "road_source_receipt": "osrm-balugaon"
+      },
+      {
+        "distance_km": 79.631,
+        "leg_from": "bee-bpcl-balugaon",
+        "leg_to": "statiq-7126",
+        "provider_minutes": 60.465,
+        "road_source_receipt": "osrm-balugaon"
+      },
+      {
+        "distance_km": 79.14989999999999,
+        "leg_from": "statiq-7126",
+        "leg_to": "bee-bpcl-balugaon",
+        "provider_minutes": 60.083333333333336,
+        "road_source_receipt": "osrm-balugaon-reverse"
+      },
+      {
+        "distance_km": 111.05930000000001,
+        "leg_from": "bee-bpcl-balugaon",
+        "leg_to": "statiq-12217",
+        "provider_minutes": 81.0,
+        "road_source_receipt": "osrm-balugaon-reverse"
+      },
+      {
+        "distance_km": 74.978,
+        "leg_from": "bengaluru-centre",
+        "leg_to": "zeon-kolar-highway-star",
+        "provider_minutes": 65.85333333333332,
+        "road_source_receipt": "osrm-eastbound"
+      },
+      {
+        "distance_km": 173.523,
+        "leg_from": "zeon-kolar-highway-star",
+        "leg_to": "statiq-6764",
+        "provider_minutes": 140.19,
+        "road_source_receipt": "osrm-eastbound"
+      },
+      {
+        "distance_km": 90.1809,
+        "leg_from": "statiq-6764",
+        "leg_to": "statiq-8337",
+        "provider_minutes": 67.99833333333333,
+        "road_source_receipt": "osrm-eastbound"
+      },
+      {
+        "distance_km": 105.2152,
+        "leg_from": "statiq-8337",
+        "leg_to": "statiq-8800",
+        "provider_minutes": 78.61,
+        "road_source_receipt": "osrm-eastbound"
+      },
+      {
+        "distance_km": 66.6347,
+        "leg_from": "statiq-8800",
+        "leg_to": "zeon-ongole-guntur-chennai-hwy",
+        "provider_minutes": 48.88,
+        "road_source_receipt": "osrm-eastbound"
+      },
+      {
+        "distance_km": 170.06310000000002,
+        "leg_from": "zeon-ongole-guntur-chennai-hwy",
+        "leg_to": "statiq-12187",
+        "provider_minutes": 127.6,
+        "road_source_receipt": "osrm-eastbound"
+      },
+      {
+        "distance_km": 137.4974,
+        "leg_from": "statiq-12187",
+        "leg_to": "statiq-10728",
+        "provider_minutes": 101.16833333333334,
+        "road_source_receipt": "osrm-eastbound"
+      },
+      {
+        "distance_km": 151.364,
+        "leg_from": "statiq-10728",
+        "leg_to": "statiq-11094",
+        "provider_minutes": 107.48,
+        "road_source_receipt": "osrm-eastbound"
+      },
+      {
+        "distance_km": 91.8675,
+        "leg_from": "statiq-11094",
+        "leg_to": "statiq-10750",
+        "provider_minutes": 70.81333333333333,
+        "road_source_receipt": "osrm-eastbound"
+      },
+      {
+        "distance_km": 135.368,
+        "leg_from": "statiq-10750",
+        "leg_to": "statiq-12206",
+        "provider_minutes": 99.13166666666666,
+        "road_source_receipt": "osrm-eastbound"
+      },
+      {
+        "distance_km": 85.3843,
+        "leg_from": "statiq-12206",
+        "leg_to": "statiq-12217",
+        "provider_minutes": 62.593333333333334,
+        "road_source_receipt": "osrm-eastbound"
+      },
+      {
+        "distance_km": 43.96,
+        "leg_from": "statiq-12217",
+        "leg_to": "statiq-4164",
+        "provider_minutes": 32.51166666666667,
+        "road_source_receipt": "osrm-eastbound"
+      },
+      {
+        "distance_km": 153.3168,
+        "leg_from": "statiq-4164",
+        "leg_to": "statiq-7126",
+        "provider_minutes": 109.12166666666667,
+        "road_source_receipt": "osrm-eastbound"
+      },
+      {
+        "distance_km": 20.7103,
+        "leg_from": "statiq-7126",
+        "leg_to": "statiq-2054",
+        "provider_minutes": 17.78666666666667,
+        "road_source_receipt": "osrm-eastbound"
+      },
+      {
+        "distance_km": 4.0523,
+        "leg_from": "statiq-2054",
+        "leg_to": "bhubaneswar-centre",
+        "provider_minutes": 5.725,
+        "road_source_receipt": "osrm-eastbound"
+      },
+      {
+        "distance_km": 5.105600000000001,
+        "leg_from": "bhubaneswar-centre",
+        "leg_to": "statiq-2054",
+        "provider_minutes": 7.931666666666667,
+        "road_source_receipt": "osrm-westbound"
+      },
+      {
+        "distance_km": 17.6692,
+        "leg_from": "statiq-2054",
+        "leg_to": "statiq-7126",
+        "provider_minutes": 13.51,
+        "road_source_receipt": "osrm-westbound"
+      },
+      {
+        "distance_km": 152.2473,
+        "leg_from": "statiq-7126",
+        "leg_to": "statiq-4164",
+        "provider_minutes": 107.76333333333334,
+        "road_source_receipt": "osrm-westbound"
+      },
+      {
+        "distance_km": 39.201800000000006,
+        "leg_from": "statiq-4164",
+        "leg_to": "statiq-12217",
+        "provider_minutes": 27.853333333333335,
+        "road_source_receipt": "osrm-westbound"
+      },
+      {
+        "distance_km": 77.94369999999999,
+        "leg_from": "statiq-12217",
+        "leg_to": "statiq-12206",
+        "provider_minutes": 55.45166666666667,
+        "road_source_receipt": "osrm-westbound"
+      },
+      {
+        "distance_km": 128.728,
+        "leg_from": "statiq-12206",
+        "leg_to": "statiq-10750",
+        "provider_minutes": 94.97333333333333,
+        "road_source_receipt": "osrm-westbound"
+      },
+      {
+        "distance_km": 86.724,
+        "leg_from": "statiq-10750",
+        "leg_to": "statiq-11094",
+        "provider_minutes": 65.02,
+        "road_source_receipt": "osrm-westbound"
+      },
+      {
+        "distance_km": 148.3081,
+        "leg_from": "statiq-11094",
+        "leg_to": "statiq-10728",
+        "provider_minutes": 105.14666666666668,
+        "road_source_receipt": "osrm-westbound"
+      },
+      {
+        "distance_km": 137.0711,
+        "leg_from": "statiq-10728",
+        "leg_to": "statiq-12187",
+        "provider_minutes": 100.52333333333333,
+        "road_source_receipt": "osrm-westbound"
+      },
+      {
+        "distance_km": 167.243,
+        "leg_from": "statiq-12187",
+        "leg_to": "zeon-ongole-guntur-chennai-hwy",
+        "provider_minutes": 127.69,
+        "road_source_receipt": "osrm-westbound"
+      },
+      {
+        "distance_km": 68.8585,
+        "leg_from": "zeon-ongole-guntur-chennai-hwy",
+        "leg_to": "statiq-8800",
+        "provider_minutes": 51.445,
+        "road_source_receipt": "osrm-westbound"
+      },
+      {
+        "distance_km": 106.0752,
+        "leg_from": "statiq-8800",
+        "leg_to": "statiq-8337",
+        "provider_minutes": 78.48333333333333,
+        "road_source_receipt": "osrm-westbound"
+      },
+      {
+        "distance_km": 93.8592,
+        "leg_from": "statiq-8337",
+        "leg_to": "statiq-6764",
+        "provider_minutes": 69.92166666666667,
+        "road_source_receipt": "osrm-westbound"
+      },
+      {
+        "distance_km": 178.5232,
+        "leg_from": "statiq-6764",
+        "leg_to": "zeon-kolar-highway-star",
+        "provider_minutes": 150.51166666666668,
+        "road_source_receipt": "osrm-westbound"
+      },
+      {
+        "distance_km": 77.085,
+        "leg_from": "zeon-kolar-highway-star",
+        "leg_to": "bengaluru-centre",
+        "provider_minutes": 68.49333333333334,
+        "road_source_receipt": "osrm-westbound"
+      }
+    ],
+    "road_provider": "osrm",
+    "stations": {
+      "bee-bpcl-balugaon": {
+        "listed_ccs2_plugs": 2,
+        "modeled_nameplate_kw_assumption": 60
+      },
+      "statiq-10728": {
+        "listed_ccs2_plugs": 2,
+        "modeled_nameplate_kw_assumption": 60
+      },
+      "statiq-10750": {
+        "listed_ccs2_plugs": 2,
+        "modeled_nameplate_kw_assumption": 60.0
+      },
+      "statiq-11094": {
+        "listed_ccs2_plugs": 2,
+        "modeled_nameplate_kw_assumption": 120
+      },
+      "statiq-12187": {
+        "listed_ccs2_plugs": 2,
+        "modeled_nameplate_kw_assumption": 120
+      },
+      "statiq-12206": {
+        "listed_ccs2_plugs": 2,
+        "modeled_nameplate_kw_assumption": 120
+      },
+      "statiq-12217": {
+        "listed_ccs2_plugs": 2,
+        "modeled_nameplate_kw_assumption": 60.0
+      },
+      "statiq-12744": {
+        "listed_ccs2_plugs": 1,
+        "modeled_nameplate_kw_assumption": 30
+      },
+      "statiq-18111": {
+        "listed_ccs2_plugs": 4,
+        "modeled_nameplate_kw_assumption": 240
+      },
+      "statiq-2054": {
+        "listed_ccs2_plugs": 2,
+        "modeled_nameplate_kw_assumption": 60
+      },
+      "statiq-4164": {
+        "listed_ccs2_plugs": 1,
+        "modeled_nameplate_kw_assumption": 25
+      },
+      "statiq-4176": {
+        "listed_ccs2_plugs": 1,
+        "modeled_nameplate_kw_assumption": 25
+      },
+      "statiq-6764": {
+        "listed_ccs2_plugs": 2,
+        "modeled_nameplate_kw_assumption": 120
+      },
+      "statiq-7126": {
+        "listed_ccs2_plugs": 1,
+        "modeled_nameplate_kw_assumption": 30
+      },
+      "statiq-8337": {
+        "listed_ccs2_plugs": 3,
+        "modeled_nameplate_kw_assumption": 180
+      },
+      "statiq-8786": {
+        "listed_ccs2_plugs": 2,
+        "modeled_nameplate_kw_assumption": 60.0
+      },
+      "statiq-8800": {
+        "listed_ccs2_plugs": 2,
+        "modeled_nameplate_kw_assumption": 60.0
+      },
+      "statiq-8946": {
+        "listed_ccs2_plugs": 2,
+        "modeled_nameplate_kw_assumption": 120
+      },
+      "zeon-kolar-highway-star": {
+        "listed_ccs2_plugs": 4,
+        "modeled_nameplate_kw_assumption": 120
+      },
+      "zeon-ongole-guntur-chennai-hwy": {
+        "listed_ccs2_plugs": 2,
+        "modeled_nameplate_kw_assumption": 120
+      },
+      "zeon-tirupati-ekante-bliss": {
+        "listed_ccs2_plugs": 2,
+        "modeled_nameplate_kw_assumption": 24
+      }
+    },
+    "usable_battery_kwh_values": [
+      40,
+      42,
+      44
+    ],
+    "vehicle_ids": [
+      "tata-nexon-ev-45-india"
+    ]
+  },
+  "targets": {
+    "synthetic_active_charge_minutes": {
+      "baseline_value": 34.08885134110278,
+      "features": [
+        "listed_ccs2_plugs",
+        "modeled_nameplate_kw_assumption",
+        "arrival_hour_ist",
+        "weekend",
+        "usable_battery_kwh_assumption",
+        "charge_start_soc_pct",
+        "charge_target_soc_pct",
+        "vehicle_cap_kw_assumption"
+      ],
+      "kind": "station",
+      "selected": "hist_gradient_boosting",
+      "transform": "identity",
+      "unit": "minutes"
+    },
+    "synthetic_arrival_soc_pct": {
+      "baseline_value": 0.0,
+      "features": [
+        "distance_km",
+        "provider_minutes",
+        "hour_ist",
+        "weekend",
+        "rain_scenario",
+        "ambient_c",
+        "payload_kg",
+        "hvac_kw",
+        "departure_soc_pct",
+        "usable_battery_kwh_assumption"
+      ],
+      "kind": "drive",
+      "selected": "derived_from_energy",
+      "transform": "derived_soc",
+      "unit": "percentage points"
+    },
+    "synthetic_available_probability": {
+      "baseline_value": 0.6921428571428572,
+      "features": [
+        "listed_ccs2_plugs",
+        "modeled_nameplate_kw_assumption",
+        "arrival_hour_ist",
+        "weekend"
+      ],
+      "kind": "station",
+      "selected": "hist_gradient_boosting",
+      "transform": "identity",
+      "unit": "probability"
+    },
+    "synthetic_bill_paise": {
+      "baseline_value": 348.185,
+      "features": [
+        "listed_ccs2_plugs",
+        "modeled_nameplate_kw_assumption",
+        "arrival_hour_ist",
+        "weekend",
+        "usable_battery_kwh_assumption",
+        "charge_start_soc_pct",
+        "charge_target_soc_pct",
+        "vehicle_cap_kw_assumption"
+      ],
+      "kind": "station",
+      "selected": "hist_gradient_boosting",
+      "transform": "identity",
+      "unit": "INR"
+    },
+    "synthetic_drive_minutes": {
+      "baseline_value": 1.0,
+      "features": [
+        "distance_km",
+        "provider_minutes",
+        "hour_ist",
+        "weekend",
+        "rain_scenario",
+        "ambient_c",
+        "payload_kg",
+        "hvac_kw"
+      ],
+      "kind": "drive",
+      "selected": "hist_gradient_boosting",
+      "transform": "provider_minutes",
+      "unit": "minutes"
+    },
+    "synthetic_free_plugs": {
+      "baseline_value": 1.0,
+      "features": [
+        "listed_ccs2_plugs",
+        "modeled_nameplate_kw_assumption",
+        "arrival_hour_ist",
+        "weekend"
+      ],
+      "kind": "station",
+      "selected": "hist_gradient_boosting",
+      "transform": "identity",
+      "unit": "plugs"
+    },
+    "synthetic_occupied_plugs": {
+      "baseline_value": 1.0,
+      "features": [
+        "listed_ccs2_plugs",
+        "modeled_nameplate_kw_assumption",
+        "arrival_hour_ist",
+        "weekend"
+      ],
+      "kind": "station",
+      "selected": "hist_gradient_boosting",
+      "transform": "identity",
+      "unit": "plugs"
+    },
+    "synthetic_queue_length": {
+      "baseline_value": 0.0,
+      "features": [
+        "listed_ccs2_plugs",
+        "modeled_nameplate_kw_assumption",
+        "arrival_hour_ist",
+        "weekend"
+      ],
+      "kind": "station",
+      "selected": "baseline",
+      "transform": "identity",
+      "unit": "vehicles"
+    },
+    "synthetic_required_pack_kwh": {
+      "baseline_value": 1.0,
+      "features": [
+        "distance_km",
+        "provider_minutes",
+        "hour_ist",
+        "weekend",
+        "rain_scenario",
+        "ambient_c",
+        "payload_kg",
+        "hvac_kw"
+      ],
+      "kind": "drive",
+      "selected": "hist_gradient_boosting",
+      "transform": "nominal_pack_kwh",
+      "unit": "kWh"
+    },
+    "synthetic_tariff_paise_per_kwh": {
+      "baseline_value": 19.41,
+      "features": [
+        "listed_ccs2_plugs",
+        "modeled_nameplate_kw_assumption",
+        "arrival_hour_ist",
+        "weekend"
+      ],
+      "kind": "station",
+      "selected": "hist_gradient_boosting",
+      "transform": "identity",
+      "unit": "INR/kWh"
+    },
+    "synthetic_wait_minutes": {
+      "baseline_value": 0.0,
+      "features": [
+        "listed_ccs2_plugs",
+        "modeled_nameplate_kw_assumption",
+        "arrival_hour_ist",
+        "weekend"
+      ],
+      "kind": "station",
+      "selected": "baseline",
+      "transform": "identity",
+      "unit": "minutes"
+    }
+  },
+  "version": 1
+}

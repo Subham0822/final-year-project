@@ -4,7 +4,7 @@ Set these variables in the **routing service process** environment for the local
 
 ```sh
 export VOLTPATH_ENABLE_SIMULATION_INFERENCE=1
-export VOLTPATH_SIMULATION_BUNDLE=/Users/subhamrakshit/voltpath-ml-phase-artifacts
+export VOLTPATH_SIMULATION_BUNDLE=services/ai/data/simulation-serving-v1
 export VOLTPATH_SIMULATION_FROZEN_ROADS=1
 ```
 
@@ -87,6 +87,6 @@ Run the focused regression from the repository root. It reads the reviewed
 catalog and saved bundle without calling a road provider.
 
 ```sh
-VOLTPATH_VERIFIED_BUNDLE=/Users/subhamrakshit/voltpath-ml-phase-artifacts \
+VOLTPATH_VERIFIED_BUNDLE=services/ai/data/simulation-serving-v1 \
   python3 -m pytest -q services/platform/tests/test_frozen_simulation.py
 ```

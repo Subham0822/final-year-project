@@ -1,7 +1,8 @@
 import re
 import sys
+from pathlib import Path
 
-file_path = '/Users/subhamrakshit/Desktop/coding/final-year-project/backend/components/voltway/lib/cities.ts'
+file_path = Path(__file__).resolve().parents[1] / 'components/voltway/lib/cities.ts'
 
 with open(file_path, 'r') as f:
     content = f.read()
