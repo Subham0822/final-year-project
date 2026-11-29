@@ -280,7 +280,7 @@ export const Results = () => {
                         </h3>
                       </div>
                       {r.roadSource && <p className="text-xs text-slate-500">
-                        Road source · {usesFrozenRoads(r) ? "Historical OSRM" : r.roadSource.toUpperCase()}
+                        Road source · {usesFrozenRoads(r) ? "Historical OSRM" : r.roadProvenance?.dataVersion === "approximate-fixture-v1" ? "Saved approximate geometry" : r.roadSource.toUpperCase()}
                         {r.roadProvenance?.versionStatus === "unpinned" && " · Unpinned"}
                       </p>}
                       {r.fallback && (
@@ -344,6 +344,10 @@ export const Results = () => {
                         {r.chargingStops.map(stop => (
                           <li key={stop.id}>
                             <span className="font-semibold text-slate-700">{stop.name}</span>
+                            {stop.sourceUrl && <a className="block underline" href={stop.sourceUrl}
+                              target="_blank" rel="noreferrer" onClick={(event) => event.stopPropagation()}>
+                              Charger listing source and provider
+                            </a>}
                             {stop.isSynthetic && <span className="block">Synthetic station</span>}
                             {stop.listingVerifiedAt && <span className="block">Listing verified · {stop.listingVerifiedAt.slice(0, 10)}</span>}
                             {stop.postedQuote && <a className="block underline" href={stop.postedQuote.sourceUrl}
@@ -376,6 +380,8 @@ export const Results = () => {
                           </li>
                         ))}
                       </ul>
+                      {r.roadSource === "osrm" && r.roadProvenance?.dataVersion !== "approximate-fixture-v1" &&
+                        <p>Road data © <a className="underline" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" onClick={(event) => event.stopPropagation()}>OpenStreetMap contributors (ODbL)</a>.</p>}
                     </div>
                   )}
 

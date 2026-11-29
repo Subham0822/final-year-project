@@ -115,10 +115,11 @@ export type RoadProvenance = {
   dataVersion: string | null;
   versionStatus: "pinned" | "unpinned" | "operator_declared";
   etaBasis?: "provider_estimate" | "time_band_assumption_v1";
-  geometryBasis?: never;
+  geometryBasis?: "approximate_waypoint_lines" | null;
 } | {
   source: "frozen_osrm";
   provider: "osrm";
+  dataVersion?: null;
   profile: "driving";
   isRealtime: false;
   etaBasis: "historical_provider_estimate";

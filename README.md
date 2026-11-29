@@ -22,9 +22,18 @@ VoltPath AI is a final-year project prototype for planning intercity EV trips in
 
 The active data service uses `data/stations.india.json` or a file configured with `STATION_DATASET_PATH`. The legacy engine in `services/ai/` defaults missing OCM connector information to CCS2. The current charger-data verification covers the platform services, and the legacy engine is unsupported for charger-data validation.
 
+### Source credits and reuse
+
+- Charger listings: [Open Charge Map](https://www.openchargemap.org/) India export, © Open Charge Map contributors and named source providers, with [OCM terms](https://www.openchargemap.org/about/terms) and CC BY 4.0 attribution for user contributions. Each retained station keeps its source ID or URL. Third-party listing rights may differ.
+- Equipment comparison: [Bureau of Energy Efficiency public charging list](https://beeindia.gov.in/show_content.php?lang=1&level=2&lid=67&ls_id=345), Ministry of Power, Government of India. The [BEE copyright policy](https://www.beeindia.gov.in/show_content.php?lang=1&level=1&lid=232&ls_id=379) calls for accurate, prominent attribution and excludes third-party material. The repository uses limited factual comparisons, not a redistributed PDF.
+- Roads: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), data under ODbL 1.0. Live route estimates come from the [public OSRM service](https://router.project-osrm.org/) when available; the reference corridor also cites [FOSSGIS routing](https://routing.openstreetmap.de/). Offline fixture geometry is generated and approximate, not OSM road geometry. Geofabrik is credited in the [reference evidence](docs/india-reference-release-2026-11-28.md) where its processed extract is discussed.
+- Published EV road-test figures in `data/reference_trips.csv` are attributed per row to [Autocar India](https://www.autocarindia.com/) and [Team-BHP](https://www.team-bhp.com/). They are comparison references, not training observations. The India simulation training rows are generated synthetic scenarios; their public input receipts and rights review are in the [source register](data/india-source-register.2026-11-28.1.json). Other reviewed public datasets were not imported for production training.
+
 ## Run the app locally
 
 Install the frontend dependencies from the repository root with `npm ci`. Install the Python dependencies from `services/requirements.txt`. Then run `npm run dev:all` from the repository root for the frontend and four services together. The frontend usually serves on port 3000 and the gateway on port 8000. Set the server-side `API_GATEWAY_URL` if your gateway uses another address. The checked-in regional bundle loads automatically; no separate bundle path is required.
+
+For one-command presentations, use the [saved approximate or live public OSRM demo modes](docs/demo-modes.md).
 
 Choose one way to run the backend:
 

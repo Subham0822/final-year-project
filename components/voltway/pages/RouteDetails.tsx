@@ -126,7 +126,7 @@ export const RouteDetails = () => {
             <div className="flex flex-wrap items-center gap-6 text-xs">
               <div className="space-y-0.5">
                 <span className="text-slate-400 font-medium">Road source</span>
-                <p className="font-semibold text-slate-700">{frozenRoads ? "Historical OSRM" : route.roadProvenance?.source ?? route.roadSource ?? "Unknown"}</p>
+                <p className="font-semibold text-slate-700">{frozenRoads ? "Historical OSRM" : route.roadProvenance?.dataVersion === "approximate-fixture-v1" ? "Saved approximate geometry" : route.roadProvenance?.source ?? route.roadSource ?? "Unknown"}</p>
               </div>
               <div className="h-6 w-px bg-slate-200" />
               <div className="space-y-0.5">

@@ -105,7 +105,8 @@ def routing_provenance(source: str) -> dict[str, Any]:
         version = None if public else OSRM_DATA_VERSION or None
         return {"source": source, "profile": OSRM_PROFILE, "dataVersion": version,
                 "versionStatus": "operator_declared" if version else "unpinned",
-                "etaBasis": "time_band_assumption_v1"}
+                "etaBasis": "time_band_assumption_v1",
+                "geometryBasis": "approximate_waypoint_lines" if version == "approximate-fixture-v1" else None}
     if source == "mapbox":
         return {"source": source, "profile": "driving", "dataVersion": None,
                 "versionStatus": "unpinned", "etaBasis": "provider_estimate"}
