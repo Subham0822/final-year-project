@@ -507,7 +507,10 @@ export const Results = () => {
               </div>
             </form>
           </div>}
-          {selectedRoute?.feasible === true && selectedRoute.planningMode !== "demo" && <MeasuredTripForm key={selectedRoute.id} route={selectedRoute} />}
+          {selectedRoute?.feasible === true && selectedRoute.planningMode !== "demo" && (
+            <MeasuredTripForm key={`${selectedRoute.recommendationId || recommendationId}:${selectedRoute.id}`} route={selectedRoute}
+              recommendationId={selectedRoute.recommendationId || recommendationId || undefined} />
+          )}
         </div>
       </aside>
 
