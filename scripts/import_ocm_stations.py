@@ -20,6 +20,12 @@ DATA_DIR = Path(__file__).resolve().parents[1] / "data"
 PINNED_SNAPSHOT = "8e3bedca48ca94807d96b2f5e7ee02cffe63ae54"
 PINNED_INPUTS_SHA256 = "5aa8a9ea9ce62fe7d935803dbe8133e53ebf38bd203cd283d3da979f2a5c9a24"
 PINNED_AS_OF = "2026-08-25T09:24:57.136907+00:00"
+CONTACT_EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+
+
+def public_comment(value: str) -> str:
+    """Keep useful connector notes without publishing contact email addresses."""
+    return CONTACT_EMAIL.sub("[contact redacted]", value)
 
 # Standard fallback reference maps if offline
 DEFAULT_OPERATORS: dict[int, str] = {
@@ -291,7 +297,7 @@ def normalize_station(
             "sourceReference": conn.get("Reference"),
             "sourceAmps": positive_number(conn.get("Amps")),
             "sourceVoltage": positive_number(conn.get("Voltage")),
-            **({"sourceComments": conn["Comments"]} if conn.get("Comments") else {}),
+            **({"sourceComments": public_comment(conn["Comments"])} if conn.get("Comments") else {}),
         })
     connector_types = list(dict.fromkeys(
         item["connectorType"] for item in equipment if item["connectorType"] != "Unknown"

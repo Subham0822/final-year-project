@@ -57,7 +57,7 @@
   "description": "Frozen audit receipts and release decisions. Any corrected or newly acquired evidence gets a new version.",
   "localInputsSha256": {
     "data/corridor.bengaluru-bhubaneswar.json": "b0cede29876f05b06c07aa879df8acbcb44a59b26e51b91b154c21832bcbea44",
-    "data/stations.india.json": "ea79feebf87c051542698e44ea8b7225976513ce38d553eaad35ae5fcb876989"
+    "data/stations.india.json": "9050773737c852f3322fd0b9d0c3040a1c0360c41ad199617d2953c4b01fea0b"
   },
   "publishedArtifactsSha256": {
     "data/india-reference-evidence.2026-11-28.1.json": "489fd5330472d3c0cfa2e602f4c56b3b95f4fbc8898b592c38ab6b245b3080d6",

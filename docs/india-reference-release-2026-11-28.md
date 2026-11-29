@@ -79,4 +79,4 @@ python3 scripts/qualify_india_reference.py /path/to/source-samples
 python3 scripts/qualify_india_reference.py /path/to/source-samples --emit
 ```
 
-For the bounded review on this machine the sample directory was `/Users/subhamrakshit/voltpath-india-reference-samples-2026-11-28`. The offline replay values are usable from the committed evidence even when those local raw files are unavailable. Runtime integration, full national data clearance, exact OSRM graph reproduction and on-site verification remain outside this evidence release.
+For the bounded review on this machine the sample directory was `/path/to/voltpath-india-reference-samples-2026-11-28`. The offline replay values are usable from the committed evidence even when those local raw files are unavailable. Runtime integration, full national data clearance, exact OSRM graph reproduction and on-site verification remain outside this evidence release.
