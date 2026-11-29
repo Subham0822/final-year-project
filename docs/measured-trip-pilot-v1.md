@@ -1,6 +1,6 @@
 # VoltPath 20-trip measured pilot protocol v1
 
-The pilot targets 20 usable physical journeys. It checks whether the team can collect matched field data and run a small, descriptive energy comparison. Start only after the separate pre-trip gates are signed off, including desktop and phone form write/readback, production persistence and restricted access, participant consent and instrument access, provisional distance targets, and the pre-departure capture rehearsal below.
+**Status (29 November 2026): designed, not executed.** The 20-trip pilot will not run because drivers are unavailable. This document preserves a possible future protocol; no participant journeys, measured model comparison, or field validation resulted from it. The existing freeze tag records prepared code and split materials only. If a new pilot is authorized, start only after separate pre-trip gates are signed off, including desktop and phone form write/readback, production persistence and restricted access, participant consent and instrument access, approved distance targets, and the pre-departure capture rehearsal below.
 
 ## Storage and backup gate
 

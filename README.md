@@ -93,7 +93,7 @@ rows for the same scenario share a split. The report records each target's
 validation-based predictor choice and a separate final test score. See the [simulation workflow](docs/india-simulation-ml.md)
 for the fields, assumptions and outputs.
 
-The v2 artifacts stay under the chosen output directory; the route planner uses the checked-in v3 regional bundle by default. Its training inputs, coverage limits and synthetic holdout metrics are documented in [the regional model release](docs/india-regional-simulation.md). Synthetic holdout scores do not establish field accuracy. Opt-in measured-trip evaluation follows the separate [Indian trips protocol](docs/measured-indian-trips.md).
+The v2 artifacts stay under the chosen output directory; the route planner uses the checked-in v3 regional bundle by default. Its training inputs, coverage limits and synthetic holdout metrics are documented in [the regional model release](docs/india-regional-simulation.md). Synthetic holdout scores do not establish field accuracy. The canceled 20-trip pilot is retained as a [future protocol](docs/ml-validation-plan.md); no participant trips or measured model evaluation have been completed.
 
 ## Project layout
 
