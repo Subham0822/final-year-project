@@ -10,7 +10,7 @@ import pytest
 
 from services.ai.simulation.inference import load_bundle
 from services.ai.simulation.regional import SCHEMA
-from services.platform import routing
+from services.platform import routing, timeline
 from services.platform.inference import DEFAULT_BUNDLE_PATH, InferenceFallback, SimulationInference, get_bundle
 from services.platform.models import SimulationInferenceInput, TripRequest
 from services.platform.repository import get_station, station_listing
@@ -137,3 +137,60 @@ def test_normal_request_loads_default_bundle_at_startup(monkeypatch):
     assert stop["availabilityState"] == "unknown"
     assert stop["pricePerKwh"] is None
     assert response["bestRoute"]["minimumArrivalSoc"] >= request.reserveSoc
+
+
+def test_normal_request_keeps_supported_route_when_other_station_is_unsupported(bundle, monkeypatch):
+    station = get_station(STATION_ID).to_dict()
+    unmodeled_id = "a-unmodeled-listing"
+    unmodeled = dict(station, id=unmodeled_id)
+    monkeypatch.delenv("VOLTPATH_SIMULATION_BUNDLE", raising=False)
+    monkeypatch.delenv("VOLTPATH_ENABLE_SIMULATION_INFERENCE", raising=False)
+    monkeypatch.setattr(routing, "route_segment", partial(road, "osrm"))
+    monkeypatch.setattr(routing_service, "resolve_candidate_stations", lambda _: [station, unmodeled])
+
+    request = vehicle_request().model_copy(update={"simulationInference": None})
+    response = routing_service.route_recommend(request)
+    summary = response["prediction"]
+    assert summary["basis"] == "mixed"
+    assert summary["modeledRouteCount"] == summary["fallbackRouteCount"] == 1
+    assert not {"source", "bundleSha256", "driveBasis"} & summary.keys()
+    routes = {route["stops"][0]["station"]["id"]: route
+              for route in [response["bestRoute"], *response["alternatives"]]}
+
+    modeled = routes[STATION_ID]
+    assert modeled["prediction"]["basis"] == "simulation_bundle"
+    assert modeled["prediction"]["modelSchema"] == SCHEMA
+    assert modeled["prediction"]["driveBasis"] == "synthetic_model"
+    assert all("modelEnergyKwh" in leg for leg in modeled["roadLegs"])
+    assert modeled["stops"][0]["forecast"] is None
+    assert modeled["minimumArrivalSoc"] >= request.reserveSoc
+
+    fallback = routes[unmodeled_id]
+    assert fallback["prediction"]["basis"] == "deterministic_demo"
+    assert fallback["prediction"]["fallbackBasis"] == "deterministic_planner"
+    assert fallback["prediction"]["reason"] == "unsupported_station"
+    assert all("modelEnergyKwh" not in leg for leg in fallback["roadLegs"])
+    assert fallback["stops"][0]["forecast"] is None
+    assert fallback["stops"][0]["waitMinutes"] is None
+    assert fallback["stops"][0]["pricePerKwh"] is None
+    assert "expectedArrivalAt" not in fallback
+    assert all(route["prediction"] == routes[route["stops"][0]["station"]["id"]]["prediction"]
+               for route in response["paretoRoutes"])
+
+
+def test_normal_infeasible_preview_retains_provenance_without_inference(monkeypatch):
+    monkeypatch.delenv("VOLTPATH_SIMULATION_BUNDLE", raising=False)
+    monkeypatch.delenv("VOLTPATH_ENABLE_SIMULATION_INFERENCE", raising=False)
+    monkeypatch.setattr(routing, "route_segment", partial(road, "osrm"))
+    monkeypatch.setattr(routing_service, "resolve_candidate_stations", lambda _: [])
+    monkeypatch.setattr(timeline, "get_bundle", lambda *_: pytest.fail("Infeasible preview loaded a model"))
+
+    request = vehicle_request().model_copy(update={"simulationInference": None})
+    response = routing_service.route_recommend(request)
+
+    assert response["feasible"] is False
+    assert response["prediction"]["reason"] == "no_feasible_candidates"
+    preview = response["bestRoute"]
+    assert preview["prediction"]["basis"] == "deterministic_demo"
+    assert preview["prediction"]["reason"] == "no_feasible_candidates"
+    assert "simulationTimelinePasses" not in preview

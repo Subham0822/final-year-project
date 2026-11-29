@@ -34,8 +34,21 @@ out-of-scope or changed listing, `unsupported_vehicle_or_assumptions` for an
 unsupported vehicle profile, and `unsupported_scenario_features` for invalid
 scenario parameters. It also preserves `reference_unavailable`,
 `prediction_unavailable`, `invalid_prediction`, and `deadline` when those
-checks fail. The existing evaluator can fall back for the entire candidate pool
-if a candidate crosses a support, reserve or timeline limit.
+checks fail. Each evaluated route carries `prediction` in `bestRoute`,
+`alternatives` and `paretoRoutes`. A modeled route uses
+`basis: "simulation_bundle"` and identifies the bundle. A deterministic route
+uses `basis: "deterministic_demo"` and carries a specific `reason`.
+In normal planning, a deterministic route also carries
+`fallbackBasis: "deterministic_planner"`. Its wait and tariff values retain
+their original evidence or user assumptions.
+
+A mixed pool uses root `prediction.basis: "mixed"` with
+`modeledRouteCount` and `fallbackRouteCount`. Read each route's prediction
+for its estimates and reason. A uniform pool retains its original root basis.
+If every evaluated route falls back for different reasons, the root reason is
+`candidate_fallbacks`. An infeasible preview carries
+`no_feasible_candidates` without loading the model, unless a more specific
+request-wide scope failure already applies.
 
 ## Training and evaluation
 

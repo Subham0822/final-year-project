@@ -195,6 +195,7 @@ def test_fallbacks_are_atomic_and_labeled(service, monkeypatch, change, reason):
     elif change == "reserve":
         payload["destination"] = VIA
         payload["startingSoc"] = 56
+        service.stations.clear()
         predict = service.predictor.predict
         service.predictor.predict = lambda target, rows: [18] if target == "synthetic_required_pack_kwh" else predict(target, rows)
     elif change == "deadline":
@@ -208,9 +209,13 @@ def test_fallbacks_are_atomic_and_labeled(service, monkeypatch, change, reason):
         "requestedInputs": payload["simulationInference"],
     }
     assert response["bestRoute"]["feasible"]
-    assert "simulationTimelinePasses" not in response["bestRoute"]
+    routes = [response["bestRoute"], *response["alternatives"]]
+    for route in routes:
+        assert route["prediction"]["basis"] == "deterministic_demo"
+        assert route["prediction"]["reason"] == reason
+        assert "simulationTimelinePasses" not in route
     if change == "nonconvergence":
-        assert compatible.call_count == 2
+        assert compatible.call_count == (timeline.MAX_PASSES - 1) * len(routes)
     service.cache.set_json.assert_not_called()
 
 
@@ -219,6 +224,8 @@ def test_infeasible_candidate_cannot_be_revived(service):
     response = execute(payload)
     assert response["feasible"] is False
     assert response["prediction"]["reason"] == "no_feasible_candidates"
+    assert response["bestRoute"]["prediction"]["reason"] == "no_feasible_candidates"
+    assert "simulationTimelinePasses" not in response["bestRoute"]
     service.load.assert_not_called()
 
 
@@ -311,6 +318,23 @@ def test_underprediction_cannot_lower_charging_below_physics_reserve(service):
     )
 
 
+def assert_mixed_reference_routes(response):
+    summary = response["prediction"]
+    assert summary["basis"] == "mixed"
+    assert summary["modeledRouteCount"] == summary["fallbackRouteCount"] == 1
+    assert "bundleSha256" not in summary
+    routes = {route["stops"][0]["station"]["id"]: route
+              for route in [response["bestRoute"], *response["alternatives"]]}
+    fallback = routes["bee-bpcl-balugaon"]
+    assert fallback["prediction"]["reason"] == "unsupported_road_leg"
+    assert fallback["expectedArrivalAt"]
+    assert "simulationTimelinePasses" not in fallback
+    assert all("modelEnergyKwh" not in leg for leg in fallback["roadLegs"])
+    modeled = routes["statiq-4164"]
+    assert modeled["prediction"]["basis"] == "simulation_bundle"
+    assert all("modelEnergyKwh" in leg for leg in modeled["roadLegs"])
+
+
 @pytest.mark.parametrize(("distance_delta", "raw_minutes_delta"), [(0.01, 0), (0, 1.1 / 60)])
 def test_reference_distance_and_eta_reject_outside_rounding(service, distance_delta, raw_minutes_delta):
     def shifted(a, b, hour):
@@ -322,9 +346,27 @@ def test_reference_distance_and_eta_reject_outside_rounding(service, distance_de
 
     service.roads.side_effect = shifted
     response = execute()
-    assert response["prediction"]["reason"] == "unsupported_road_leg"
-    assert all("modelEnergyKwh" not in leg for route in [response["bestRoute"], *response["alternatives"]]
-               for leg in route["roadLegs"])
+    assert_mixed_reference_routes(response)
+
+
+def test_all_deterministic_routes_preserve_distinct_fallback_reasons(service, monkeypatch):
+    def shifted(a, b, hour):
+        road = mock_road(a, b, hour)
+        if (a["lat"], b["lat"]) == (ORIGIN["lat"], VIA["lat"]):
+            road["distanceKm"] += 0.01
+        return road
+
+    service.roads.side_effect = shifted
+    vehicle, stations, edges = inference._references()
+    known_stations = {station_id: station for station_id, station in stations.items() if station_id != "statiq-4164"}
+    monkeypatch.setattr(inference, "_references", lambda: (vehicle, known_stations, edges))
+
+    response = execute()
+    assert response["prediction"]["basis"] == "deterministic_demo"
+    assert response["prediction"]["reason"] == "candidate_fallbacks"
+    routes = [response["bestRoute"], *response["alternatives"]]
+    assert {route["prediction"]["reason"] for route in routes} == {"unsupported_road_leg", "unsupported_station"}
+    assert all("simulationTimelinePasses" not in route for route in routes)
 
 
 def test_reference_model_uses_canonical_values_and_keeps_provider_facts(service):
@@ -438,8 +480,5 @@ def test_verified_bundle_startup_ranking_and_scope(service, monkeypatch):
 
     service.roads.side_effect = unsupported
     fallback = execute()
-    assert fallback["prediction"]["reason"] == "unsupported_road_leg"
-    assert fallback["bestRoute"]["expectedArrivalAt"]
-    assert "simulationTimelinePasses" not in fallback["bestRoute"]
-    assert all("simulationTimelinePasses" not in route for route in fallback["alternatives"])
+    assert_mixed_reference_routes(fallback)
     assert inference.get_bundle(path, monotonic() + 1)[0] is predictor

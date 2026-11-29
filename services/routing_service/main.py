@@ -217,7 +217,10 @@ def _automatic_evaluation(bundle_path, stations):
 
     def evaluate(request, candidates, *, route_option, **kwargs):
         if not 2 <= parse_datetime(request.departureTime).year <= 9998:
-            return candidates, _automatic_fallback("invalid_timeline")
+            prediction = _automatic_fallback("invalid_timeline")
+            route_prediction = {key: value for key, value in prediction.items() if key != "requestedInputs"}
+            _clear_arrival_times_after_unknown_wait(candidates)
+            return [dict(route, prediction=route_prediction) for route in candidates], prediction
 
         # The timeline uses this provisional delay to advance after a zero
         # training median. Unknown waits and downstream ETAs stay null below.
@@ -240,14 +243,25 @@ def _automatic_evaluation(bundle_path, stations):
             request, model_candidates, enabled=True, bundle_path=bundle_path,
             route_option=guarded_route_option, **kwargs,
         )
-        if prediction["basis"] != "simulation_bundle":
-            _clear_arrival_times_after_unknown_wait(candidates)
-            return candidates, _automatic_fallback(prediction["reason"])
-        _clear_arrival_times_after_unknown_wait(evaluated)
-        return evaluated, dict(
-            prediction, driveBasis="synthetic_model", chargingDurationBasis="synthetic_model",
+        model_bases = dict(
+            driveBasis="synthetic_model", chargingDurationBasis="synthetic_model",
             availabilityBasis="unknown", tariffBasis="posted_quote_or_user_assumption",
         )
+        routes = []
+        for original, route in zip(candidates, evaluated, strict=True):
+            route_prediction = route["prediction"]
+            if route_prediction["basis"] == "simulation_bundle":
+                routes.append(dict(route, prediction=dict(route_prediction, **model_bases)))
+            else:
+                # Restore the original unknown or user-assumed wait and tariff.
+                route_prediction = dict(route_prediction, fallbackBasis="deterministic_planner")
+                routes.append(dict(original, prediction=route_prediction))
+        _clear_arrival_times_after_unknown_wait(routes)
+        if prediction["basis"] == "simulation_bundle":
+            prediction = dict(prediction, **model_bases)
+        elif prediction["basis"] == "deterministic_demo":
+            prediction = dict(prediction, fallbackBasis="deterministic_planner")
+        return routes, prediction
 
     return evaluate
 

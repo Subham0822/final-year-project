@@ -158,42 +158,79 @@ def evaluate_candidates(
     request, candidates, *, bundle_path, enabled, route_deadline, route_option, direct_distance,
     scope_failure=None,
 ):
-    """Return a coherent ranking pool and one response-wide prediction basis."""
+    """Evaluate each candidate atomically within a shared inference budget."""
     provenance = {
         "schemaVersion": 1,
         "simulationOnly": True,
-        "basis": "deterministic_demo",
-        "requestedInputs": request.simulationInference.model_dump(mode="json"),
     }
+    requested_inputs = request.simulationInference.model_dump(mode="json")
+
+    def fallback(reason):
+        return dict(provenance, basis="deterministic_demo", reason=reason)
+
+    def fallback_pool(reason):
+        prediction = fallback(reason)
+        return (
+            [dict(route, prediction=prediction) for route in candidates],
+            dict(prediction, requestedInputs=requested_inputs),
+        )
+
     if scope_failure:
-        return candidates, dict(provenance, reason=scope_failure)
+        return fallback_pool(scope_failure)
+    if not any(route["feasible"] for route in candidates):
+        return fallback_pool("no_feasible_candidates")
     if not enabled:
-        return candidates, dict(provenance, reason="disabled")
+        return fallback_pool("disabled")
     if not bundle_path:
-        return candidates, dict(provenance, reason="bundle_unavailable")
-    if not all(route["feasible"] for route in candidates):
-        return candidates, dict(provenance, reason="no_feasible_candidates")
+        return fallback_pool("bundle_unavailable")
     deadline = min(route_deadline, monotonic() + INFERENCE_BUDGET_SECONDS)
     if monotonic() >= deadline:
-        return candidates, dict(provenance, reason="deadline")
+        return fallback_pool("deadline")
     try:
         predictor, digest = get_bundle(bundle_path, deadline)
         if monotonic() >= deadline:
             raise InferenceFallback("deadline")
         inference = SimulationInference(predictor, request, deadline)
-        evaluated = [
-            _candidate(request, route, inference, route_option, direct_distance)
-            for route in candidates
-        ]
-        inference.check_deadline()
     except InferenceFallback as exc:
-        return candidates, dict(provenance, reason=exc.reason)
+        return fallback_pool(exc.reason)
     except OverflowError:
-        return candidates, dict(provenance, reason="invalid_timeline")
+        return fallback_pool("invalid_timeline")
+
     metadata = inference.metadata
-    return evaluated, dict(
+    modeled = dict(
         provenance, basis="simulation_bundle", bundleSha256=digest,
         energyBasis="max_simulation_and_physics_floor",
         modelVersion=metadata["version"], modelSchema=metadata["schema"], source=metadata["source"],
         bundleCreatedAt=metadata["created_at"],
     )
+    evaluated = []
+    fallback_reasons = set()
+    modeled_count = 0
+    for route in candidates:
+        if route["feasible"]:
+            try:
+                inference.check_deadline()
+                result = _candidate(request, route, inference, route_option, direct_distance)
+                inference.check_deadline()
+            except InferenceFallback as exc:
+                reason = exc.reason
+            except OverflowError:
+                reason = "invalid_timeline"
+            else:
+                evaluated.append(dict(result, prediction=modeled))
+                modeled_count += 1
+                continue
+        else:
+            reason = "no_feasible_candidates"
+        evaluated.append(dict(route, prediction=fallback(reason)))
+        fallback_reasons.add(reason)
+
+    if modeled_count == len(candidates):
+        summary = modeled
+    elif modeled_count:
+        summary = dict(provenance, basis="mixed", modeledRouteCount=modeled_count,
+                       fallbackRouteCount=len(candidates) - modeled_count)
+    else:
+        reason = next(iter(fallback_reasons)) if len(fallback_reasons) == 1 else "candidate_fallbacks"
+        summary = fallback(reason)
+    return evaluated, dict(summary, requestedInputs=requested_inputs)
