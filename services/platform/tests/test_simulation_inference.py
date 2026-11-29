@@ -1,3 +1,4 @@
+import asyncio
 from concurrent.futures import Future
 from copy import deepcopy
 from datetime import datetime
@@ -12,6 +13,7 @@ from pydantic import ValidationError
 from services.api_gateway import main as gateway
 from services.platform import inference, routing, timeline
 from services.platform.models import TripRequest
+from services.platform.repository import get_station
 from services.platform.tests.test_ev_offline_regression import _forecast, _station
 from services.routing_service import main as routing_service
 
@@ -338,7 +340,43 @@ def test_reference_model_uses_canonical_values_and_keeps_provider_facts(service)
                for target, row in service.predictor.calls if target == "synthetic_drive_minutes")
 
 
-def test_verified_bundle_cold_load_ranking_and_scope(service, monkeypatch):
+def test_reviewed_catalog_alias_uses_frozen_station_and_preserves_response_id(service):
+    service.stations[0] = get_station("ocm-479129").to_dict()
+    response = execute()
+    assert response["prediction"]["basis"] == "simulation_bundle"
+    stop, = response["alternatives"][0]["stops"]
+    assert stop["station"]["id"] == stop["forecast"]["stationId"] == "ocm-479129"
+    assert any(row["station_id"] == "bee-bpcl-balugaon"
+               for target, row in service.predictor.calls if target == "synthetic_available_probability")
+
+
+@pytest.mark.parametrize(("enabled", "path", "failure"), [
+    ("0", "/trusted/release", None),
+    ("1", "", "bundle_unavailable"),
+    ("1", "/trusted/release", "bundle_unavailable"),
+    ("1", "/trusted/release", "deadline"),
+])
+def test_simulation_startup_retains_deterministic_service(monkeypatch, caplog, enabled, path, failure):
+    monkeypatch.setenv("VOLTPATH_ENABLE_SIMULATION_INFERENCE", enabled)
+    monkeypatch.setenv("VOLTPATH_SIMULATION_BUNDLE", path)
+    load = Mock(side_effect=inference.InferenceFallback(failure)) if failure else Mock()
+    monkeypatch.setattr(routing_service, "get_bundle", load)
+
+    async def startup():
+        async with routing_service.app.router.lifespan_context(routing_service.app):
+            pass
+
+    asyncio.run(startup())
+    if enabled == "1" and path:
+        load.assert_called_once()
+        assert load.call_args.args[0] == path
+    else:
+        load.assert_not_called()
+    if failure:
+        assert f"Simulation bundle startup check: {failure}" in caplog.messages
+
+
+def test_verified_bundle_startup_ranking_and_scope(service, monkeypatch):
     import os
 
     path = os.getenv("VOLTPATH_VERIFIED_BUNDLE")
@@ -348,30 +386,45 @@ def test_verified_bundle_cold_load_ranking_and_scope(service, monkeypatch):
     monkeypatch.setattr(inference, "_loading", None)
     monkeypatch.setattr(timeline, "get_bundle", inference.get_bundle)
 
-    cold = execute()
-    if cold["prediction"]["basis"] == "deterministic_demo":
-        # Cold startup may exceed the route budget. The adapter reuses the
-        # outcome of its one in-flight load when available.
-        assert cold["prediction"]["reason"] == "deadline"
-    predictor, digest = inference.get_bundle(path, monotonic() + 5)
-    assert predictor is inference.get_bundle(path, monotonic() + 1)[0]
-    assert inference._loading[1].done()
+    async def startup():
+        async with routing_service.app.router.lifespan_context(routing_service.app):
+            assert inference._loading[0] == path
+            assert inference._loading[1].done()
 
+    asyncio.run(startup())
+    predictor, digest = inference._loading[1].result()
+    assert predictor is inference.get_bundle(path, monotonic() + 1)[0]
+
+    best = []
     for hour in (5, 18):
         response = execute(request_payload(f"2026-11-29T{hour:02d}:00:00+05:30"))
         assert response["prediction"]["basis"] == "simulation_bundle", response["prediction"]
         assert response["prediction"]["bundleSha256"] == digest
-        for route in (response["bestRoute"], *response["alternatives"]):
+        best.append(response["bestRoute"])
+        routes = [response["bestRoute"], *response["alternatives"]]
+        assert len(routes) == 2
+        assert routes[0]["totalChargingCost"] <= routes[1]["totalChargingCost"]
+        for route in routes:
             assert route["providerDriveMinutes"] == sum(leg["providerDriveMinutes"] for leg in route["roadLegs"])
             assert route["minimumArrivalSoc"] >= 15
             assert 2 <= route["simulationTimelinePasses"] <= 3
-            assert all(leg["energyKwh"] >= leg["physicsEnergyFloorKwh"] for leg in route["roadLegs"])
+            assert all(leg["energyKwh"] == max(leg["modelEnergyKwh"], leg["physicsEnergyFloorKwh"])
+                       for leg in route["roadLegs"])
             for stop in route["stops"]:
                 assert stop["forecast"]["timestamp"] == stop["expectedArrivalAt"]
+                assert 0 <= stop["forecast"]["predictedAvailabilityProbability"] <= 1
                 assert stop["forecast"]["predictedOccupiedPorts"] >= 0
                 assert stop["forecast"]["modelWaitMinutes"] == 0
                 assert stop["waitMinutes"] > 0
                 assert stop["forecast"]["waitEstimateBasis"] == "deterministic_demo_baseline_stop"
+                assert 15 <= stop["arrivalSoc"] < stop["departureSoc"] <= 80
+                assert stop["chargingMinutes"] + 0.02 >= stop["chargedEnergyKwh"] / stop["chargingPowerKw"] * 60
+                assert 0 < stop["pricePerKwh"] < 100
+                assert 0 < stop["chargingCost"] < 1000
+    assert best[0]["totalDriveMinutes"] != best[1]["totalDriveMinutes"]
+    assert best[0]["stops"][0]["forecast"]["predictedAvailabilityProbability"] != (
+        best[1]["stops"][0]["forecast"]["predictedAvailabilityProbability"]
+    )
 
     def unsupported(a, b, hour):
         leg = mock_road(a, b, hour)

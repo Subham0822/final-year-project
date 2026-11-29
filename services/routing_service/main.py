@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+import logging
 import os
+from contextlib import asynccontextmanager
 from functools import partial
 import time
 import uuid
 
 from fastapi import FastAPI, HTTPException
+from starlette.concurrency import run_in_threadpool
 
 from services.platform.cache import JsonCache
 from services.platform.domain import (
@@ -15,6 +18,7 @@ from services.platform.domain import (
 )
 from services.platform.forecasting import forecast_station
 from services.platform.http import try_fetch_json
+from services.platform.inference import InferenceFallback, get_bundle
 from services.platform.models import ServiceHealth, TripRequest
 from services.platform.repository import get_dataset_metadata, list_stations, load_stations
 from services.platform.response_cache import build_route_cache_key
@@ -24,12 +28,34 @@ from services.platform.timeline import evaluate_candidates
 DATA_SERVICE_URL = os.getenv("DATA_SERVICE_URL", "http://127.0.0.1:8001")
 FORECASTING_SERVICE_URL = os.getenv("FORECASTING_SERVICE_URL", "http://127.0.0.1:8002")
 ROUTE_TTL_SECONDS = int(os.getenv("ROUTE_CACHE_TTL_SECONDS", "180"))
+SIMULATION_STARTUP_BUDGET_SECONDS = 5
 cache = JsonCache("route")
+logger = logging.getLogger(__name__)
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    if os.getenv("VOLTPATH_ENABLE_SIMULATION_INFERENCE") == "1":
+        bundle_path = os.getenv("VOLTPATH_SIMULATION_BUNDLE")
+        if bundle_path:
+            try:
+                await run_in_threadpool(
+                    get_bundle, bundle_path, time.monotonic() + SIMULATION_STARTUP_BUDGET_SECONDS,
+                )
+            except InferenceFallback as exc:
+                logger.warning("Simulation bundle startup check: %s", exc.reason)
+            else:
+                logger.info("Simulation bundle loaded")
+        else:
+            logger.warning("Simulation bundle startup check: bundle_unavailable")
+    yield
+
 
 app = FastAPI(
     title="VoltPath Routing Service",
     description="Route recommendation orchestration service for VoltPath.",
     version="1.0.0",
+    lifespan=lifespan,
 )
 
 

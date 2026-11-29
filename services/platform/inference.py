@@ -133,8 +133,19 @@ class SimulationInference:
                     weekend=when.weekday() >= 5, rain_scenario=self.inputs.rain,
                     ambient_c=self.inputs.ambientC, payload_kg=self.inputs.payloadKg, hvac_kw=self.inputs.hvacKw)
 
-    def station_row(self, stop, when):
-        station = self.stations.get(stop["station"]["id"])
+    def reference_station_id(self, listing):
+        station_id = listing["id"]
+        if station_id in self.stations:
+            return station_id
+        # The reviewed catalog can merge a frozen listing under another ID.
+        # Directed edge matching still verifies both coordinates and road facts.
+        aliases = self.stations.keys() & (listing.get("sourceIds") or ())
+        if len(aliases) > 1:
+            raise InferenceFallback("unsupported_station")
+        return next(iter(aliases), station_id)
+
+    def station_row(self, stop, station_id, when):
+        station = self.stations.get(station_id)
         if station is None or stop["station"].get("dataSource") == "synthetic" or stop["chargingPowerKw"] <= 0:
             raise InferenceFallback("unsupported_station")
         return dict(vehicle_id=self.vehicle_id, station_id=station.station_id,

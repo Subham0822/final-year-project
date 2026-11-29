@@ -23,7 +23,7 @@ def _compatible(previous, current):
     return True
 
 
-def _station_departure(inference, stop, arrival, soc, next_energy, reserve):
+def _station_departure(inference, stop, station_id, arrival, soc, next_energy, reserve):
     needed = reserve + 100 * next_energy / inference.capacity
     if needed > inference.charge_max:
         raise InferenceFallback("unsupported_charge_window")
@@ -31,7 +31,7 @@ def _station_departure(inference, stop, arrival, soc, next_energy, reserve):
     supported_charge = inference.charge_min <= soc <= inference.charge_max - 10 and target - soc >= 5
     if soc >= needed and not supported_charge:
         target = soc
-    station = inference.station_row(stop, arrival)
+    station = inference.station_row(stop, station_id, arrival)
     probability = inference.predict("available_probability", station, high=1)
     ports = station["listed_ccs2_plugs"]
     free = inference.predict("free_plugs", station, high=ports)
@@ -65,7 +65,7 @@ def _station_departure(inference, stop, arrival, soc, next_energy, reserve):
         charge_start = arrival
     departure = charge_start + timedelta(minutes=active)
     forecast = {
-        "stationId": station["station_id"],
+        "stationId": stop["station"]["id"],
         "timestamp": arrival.isoformat(),
         "isSimulated": True,
         "isRealtime": False,
@@ -101,7 +101,7 @@ def _candidate(request, route, inference, route_option, direct_distance):
     roads, stops = route["roadLegs"], route["stops"]
     points = [request.origin.model_dump(), *(stop["station"]["coordinates"] for stop in stops),
               request.destination.model_dump()]
-    ids = [None, *(stop["station"]["id"] for stop in stops), None]
+    ids = [None, *(inference.reference_station_id(stop["station"]) for stop in stops), None]
     reference_edges = [
         inference.edge(points[index], points[index + 1], ids[index], ids[index + 1], road)
         for index, road in enumerate(roads)
@@ -130,7 +130,7 @@ def _candidate(request, route, inference, route_option, direct_distance):
             state.append(dict(arrival=arrival, departure=when, arrivalSoc=arrive_soc,
                               departureSoc=soc, charging=False))
             if index < len(stops):
-                stop, when, soc = _station_departure(inference, stops[index], arrival, arrive_soc,
+                stop, when, soc = _station_departure(inference, stops[index], ids[index + 1], arrival, arrive_soc,
                                                       energy[index + 1], request.reserveSoc)
                 new_stops.append(stop)
                 state.append(dict(arrival=arrival, departure=when, arrivalSoc=arrive_soc,
