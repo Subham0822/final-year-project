@@ -17,6 +17,7 @@ from services.platform.domain import (
     routing_cache_identity,
 )
 from services.platform.forecasting import forecast_station
+from services.platform.frozen_roads import prepare_scenario
 from services.platform.http import try_fetch_json
 from services.platform.inference import InferenceFallback, get_bundle
 from services.platform.models import ServiceHealth, TripRequest
@@ -103,6 +104,38 @@ def _response_cache_key(payload: TripRequest, catalog_sha256: str) -> str:
     )
 
 
+def _recommend_simulation(payload, stations, forecast_resolver, *, frozen):
+    evaluation = partial(
+        evaluate_candidates,
+        enabled=os.getenv("VOLTPATH_ENABLE_SIMULATION_INFERENCE") == "1",
+        bundle_path=os.getenv("VOLTPATH_SIMULATION_BUNDLE"),
+    )
+    if not frozen:
+        return recommend_route(payload, stations, forecast_resolver, evaluate_simulation=evaluation)
+    try:
+        scenario = prepare_scenario(payload, stations, parse_datetime(payload.departureTime).hour)
+    except InferenceFallback as exc:
+        result = recommend_route(
+            payload, [], evaluate_simulation=partial(evaluation, scope_failure=exc.reason),
+            road_resolver=lambda *_: None,
+        )
+        detail = {
+            "unsupported_frozen_trip": "Frozen roads are available for the eastbound Tirupati–Kavali preset.",
+            "frozen_station_unavailable": "The preset charging stop is unavailable in this catalog.",
+            "reference_unavailable": "The frozen road references could not be verified.",
+        }[exc.reason]
+        result["frozenRoadScenario"] = {"status": "unavailable", "reason": exc.reason}
+        result["blockingGap"].update(code=exc.reason, detail=detail)
+        result["bestRoute"]["explanation"]["summary"] = result["reason"] = detail
+        return result
+    result = recommend_route(
+        payload, scenario.stations, forecast_resolver, evaluate_simulation=evaluation,
+        road_resolver=scenario.resolve, reference_preview=scenario.preview,
+    )
+    result["frozenRoadScenario"] = {"status": "available", **scenario.provenance}
+    return result
+
+
 @app.post("/route/recommend")
 def route_recommend(payload: TripRequest):
     # Generate correlation ID for this request
@@ -140,20 +173,14 @@ def route_recommend(payload: TripRequest):
     forecast_resolver = None
     if payload.planningMode == "demo":
         forecast_resolver = build_forecast_resolver(payload.departureTime, payload.simulationScenario)
+    frozen = payload.simulationInference is not None and os.getenv("VOLTPATH_SIMULATION_FROZEN_ROADS") == "1"
     if payload.simulationInference is None:
         result = recommend_route(payload, stations, forecast_resolver)
     else:
-        result = recommend_route(
-            payload, stations, forecast_resolver,
-            evaluate_simulation=partial(
-                evaluate_candidates,
-                enabled=os.getenv("VOLTPATH_ENABLE_SIMULATION_INFERENCE") == "1",
-                bundle_path=os.getenv("VOLTPATH_SIMULATION_BUNDLE"),
-            ),
-        )
+        result = _recommend_simulation(payload, stations, forecast_resolver, frozen=frozen)
 
     # Get OSRM diagnostics
-    osrm_diagnostics = get_osrm_diagnostics()
+    osrm_diagnostics = {"network_calls": 0} if frozen else get_osrm_diagnostics()
     total_time = time.time() - start_time
 
     # Add diagnostics to result

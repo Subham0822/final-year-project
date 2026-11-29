@@ -222,11 +222,13 @@ def test_infeasible_candidate_cannot_be_revived(service):
     service.load.assert_not_called()
 
 
-def test_normal_does_not_load_or_leak_estimates(service):
+def test_normal_does_not_load_or_leak_estimates(service, monkeypatch):
+    monkeypatch.setenv("VOLTPATH_SIMULATION_FROZEN_ROADS", "1")
     service.cache.get_json.return_value = None
     payload = request_payload() | {"planningMode": "normal", "simulationInference": None}
     response = execute(payload)
     assert "prediction" not in response
+    assert "frozenRoadScenario" not in response
     assert response["bestRoute"]["totalChargingCost"] is None
     assert response["bestRoute"]["totalWaitMinutes"] is None
     assert "expectedArrivalAt" not in response["bestRoute"]

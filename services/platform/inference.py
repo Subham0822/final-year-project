@@ -12,6 +12,8 @@ from time import monotonic
 from typing import Any
 from urllib.parse import urlsplit
 
+from .domain import FROZEN_OSRM
+
 
 class InferenceFallback(ValueError):
     def __init__(self, reason: str):
@@ -20,19 +22,28 @@ class InferenceFallback(ValueError):
 
 
 @lru_cache(maxsize=1)
-def _references():
+def verified_references():
     # References verifies the frozen local input hashes. Importing it does not
     # generate data or import model training.
     from services.ai.simulation.dataset import References
 
-    refs = References()
+    return References()
+
+
+def reference_waypoints(route):
+    points = urlsplit(route["requestUrl"]).path.rsplit("/", 1)[-1].split(";")
+    return {
+        point["id"]: tuple(reversed(tuple(map(float, pair.split(",")))))
+        for point, pair in zip(route["waypoints"], points, strict=True)
+    }
+
+
+@lru_cache(maxsize=1)
+def _references():
+    refs = verified_references()
     edges = {}
     for route in refs.routes.values():
-        points = urlsplit(route["requestUrl"]).path.rsplit("/", 1)[-1].split(";")
-        coordinates = {
-            point["id"]: tuple(reversed(tuple(map(float, pair.split(",")))))
-            for point, pair in zip(route["waypoints"], points, strict=True)
-        }
+        coordinates = reference_waypoints(route)
         for index, leg in enumerate(route["legs"]):
             edges.setdefault((leg["from"], leg["to"]), []).append((
                 coordinates[leg["from"]], coordinates[leg["to"]], leg, route["sourceReceipt"], index,
@@ -113,11 +124,17 @@ class SimulationInference:
 
     def edge(self, start, end, from_id, to_id, road):
         raw_minutes = road.get("providerDriveMinutes")
-        if road.get("routeSource") == "osrm" and raw_minutes is not None:
+        source = road.get("routeSource")
+        provenance = road.get("provenance", {})
+        if source in {"osrm", FROZEN_OSRM} and raw_minutes is not None:
             for (origin, destination), references in self.edges.items():
                 if (from_id is not None and from_id != origin) or (to_id is not None and to_id != destination):
                     continue
                 for a, b, leg, receipt, index in references:
+                    if source == FROZEN_OSRM and (
+                        provenance.get("sourceReceipt"), provenance.get("legIndex")
+                    ) != (receipt, index):
+                        continue
                     km, minutes = leg["distanceMetres"] / 1000, leg["rawDriveSeconds"] / 60
                     # domain.py rounds road distance to 0.01 km. Half a unit
                     # with a small float allowance covers this display rounding.

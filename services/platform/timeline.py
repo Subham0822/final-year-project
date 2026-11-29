@@ -154,7 +154,10 @@ def _candidate(request, route, inference, route_option, direct_distance):
     raise InferenceFallback("nonconvergence")
 
 
-def evaluate_candidates(request, candidates, *, bundle_path, enabled, route_deadline, route_option, direct_distance):
+def evaluate_candidates(
+    request, candidates, *, bundle_path, enabled, route_deadline, route_option, direct_distance,
+    scope_failure=None,
+):
     """Return a coherent ranking pool and one response-wide prediction basis."""
     provenance = {
         "schemaVersion": 1,
@@ -162,6 +165,8 @@ def evaluate_candidates(request, candidates, *, bundle_path, enabled, route_dead
         "basis": "deterministic_demo",
         "requestedInputs": request.simulationInference.model_dump(mode="json"),
     }
+    if scope_failure:
+        return candidates, dict(provenance, reason=scope_failure)
     if not enabled:
         return candidates, dict(provenance, reason="disabled")
     if not bundle_path:

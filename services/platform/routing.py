@@ -5,7 +5,7 @@ from time import monotonic
 from datetime import UTC, datetime, timedelta
 from typing import Any, Callable
 
-from .domain import (ROAD_PROVIDERS, clamp, haversine_distance_km, parse_datetime,
+from .domain import (FROZEN_OSRM, ROAD_PROVIDERS, clamp, haversine_distance_km, heuristic_segment, parse_datetime,
                      road_distance_km, route_segment, route_waypoints, routing_provenance, traffic_multiplier)
 from .models import TripRequest
 from .posted_tariffs import BILLING_EFFICIENCY, posted_tariff
@@ -462,7 +462,8 @@ def estimated_hops(stations, destination, range_km):
 
 def recommend_route(
     request: TripRequest, stations: list[dict], forecast_resolver: Callable | None = None,
-    *, evaluate_simulation: Callable | None = None,
+    *, evaluate_simulation: Callable | None = None, road_resolver: Callable | None = None,
+    reference_preview: dict | None = None,
 ):
     """Explore alternate charger chains depth-first, validating each directed road leg."""
     origin, destination = request.origin.model_dump(), request.destination.model_dump()
@@ -477,14 +478,16 @@ def recommend_route(
     limited = False
     nearest = math.inf
     gap = {}
+    resolve_road = road_resolver or route_segment
 
     def road(a, b):
         key = (a["lat"], a["lng"], b["lat"], b["lng"])
         if key not in roads:
-            roads[key] = route_segment(a, b, departure.hour)
+            roads[key] = resolve_road(a, b, departure.hour)
         return roads[key]
 
-    direct = road(origin, destination)
+    # A frozen preview can contain several legs. Only resolved edges may enter the search.
+    direct = reference_preview or road(origin, destination) or heuristic_segment(origin, destination, departure.hour)
     hops = estimated_hops(catalog, destination, usable_range_km(request, 100 - request.reserveSoc))
 
     def record_gap(point, target, code, detail):
@@ -507,12 +510,13 @@ def recommend_route(
                 continue
             coords = item["coordinates"]
             distance = haversine_distance_km(point, coords)
-            if distance <= usable:
+            if road_resolver is not None or distance <= usable:
                 # Prefer progress along the corridor while leaving room for road detours.
                 priority = haversine_distance_km(coords, destination) + 3 * max(0, distance - usable * .70)
                 choices.append(((hops.get(item["id"], MAX_STOPS + 1), priority), item["id"], item))
         choices.sort(key=lambda entry: entry[:2])
-        targets = [None] if not station or haversine_distance_km(point, destination) <= usable else []
+        targets = [None] if (road_resolver is not None or not station
+                             or haversine_distance_km(point, destination) <= usable) else []
         targets.extend(item for _, _, item in choices)
         record_gap(point, destination, "coverage_gap", "No reachable compatible charger chain was verified from this point.")
         for target in targets:
@@ -523,6 +527,9 @@ def recommend_route(
                 return
             end = target["coordinates"] if target else destination
             leg = road(point, end)
+            if leg is None:
+                record_gap(point, end, "frozen_road_unavailable", "No verified frozen road leg connects these waypoints.")
+                continue
             if leg["source"] in {"fallback", "heuristic"}:
                 record_gap(point, end, "provider_unavailable", "Road provider could not verify this leg.")
                 if not station and not target:
@@ -530,6 +537,9 @@ def recommend_route(
                 continue
             minutes = leg["durationMinutes"]
             energy = leg["distanceKm"] / request.vehicle.efficiencyKmPerKwh
+            if leg["source"] == FROZEN_OSRM:
+                # Keep the deterministic frozen fallback conservative as well.
+                energy += request.simulationInference.hvacKw * minutes / 60
             stop = None
             # At a charging stop select energy for the actual departure-hour AC load.
             # Test the three possible power bands and keep the smallest sufficient charge.
@@ -595,9 +605,11 @@ def recommend_route(
                                         expectedArrivalAt=segment["expectedArrivalAt"])
                     raw = segment.get("providerDriveMinutes")
                     road_leg["routeSource"] = segment["source"]
-                    road_leg["provenance"] = routing_provenance(segment["source"])
+                    road_leg["provenance"] = {
+                        **routing_provenance(segment["source"]), **segment.get("provenance", {}),
+                    }
                     road_leg["providerDriveMinutes"] = (
-                        raw if segment["source"] in ROAD_PROVIDERS
+                        raw if (segment["source"] in ROAD_PROVIDERS or segment["source"] == FROZEN_OSRM)
                         and type(raw) in (int, float) and math.isfinite(raw) and raw >= 0 else None
                     )
                     candidate["roadLegs"].append(road_leg)

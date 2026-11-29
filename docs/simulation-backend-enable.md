@@ -5,6 +5,7 @@ Set these variables in the **routing service process** environment for the local
 ```sh
 export VOLTPATH_ENABLE_SIMULATION_INFERENCE=1
 export VOLTPATH_SIMULATION_BUNDLE=/Users/subhamrakshit/voltpath-ml-phase-artifacts
+export VOLTPATH_SIMULATION_FROZEN_ROADS=1
 ```
 
 Use the same Python interpreter for Uvicorn and the dependencies in
@@ -51,12 +52,29 @@ with `2026-11-29T18:00:00+05:30` for the second run.
 }
 ```
 
-With the reviewed catalog and frozen OSRM legs, this request charged at
-`statiq-8337` and used the bundle at both times. Modeled driving took 150 and
-170 minutes, and minimum modeled arrival SOC was 27% for both. A live provider
-can return different legs or a different comparison pool. The whole pool falls
-back to `deterministic_demo` if any candidate falls outside the frozen road,
-station or charging support. Inspect `prediction.reason` in that case.
+With the reviewed catalog and frozen OSRM legs, this request used the bundle
+and charged at `statiq-8337` at both times. Modeled driving took 150 and
+170 minutes, and minimum modeled arrival SOC was 27% for both.
+
+The frozen-road switch applies only to requests with `simulationInference`.
+It serves the eastbound Tirupati–Kavali preset from the two verified legs of
+the `osrm-eastbound` receipt and restricts the reviewed catalog to the preset's
+charging stop. The comparison pool contains at most one feasible candidate.
+`frozenRoadScenario` reports the receipt URL, capture time and restricted pool.
+`roadLegs[].provenance` identifies the receipt and leg index and records the
+original metres and seconds. `providerDriveMinutes` is the historical OSRM
+estimate, 146.61 minutes for this preset. `directDistanceKm` is the sum of the
+two frozen legs. The map connects the receipt waypoints with approximate lines
+because the receipt lacks road geometry.
+
+Other trips in frozen mode receive an infeasible preview and
+`prediction.reason: unsupported_frozen_trip`. Missing reference data or a
+missing preset station also yields a labeled preview. For a route within the
+preset, model unavailability can fall back to a complete deterministic demo
+plan over the same frozen roads. Frozen requests perform zero road-provider
+calls, including when they fall back. Leave the frozen switch unset to try
+the regular road provider for simulation requests. Its candidate pool is
+evaluated as a unit and can fall back if any leg falls outside model support.
 
 Bundle responses use `prediction.basis: simulation_bundle` and identify
 `synthetic_simulation` as their source. Drive time, SOC, availability, tariff
@@ -64,3 +82,11 @@ and charging cost describe the modeled scenario. The selected wait model returns
 a zero training median in this release. The planner uses the deterministic demo
 wait estimate and labels that basis. Omit the inference fields for standard
 planning and leave the server flag unset to disable bundle loading.
+
+Run the focused regression from the repository root. It reads the reviewed
+catalog and saved bundle without calling a road provider.
+
+```sh
+VOLTPATH_VERIFIED_BUNDLE=/Users/subhamrakshit/voltpath-ml-phase-artifacts \
+  python3 -m pytest -q services/platform/tests/test_frozen_simulation.py
+```

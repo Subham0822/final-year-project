@@ -41,6 +41,7 @@ MAPBOX_TIMEOUT_SECONDS = float(os.getenv("MAPBOX_TIMEOUT_SECONDS", "5.0"))
 ROUTING_PROVIDER = os.getenv("ROUTING_PROVIDER", "osrm").strip().lower()
 OFFLINE_BASELINE_VERSION = "india-geodesic-1"
 ROAD_PROVIDERS = frozenset({"osrm", "mapbox"})
+FROZEN_OSRM = "frozen_osrm"
 
 
 def traffic_multiplier(hour: int) -> float:
@@ -95,6 +96,9 @@ def heuristic_segment(a: dict[str, float], b: dict[str, float], fallback_hour: i
 
 
 def routing_provenance(source: str) -> dict[str, Any]:
+    if source == FROZEN_OSRM:
+        return {"source": source, "provider": "osrm", "profile": "driving", "isRealtime": False,
+                "etaBasis": "historical_provider_estimate", "geometryBasis": "approximate_waypoint_lines"}
     if source == "osrm":
         # The public endpoint does not identify a stable graph release.
         public = urlparse(OSRM_URL).hostname == "router.project-osrm.org"
