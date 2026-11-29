@@ -16,9 +16,11 @@ lsof -nP -iTCP:3000 -iTCP:8000 -iTCP:8001 -iTCP:8002 -iTCP:8003 -sTCP:LISTEN
 VOLTPATH_SIMULATION_BUNDLE=/Users/subhamrakshit/voltpath-ml-phase-artifacts npm run dev:all:simulation
 ```
 
-The simulation script sets `VOLTPATH_ENABLE_SIMULATION_INFERENCE=1` on the
-routing process. If the other project services are already running, stop the
-existing routing process and run only its replacement in a terminal.
+The simulation script sets `VOLTPATH_ENABLE_SIMULATION_INFERENCE=1` and
+defaults `VOLTPATH_SIMULATION_FROZEN_ROADS` to `1` on the routing process.
+This enables the reproducible preset from verified historical road records.
+If the other project services are already running, stop the existing routing
+process and run only its replacement in a terminal.
 
 ```sh
 VOLTPATH_SIMULATION_BUNDLE=/Users/subhamrakshit/voltpath-ml-phase-artifacts npm run dev:routing:simulation
@@ -44,16 +46,32 @@ the trained model.
 3. To compare departures, return to the trip planner and set departure to
    18:00 on the same date. Keep the other inputs fixed.
 
-The preset uses the reviewed route via Hyundai Sampoorna Bhavan
-(`statiq-8337`). The planner still uses the configured road routing and
-station catalog for each request. A changed provider response, an offline
-preview or an additional unsupported candidate can cause **Baseline demo
-fallback**. Results show the reason and keep the deterministic comparison
-pool. The app labels the queue estimate as a baseline demo wait when that
-estimate is used in the trained timeline. Availability, tariff and charging
-cost shown in Simulation mode describe the simulated scenario.
+## Read the results
 
-Use **Standard** for ordinary trip planning and **Baseline demo** for demo
-estimates without requesting the model. To return to the default local startup,
-restart with `npm run dev:all` and leave
-`VOLTPATH_ENABLE_SIMULATION_INFERENCE` unset.
+- **Frozen historical roads.** The preset uses recorded OSRM distances and
+  drive times from the reviewed eastbound route via Hyundai Sampoorna Bhavan
+  (`statiq-8337`). The map connects the recorded points with approximate
+  geometry. Road conditions and access may have changed since the recording.
+- **Restricted candidate pool.** Ranking covers only the two frozen road legs
+  and one charging stop in the preset. Other endpoints show **Frozen road
+  preset unavailable** with a map preview. The configured road provider is
+  available for those trips through Standard planning or the override below.
+- **Synthetic simulation.** The trained values for drive time, energy,
+  station availability, tariff, and charging are estimates from models
+  trained on synthetic trips. When the planner uses the baseline demo
+  queue estimate, the results label it. A **Baseline demo fallback** reports
+  why the trained model could not be applied.
+
+To try the configured road provider for Simulation requests, start the stack
+with the override below. Provider changes or additional unsupported candidates
+can cause a baseline demo fallback.
+
+```sh
+VOLTPATH_SIMULATION_FROZEN_ROADS=0 \
+  VOLTPATH_SIMULATION_BUNDLE=/Users/subhamrakshit/voltpath-ml-phase-artifacts npm run dev:all:simulation
+```
+
+**Standard** uses the configured road provider and ordinary trip planning.
+**Baseline demo** uses the configured provider with demo charging
+assumptions. To return to the default local startup, restart with
+`npm run dev:all` and leave `VOLTPATH_ENABLE_SIMULATION_INFERENCE` unset.

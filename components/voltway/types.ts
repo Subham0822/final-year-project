@@ -1,4 +1,4 @@
-import type { CatalogProvenance, CostBasis, ForecastSnapshot, PlanningAssumptions, PlanningMode, PostedQuote, RecommendationMode, RoadProvenance, RouteOption, SimulationInferenceInput, SimulationPrediction, SimulationScenario, TimeBasis, WaitBasis } from "@/lib/types";
+import type { CatalogProvenance, CostBasis, ForecastSnapshot, FrozenRoadScenario, PlanningAssumptions, PlanningMode, PostedQuote, RecommendationMode, RoadProvenance, RouteOption, SimulationInferenceInput, SimulationPrediction, SimulationScenario, TimeBasis, WaitBasis } from "@/lib/types";
 export interface Location {
   lat: number;
   lng: number;
@@ -52,6 +52,7 @@ export interface Route {
   expectedArrivalAt?: string;
   simulationTimelinePasses?: number;
   prediction?: SimulationPrediction;
+  frozenRoadScenario?: FrozenRoadScenario;
   roadLegs?: { distanceKm: number; durationMinutes: number; energyKwh: number; modelEnergyKwh?: number; physicsEnergyFloorKwh?: number; providerDriveMinutes?: number | null; routeSource?: string; provenance?: RoadProvenance; expectedArrivalAt?: string; expectedDepartureAt?: string }[];
   finalSoc?: number | null;
   minimumArrivalSoc?: number | null;

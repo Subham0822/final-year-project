@@ -10,6 +10,8 @@ const fallbackReasons: Record<string, string> = {
   disabled: "The routing service has trained inference disabled.",
   bundle_unavailable: "The configured model bundle could not be loaded.",
   reference_unavailable: "The frozen road or station references could not be loaded.",
+  unsupported_frozen_trip: "Default local Simulation supports the eastbound Tirupati–Kavali preset. Load the preset to use frozen roads.",
+  frozen_station_unavailable: "The preset charging stop is unavailable in the configured station catalog.",
   no_feasible_candidates: "The baseline planner found no candidate that meets the trip constraints.",
   unsupported_road_leg: "At least one candidate road leg is outside the frozen model references.",
   unsupported_station: "At least one candidate charging stop is outside the model’s station support.",
@@ -30,18 +32,43 @@ export function IndiaTime({ value }: { value: string }) {
   return <time dateTime={value}>{indiaDateTime.format(new Date(value))} IST</time>;
 }
 
+export function usesFrozenRoads(route: Route): boolean {
+  return route.frozenRoadScenario?.status === "available" ||
+    route.roadProvenance?.etaBasis === "historical_provider_estimate";
+}
+
+export function FrozenRoadNotice({ route }: { route: Route }) {
+  if (!usesFrozenRoads(route)) return null;
+  const scenario = route.frozenRoadScenario?.status === "available" ? route.frozenRoadScenario : null;
+
+  return (
+    <section className="space-y-1 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-800">
+      <h3 className="font-bold">Frozen historical roads</h3>
+      <p>Road distances and baseline drive times come from archived OSRM receipts.</p>
+      {scenario?.candidatePool === "preset_corridor_only" && (
+        <p>Ranking covers only the preset’s road legs and charging stop.</p>
+      )}
+      <p>Approximate map lines connect recorded waypoints. Current road conditions and access may differ.</p>
+      {scenario && <p>Receipt {scenario.sourceReceipt} · Recorded <IndiaTime value={scenario.acquiredAt} /></p>}
+    </section>
+  );
+}
+
 export function SimulationResult({ route }: { route: Route }) {
-  const { prediction, plan } = route;
-  if (!prediction && !plan?.simulationInference) return null;
+  const { prediction, plan, frozenRoadScenario } = route;
+  if (!prediction && !plan?.simulationInference && !frozenRoadScenario) return null;
 
   if (!prediction || prediction.basis === "deterministic_demo") {
-    const reason = prediction?.reason;
+    const unavailable = frozenRoadScenario?.status === "unavailable" ? frozenRoadScenario : null;
+    const reason = unavailable?.reason ?? prediction?.reason;
+    const title = unavailable ? "Frozen road preset unavailable"
+      : prediction ? "Baseline demo fallback" : "Trained simulation unavailable";
     return (
       <section className="space-y-1 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">
-        <h3 className="font-bold">{prediction ? "Baseline demo fallback" : "Trained simulation unavailable"}</h3>
+        <h3 className="font-bold">{title}</h3>
         <p>{reason ? fallbackReasons[reason] ?? `The service reported: ${reason}.`
           : "The routing service returned no trained model provenance."}</p>
-        {route.planningMode === "demo" && <p>Charging availability, wait and cost are demo estimates.</p>}
+        {route.planningMode === "demo" && !unavailable && <p>Charging availability, wait and cost are demo estimates.</p>}
       </section>
     );
   }
@@ -68,6 +95,7 @@ export function SimulationResult({ route }: { route: Route }) {
 export function SimulationRouteMetrics({ route }: { route: Route }) {
   if (!route.prediction && !route.plan?.simulationInference) return null;
   const trained = route.prediction?.basis === "simulation_bundle";
+  const baselineDriveLabel = usesFrozenRoads(route) ? "Historical OSRM drive time" : "Raw provider ETA";
 
   return (
     <div className="mb-3 space-y-1 text-xs text-slate-700">
@@ -75,7 +103,7 @@ export function SimulationRouteMetrics({ route }: { route: Route }) {
       {route.plan?.mode === "balanced" && route.weightedScore != null && <p>Balanced rank score · {route.weightedScore}/100</p>}
       {route.expectedArrivalAt && <p>Destination arrival · <IndiaTime value={route.expectedArrivalAt} /></p>}
       {route.totalDriveMinutes != null && <p>{trained ? "Modeled driving" : "Planned driving"} · {Math.round(route.totalDriveMinutes)} min
-        {route.providerDriveMinutes != null && ` · Raw provider ETA ${Math.round(route.providerDriveMinutes)} min`}</p>}
+        {route.providerDriveMinutes != null && ` · ${baselineDriveLabel} ${Math.round(route.providerDriveMinutes)} min`}</p>}
       {trained && route.objectives?.batteryUsageKwh != null && <p>Guarded drive energy · {route.objectives.batteryUsageKwh.toFixed(2)} kWh</p>}
       {route.minimumArrivalSoc != null && <p>Minimum arrival charge · {route.minimumArrivalSoc.toFixed(1)}%
         {route.plan && ` · Reserve ${route.plan.reserveSoc}%`}</p>}

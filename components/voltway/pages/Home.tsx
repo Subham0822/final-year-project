@@ -144,7 +144,10 @@ export const Home = () => {
               {simulation && (
                 <>
                   <p className="text-xs text-slate-600">
-                    Uses models trained on synthetic trips for supported road legs and charging stops. Other trips may use the baseline demo.
+                    Uses models trained on synthetic trips to estimate driving and charging for supported road legs and stops.
+                  </p>
+                  <p className="text-xs text-slate-600">
+                    The default local Simulation startup supports the Tirupati–Kavali preset only. It uses frozen historical road evidence, a restricted charging-stop pool and approximate map geometry. Standard planning uses the configured road provider.
                   </p>
                   <button type="button" onClick={preset ? () => setUsePreset(false) : loadPreset}
                     className="rounded-lg border border-blue-200 px-3 py-2 text-xs font-semibold text-blue-800 hover:bg-blue-50">

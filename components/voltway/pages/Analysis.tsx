@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { RouteFeasibilityNotice } from '../components/RouteFeasibilityNotice';
+import { FrozenRoadNotice, SimulationResult, usesFrozenRoads } from '../components/SimulationResult';
 import { useTrip } from '../context/TripContext';
 import { useAnalysisGeneration } from '../hooks/useAnalysisGeneration';
 import { LoadingOverlay } from '../components/LoadingIndicator';
@@ -111,6 +112,13 @@ export const Analysis = () => {
           </p>
         )}
       </div>
+
+      {usesFrozenRoads(routeForAnalysis) && (
+        <div className="space-y-3">
+          <FrozenRoadNotice route={routeForAnalysis} />
+          <SimulationResult route={routeForAnalysis} />
+        </div>
+      )}
 
       {/* 2-Column Main Layout */}
       <div className="grid lg:grid-cols-3 gap-6">

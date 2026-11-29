@@ -16,7 +16,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "dev:routing:simulation": ": \"${VOLTPATH_SIMULATION_BUNDLE:?Set VOLTPATH_SIMULATION_BUNDLE to a trusted local release directory}\" && VOLTPATH_ENABLE_SIMULATION_INFERENCE=1 python3 -m uvicorn services.routing_service.main:app --port 8003",
+    "dev:routing:simulation": ": \"${VOLTPATH_SIMULATION_BUNDLE:?Set VOLTPATH_SIMULATION_BUNDLE to a trusted local release directory}\" && VOLTPATH_ENABLE_SIMULATION_INFERENCE=1 VOLTPATH_SIMULATION_FROZEN_ROADS=\"${VOLTPATH_SIMULATION_FROZEN_ROADS:-1}\" python3 -m uvicorn services.routing_service.main:app --port 8003",
     "dev:all:simulation": ": \"${VOLTPATH_SIMULATION_BUNDLE:?Set VOLTPATH_SIMULATION_BUNDLE to a trusted local release directory}\" && concurrently --kill-others-on-fail \"npm run dev\" \"npm run dev:data\" \"npm run dev:forecast\" \"npm run dev:routing:simulation\" \"npm run dev:gateway\""
   },
   "dependencies": {

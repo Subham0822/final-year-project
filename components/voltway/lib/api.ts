@@ -73,6 +73,7 @@ type BackendRouteOption = {
 
 type BackendRecommendation = {
   prediction?: Route["prediction"];
+  frozenRoadScenario?: Route["frozenRoadScenario"];
   recommendationId?: string;
   catalogProvenance?: CatalogProvenance;
   assumptions?: PlanningAssumptions;
@@ -134,7 +135,8 @@ function mapRoute(
     providerEtaVersion: option.providerEtaVersion,
     totalDriveMinutes: option.totalDriveMinutes,
     feasible,
-    approximateGeometry: option.routeSource === "heuristic",
+    approximateGeometry: option.routeSource === "heuristic" ||
+      option.roadProvenance?.geometryBasis === "approximate_waypoint_lines",
     recommendationId,
     name: option.label,
     distance: `${Math.round(option.totalDistanceKm)} km`,
@@ -183,6 +185,7 @@ function mapRecommendation(payload: BackendRecommendation, plan: RouteRequest): 
       return {
         ...mapRoute(route, feasible, payload.recommendationId, recommendationFallback, plan),
         prediction: payload.prediction,
+        frozenRoadScenario: payload.frozenRoadScenario,
         catalogProvenance: payload.catalogProvenance,
         assumptions: payload.assumptions,
         blockingGap: feasible === false ? payload.blockingGap : undefined,

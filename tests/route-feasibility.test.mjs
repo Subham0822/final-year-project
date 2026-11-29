@@ -170,3 +170,50 @@ test("unsupported inference keeps the deterministic fallback reason and timeline
   assert.equal(selectedRoute.expectedArrivalAt, expectedArrivalAt);
   assert.equal(selectedRoute.simulationTimelinePasses, undefined);
 });
+
+test("the frozen-road result keeps historical provenance even when trained inference falls back", async t => {
+  const roadProvenance = {
+    source: "frozen_osrm", provider: "osrm", profile: "driving", isRealtime: false,
+    etaBasis: "historical_provider_estimate", geometryBasis: "approximate_waypoint_lines",
+  };
+  const prediction = { schemaVersion: 1, simulationOnly: true, basis: "deterministic_demo", reason: "bundle_unavailable" };
+  const leg = {
+    distanceKm: 100, durationMinutes: 90, energyKwh: 15, providerDriveMinutes: 90, routeSource: "frozen_osrm",
+    provenance: { ...roadProvenance, sourceReceipt: "osrm-eastbound", legIndex: 2 },
+  };
+  const frozen = {
+    ...direct, planningMode: "demo", routeSource: "frozen_osrm", roadProvenance,
+    providerDriveMinutes: 90, roadLegs: [leg],
+  };
+  const frozenRoadScenario = {
+    status: "available", id: "tirupati-kavali", source: "frozen_osrm", provider: "osrm",
+    isRealtime: false, sourceReceipt: "osrm-eastbound", acquiredAt: "2026-11-28T10:47:54+00:00",
+    geometryBasis: "approximate_waypoint_lines", candidatePool: "preset_corridor_only",
+    referenceDistanceBasis: "sum_of_frozen_legs",
+  };
+  const { selectedRoute } = await recommend(t, frozen, [], { prediction, frozenRoadScenario });
+  assert.equal(selectedRoute.approximateGeometry, true);
+  assert.equal(selectedRoute.roadSource, "frozen_osrm");
+  assert.equal(selectedRoute.providerDriveMinutes, 90);
+  assert.deepEqual(selectedRoute.roadProvenance, roadProvenance);
+  assert.deepEqual(selectedRoute.roadLegs, [leg]);
+  assert.deepEqual(selectedRoute.prediction, prediction);
+  assert.deepEqual(selectedRoute.frozenRoadScenario, frozenRoadScenario);
+});
+
+test("the unsupported frozen preset stays a blocked preview and a standard route lacks frozen provenance", async t => {
+  const frozenRoadScenario = { status: "unavailable", reason: "unsupported_frozen_trip" };
+  const preview = { ...direct, feasible: false, routeSource: "heuristic", planningMode: "demo" };
+  const blocked = await recommend(t, preview, [], { frozenRoadScenario });
+  assert.equal(blocked.selectedRoute.feasible, false);
+  assert.equal(blocked.selectedRoute.approximateGeometry, true);
+  assert.deepEqual(blocked.selectedRoute.frozenRoadScenario, frozenRoadScenario);
+
+  const fetch = globalThis.fetch;
+  fetch.mock.mockImplementation(() => Response.json({
+    success: true, data: { bestRoute: direct, alternatives: [] },
+  }));
+  const { routes } = await api.recommendRoute({});
+  assert.equal(routes[0].approximateGeometry, false);
+  assert.equal(routes[0].frozenRoadScenario, undefined);
+});

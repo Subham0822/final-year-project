@@ -32,7 +32,7 @@ import { simulateRoute } from '../lib/simulator';
 import { RouteSummaryCard } from '../components/RouteSummaryCard';
 import { ROUTE_METRICS } from '../lib/routeMetricHints';
 import { MetricTooltip } from '../components/MetricTooltip';
-import { IndiaTime, SimulationResult, SimulationRouteMetrics } from '../components/SimulationResult';
+import { FrozenRoadNotice, IndiaTime, SimulationResult, SimulationRouteMetrics, usesFrozenRoads } from '../components/SimulationResult';
 
 export const RouteDetails = () => {
   const { id } = useParams();
@@ -73,6 +73,7 @@ export const RouteDetails = () => {
     );
   }
 
+  const frozenRoads = usesFrozenRoads(route);
   const chartData = [{ distance: 0, soc: route.roadLegs ? route.plan?.startingSoc : undefined, name: 'Origin' }];
   const timelineSegments: { type: string; duration: number; label: string }[] = [];
   let distance = 0;
@@ -98,7 +99,7 @@ export const RouteDetails = () => {
 
   return (
     <div className="min-h-screen pb-16 px-6 md:px-10 max-w-6xl mx-auto space-y-8 pt-6">
-      {route.approximateGeometry && <p>Offline estimate uses approximate distances. Road access and detours are unverified.</p>}
+      {route.approximateGeometry && !frozenRoads && <p>Offline estimate uses approximate distances. Road access and detours are unverified.</p>}
       {route.planningMode === "demo" && !route.prediction && !route.plan?.simulationInference &&
         <p>Demo route with simulated availability, waits and rates.</p>}
       {/* Top Bar */}
@@ -124,8 +125,8 @@ export const RouteDetails = () => {
             <h1 className="text-3xl md:text-4xl font-display font-bold text-slate-900 tracking-tight">{route.name}</h1>
             <div className="flex flex-wrap items-center gap-6 text-xs">
               <div className="space-y-0.5">
-                <span className="text-slate-400 font-medium">Route Type</span>
-                <p className="font-semibold text-slate-700">{route.roadProvenance?.source ?? route.roadSource ?? "Unknown"}</p>
+                <span className="text-slate-400 font-medium">Road source</span>
+                <p className="font-semibold text-slate-700">{frozenRoads ? "Historical OSRM" : route.roadProvenance?.source ?? route.roadSource ?? "Unknown"}</p>
               </div>
               <div className="h-6 w-px bg-slate-200" />
               <div className="space-y-0.5">
@@ -148,6 +149,7 @@ export const RouteDetails = () => {
             </div>
           </div>
 
+          <FrozenRoadNotice route={route} />
           <SimulationResult route={route} />
           {route.prediction?.basis !== "simulation_bundle" && <SimulationRouteMetrics route={route} />}
           {route.prediction?.basis === "simulation_bundle" && (
@@ -160,6 +162,9 @@ export const RouteDetails = () => {
                     <h3 className="font-semibold">{route.chargingStops[index]?.name ?? "Destination"}</h3>
                     {leg.expectedDepartureAt && <p>Depart · <IndiaTime value={leg.expectedDepartureAt} /></p>}
                     {leg.expectedArrivalAt && <p>Arrive · <IndiaTime value={leg.expectedArrivalAt} /></p>}
+                    {leg.provenance?.etaBasis === "historical_provider_estimate" && leg.provenance.sourceReceipt && (
+                      <p>Historical OSRM receipt · {leg.provenance.sourceReceipt}</p>
+                    )}
                     <p>Energy used · {leg.energyKwh.toFixed(2)} kWh
                       {leg.modelEnergyKwh != null && ` · Model ${leg.modelEnergyKwh.toFixed(2)} kWh`}
                       {leg.physicsEnergyFloorKwh != null && ` · Physics floor ${leg.physicsEnergyFloorKwh.toFixed(2)} kWh`}

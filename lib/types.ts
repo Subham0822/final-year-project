@@ -65,6 +65,39 @@ export type RoadProvenance = {
   dataVersion: string | null;
   versionStatus: "pinned" | "unpinned" | "operator_declared";
   etaBasis?: "provider_estimate" | "time_band_assumption_v1";
+  geometryBasis?: never;
+} | {
+  source: "frozen_osrm";
+  provider: "osrm";
+  profile: "driving";
+  isRealtime: false;
+  etaBasis: "historical_provider_estimate";
+  geometryBasis: "approximate_waypoint_lines";
+  sourceReceipt?: string;
+  legIndex?: number;
+  from?: string;
+  to?: string;
+  distanceMetres?: number;
+  rawDriveSeconds?: number;
+  versionStatus?: never;
+};
+
+export type FrozenRoadScenario = {
+  status: "available";
+  id: "tirupati-kavali";
+  source: "frozen_osrm";
+  provider: "osrm";
+  isRealtime: false;
+  sourceReceipt: string;
+  sourceUrl: string;
+  acquiredAt: string;
+  providerGraphDataVersion: string | null;
+  geometryBasis: "approximate_waypoint_lines";
+  candidatePool: "preset_corridor_only";
+  referenceDistanceBasis: "sum_of_frozen_legs";
+} | {
+  status: "unavailable";
+  reason: "unsupported_frozen_trip" | "frozen_station_unavailable" | "reference_unavailable";
 };
 
 export type CatalogProvenance = {
@@ -362,12 +395,13 @@ export type RouteOption = {
     summary: string;
     tradeoffSummary?: string;
   };
-  routeSource: "heuristic" | "osrm" | "mapbox" | "google" | "mixed";
+  routeSource: "heuristic" | "osrm" | "mapbox" | "google" | "mixed" | "frozen_osrm";
   stops: ChargingStop[];
 };
 
 export type RecommendationResponse = {
   prediction?: SimulationPrediction;
+  frozenRoadScenario?: FrozenRoadScenario;
   recommendationId?: string;
   bestRoute: RouteOption | null;
   alternatives: RouteOption[];
@@ -377,7 +411,7 @@ export type RecommendationResponse = {
   fallback?: boolean;
   reason?: string;
   generatedAt: string;
-  routeSource: "heuristic" | "osrm" | "mapbox" | "google" | "mixed";
+  routeSource: "heuristic" | "osrm" | "mapbox" | "google" | "mixed" | "frozen_osrm";
   simulationScenario?: SimulationScenario;
   planningMode: PlanningMode;
   catalogProvenance: CatalogProvenance;

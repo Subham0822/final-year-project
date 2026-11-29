@@ -21,7 +21,7 @@ import { TripErrorState } from '../components/TripErrorState';
 import { FallbackRouteBanner } from '../components/FallbackRouteBanner';
 import { LOADING_MESSAGES } from '../lib/loadingMessages';
 import { getObservation, legMeasurements } from '../lib/observation';
-import { IndiaTime, SimulationResult, SimulationRouteMetrics } from '../components/SimulationResult';
+import { FrozenRoadNotice, IndiaTime, SimulationResult, SimulationRouteMetrics, usesFrozenRoads } from '../components/SimulationResult';
 
 const tariffFormat = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -197,6 +197,7 @@ export const Results = () => {
   };
 
   const showMapLoading = !isMapReady || isLoading;
+  const frozenRoads = selectedRoute && usesFrozenRoads(selectedRoute);
 
   return (
     <motion.div
@@ -226,10 +227,11 @@ export const Results = () => {
           </div>
 
           {selectedRoute && selectedRoute.feasible !== true && <RouteFeasibilityNotice route={selectedRoute} />}
-          {selectedRoute?.feasible && selectedRoute.approximateGeometry && <p>Offline estimate uses straight-line geometry and modeled distances. Road access and detours are unverified.</p>}
+          {selectedRoute?.feasible && selectedRoute.approximateGeometry && !frozenRoads && <p>Offline estimate uses straight-line geometry and modeled distances. Road access and detours are unverified.</p>}
           {selectedRoute?.feasible && selectedRoute.fallback && (
             <FallbackRouteBanner />
           )}
+          {selectedRoute && <FrozenRoadNotice route={selectedRoute} />}
           {selectedRoute && <SimulationResult route={selectedRoute} />}
           {!(selectedRoute?.prediction || selectedRoute?.plan?.simulationInference) &&
             (selectedRoute?.planningMode === "demo" || routes.some(route => route.feasible === true && route.chargingStops.length > 0)) && (
@@ -277,7 +279,8 @@ export const Results = () => {
                         </h3>
                       </div>
                       {r.roadSource && <p className="text-xs text-slate-500">
-                        Road source · {r.roadSource.toUpperCase()}{r.roadProvenance?.versionStatus === "unpinned" ? " · Unpinned" : ""}
+                        Road source · {usesFrozenRoads(r) ? "Historical OSRM" : r.roadSource.toUpperCase()}
+                        {r.roadProvenance?.versionStatus === "unpinned" && " · Unpinned"}
                       </p>}
                       {r.fallback && (
                         <span className="inline-block mt-1 text-[10px] font-semibold bg-amber-50 text-amber-700 px-2 py-0.5 rounded border border-amber-200">
@@ -521,6 +524,11 @@ export const Results = () => {
             {routeStatus(selectedRoute)} · Map preview only
           </div>
         )}
+        {frozenRoads && selectedRoute?.feasible === true && (
+          <div className="absolute top-4 left-4 z-[1000] rounded bg-white px-3 py-2 text-sm font-semibold text-slate-800 shadow">
+            Approximate simulation map
+          </div>
+        )}
         <MapContainer 
           center={[28.6139, 77.2090]} 
           zoom={6} 
@@ -540,6 +548,7 @@ export const Results = () => {
                      <Polyline 
                         positions={r.path.map(p => [p.lat, p.lng])} 
                         color="#94a3b8"
+                        dashArray={usesFrozenRoads(r) ? "8 10" : undefined}
                         weight={4}
                         opacity={0.5}
                         lineJoin="round"
@@ -561,7 +570,7 @@ export const Results = () => {
                   key={`glow-${selectedRoute.id}`}
                   positions={selectedRoute.path.map(p => [p.lat, p.lng])} 
                   color={selectedRoute.feasible === true ? "#2563eb" : "#b91c1c"}
-                  dashArray={selectedRoute.feasible === true ? undefined : "8 10"}
+                  dashArray={frozenRoads || selectedRoute.feasible !== true ? "8 10" : undefined}
                   weight={10}
                   opacity={0.2}
                   lineJoin="round"
@@ -571,7 +580,7 @@ export const Results = () => {
                   key={`route-${selectedRoute.id}`}
                   positions={selectedRoute.path.map(p => [p.lat, p.lng])} 
                   color={selectedRoute.feasible === true ? "#2563eb" : "#b91c1c"}
-                  dashArray={selectedRoute.feasible === true ? undefined : "8 10"}
+                  dashArray={frozenRoads || selectedRoute.feasible !== true ? "8 10" : undefined}
                   weight={5}
                   opacity={0.95}
                   lineJoin="round"
