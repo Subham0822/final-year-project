@@ -338,7 +338,7 @@ export const Results = () => {
                     <div className="mb-3 space-y-2 text-xs text-slate-600">
                       <p>{r.waitMinutes == null
                         ? "Charging wait unknown"
-                        : `${r.planningMode === "demo" ? "Simulated wait" : "Planning wait buffer"} · ${Math.round(r.waitMinutes)} min`}</p>
+                        : `${r.prediction?.basis === "simulation_bundle" ? "Modeled wait" : r.planningMode === "demo" ? "Simulated wait" : "Assumed wait buffer"} · ${Math.round(r.waitMinutes)} min`}</p>
                       <ul className="space-y-1.5">
                         {r.chargingStops.map(stop => (
                           <li key={stop.id}>
@@ -364,7 +364,7 @@ export const Results = () => {
                               <span className="block">Simulated occupied ports · {stop.forecast.predictedOccupiedPorts.toFixed(1)}</span>
                             )}
                             {stop.forecast?.waitEstimateBasis === "deterministic_demo_baseline_stop" && (
-                              <span className="block">Wait uses the baseline demo estimate{stop.waitMinutes != null && ` (${Math.round(stop.waitMinutes)} min)`}{stop.forecast.modelWaitMinutes === 0 && ". The model’s training median was 0 min."}</span>
+                              <span className="block">Wait uses {stop.waitBasis === "user_assumption" ? "your assumed buffer" : "an unknown value"}{stop.waitMinutes != null && ` (${Math.round(stop.waitMinutes)} min)`}{stop.forecast.modelWaitMinutes === 0 && ". The synthetic training median was 0 min."}</span>
                             )}
                             {r.prediction?.basis === "simulation_bundle" && stop.chargingMinutes != null && stop.chargedEnergyKwh != null && (
                               <span className="block">Modeled charging · {Math.round(stop.chargingMinutes)} min · {stop.chargedEnergyKwh.toFixed(2)} kWh added</span>

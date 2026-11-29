@@ -13,9 +13,10 @@ const fallbackReasons: Record<string, string> = {
   unsupported_frozen_trip: "Default local Simulation supports the eastbound Tirupati–Kavali preset. Load the preset to use frozen roads.",
   frozen_station_unavailable: "The preset charging stop is unavailable in the configured station catalog.",
   no_feasible_candidates: "The baseline planner found no candidate that meets the trip constraints.",
-  unsupported_road_leg: "At least one candidate road leg is outside the frozen model references.",
+  unsupported_road_leg: "At least one candidate road leg is outside the model’s supported road inputs.",
   unsupported_station: "At least one candidate charging stop is outside the model’s station support.",
   unsupported_vehicle_or_assumptions: "The vehicle or scenario assumptions are outside model support.",
+  unsupported_scenario_features: "The weather or trip scenario is outside model support.",
   unsupported_charge_window: "A charging stop falls outside the modeled battery window.",
   deadline: "Inference exceeded its time budget. Trying again may help after the model loads.",
   simulation_reserve: "A modeled candidate fell below the required battery reserve.",
@@ -62,7 +63,7 @@ export function SimulationResult({ route }: { route: Route }) {
     const unavailable = frozenRoadScenario?.status === "unavailable" ? frozenRoadScenario : null;
     const reason = unavailable?.reason ?? prediction?.reason;
     const title = unavailable ? "Frozen road preset unavailable"
-      : prediction ? "Baseline demo fallback" : "Trained simulation unavailable";
+      : prediction ? "Trained model unavailable · deterministic planning" : "Trained model unavailable";
     return (
       <section className="space-y-1 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">
         <h3 className="font-bold">{title}</h3>
@@ -76,9 +77,9 @@ export function SimulationResult({ route }: { route: Route }) {
   const { ambientC, payloadKg, rain, hvacKw } = prediction.requestedInputs;
   return (
     <section className="space-y-1.5 rounded-lg border border-blue-200 bg-blue-50 p-3 text-xs text-slate-800">
-      <h3 className="font-bold text-blue-950">Trained simulation applied</h3>
+      <h3 className="font-bold text-blue-950">Trained model applied</h3>
       <p>Models trained on synthetic trips estimate driving and charging. Station values are simulated.</p>
-      {plan && <p>Tata Nexon.ev 45 · {plan.vehicle.batteryCapacityKwh} kWh usable · {ambientC} °C · {payloadKg} kg · {rain ? "Rain" : "Dry"} · {hvacKw.toFixed(2)} kW HVAC</p>}
+      {plan && <p>{plan.vehicle.batteryCapacityKwh} kWh usable · {plan.vehicle.efficiencyKmPerKwh} km/kWh · {ambientC} °C · {payloadKg} kg · {rain ? "Rain" : "Dry"} · {hvacKw.toFixed(2)} kW HVAC</p>}
       {plan && <p>Ranking · {rankingLabels[plan.mode]}{plan.mode === "balanced" && " · travel time, charging cost, energy and wait when comparable"}</p>}
       <p>Battery guard uses the greater of model energy and the physics floor on each leg.</p>
       <details>
