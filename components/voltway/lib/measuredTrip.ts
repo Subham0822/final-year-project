@@ -1,0 +1,42 @@
+import type { MeasuredTripInput } from '@/lib/types';
+
+export function measuredTripFromForm(data: FormData, routeId: string): MeasuredTripInput {
+  const required = (name: string) => {
+    const value = String(data.get(name) ?? '').trim();
+    if (!value) throw new Error(`Enter ${name}.`);
+    return value;
+  };
+  const number = (name: string) => Number(required(name));
+  const optionalNumber = (name: string) => {
+    const value = String(data.get(name) ?? '').trim();
+    return value === '' ? null : Number(value);
+  };
+  const time = (name: string) => `${required(name)}+05:30`;
+  const optionalTime = (name: string) => {
+    const value = String(data.get(name) ?? '').trim();
+    return value ? `${value}+05:30` : null;
+  };
+  if (!data.has('consent')) throw new Error('Consent is required.');
+  const drivingEnergyKwh = optionalNumber('actualDrivingEnergyKwh');
+  const instrument = String(data.get('drivingEnergyInstrument') ?? '').trim();
+  if (drivingEnergyKwh === null && instrument) throw new Error('Enter driving energy for its instrument.');
+  if (drivingEnergyKwh !== null && !instrument) throw new Error('Choose a driving energy instrument.');
+  return {
+    consent: true, vehicleModel: required('vehicleModel'), routeId,
+    departedAt: time('departedAt'), arrivedAt: time('arrivedAt'),
+    startSoc: number('startSoc'), endSoc: number('endSoc'),
+    startOdometerKm: optionalNumber('startOdometerKm'),
+    endOdometerKm: optionalNumber('endOdometerKm'),
+    distanceKm: optionalNumber('distanceKm'),
+    actualDrivingEnergyKwh: drivingEnergyKwh,
+    drivingEnergyInstrument: instrument ? instrument as MeasuredTripInput['drivingEnergyInstrument'] : null,
+    drivingEnergyUnit: drivingEnergyKwh === null ? null : 'kWh',
+    energyAddedKwh: optionalNumber('energyAddedKwh'),
+    chargingStartedAt: optionalTime('chargingStartedAt'),
+    chargingEndedAt: optionalTime('chargingEndedAt'),
+    waitMinutes: optionalNumber('waitMinutes'),
+    amountPaidInr: optionalNumber('amountPaidInr'),
+    stationId: String(data.get('stationId') ?? '').trim() || null,
+    ambientC: number('ambientC'), acOn: data.has('acOn'), passengerCount: number('passengerCount'),
+  };
+}

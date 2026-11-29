@@ -21,6 +21,7 @@ import { TripErrorState } from '../components/TripErrorState';
 import { FallbackRouteBanner } from '../components/FallbackRouteBanner';
 import { LOADING_MESSAGES } from '../lib/loadingMessages';
 import { getObservation, legMeasurements } from '../lib/observation';
+import { MeasuredTripForm } from '../components/MeasuredTripForm';
 import { FrozenRoadNotice, IndiaTime, SimulationResult, SimulationRouteMetrics, usesFrozenRoads } from '../components/SimulationResult';
 
 const tariffFormat = new Intl.NumberFormat('en-IN', {
@@ -506,6 +507,7 @@ export const Results = () => {
               </div>
             </form>
           </div>}
+          {selectedRoute?.feasible === true && selectedRoute.planningMode !== "demo" && <MeasuredTripForm key={selectedRoute.id} route={selectedRoute} />}
         </div>
       </aside>
 

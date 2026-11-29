@@ -15,10 +15,13 @@ from fastapi.responses import JSONResponse
 from services.platform.http import fetch_json, try_fetch_json
 from services.platform.models import ForecastBatchRequest, ServiceHealth, TripRequest
 from services.platform.telemetry import (
+    MeasuredTrip,
     analytics_summary,
     log_feedback,
+    log_measured_trip,
     log_recommendation,
     log_selection,
+    read_measured_trip,
     training_dataset,
 )
 
@@ -204,6 +207,19 @@ def feedback_outcome(payload: dict[str, Any]):
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
     return api_success({"ok": True})
+
+
+@app.post("/measured-trips")
+def measured_trip_create(payload: MeasuredTrip):
+    return api_success(log_measured_trip(payload), 201)
+
+
+@app.get("/measured-trips/{trip_id}")
+def measured_trip_get(trip_id: str):
+    record = read_measured_trip(trip_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="Measured trip not found")
+    return api_success(record)
 
 
 @app.get("/analytics")

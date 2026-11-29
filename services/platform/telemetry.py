@@ -12,7 +12,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
 
 def _storage_file() -> Path:
@@ -33,6 +33,12 @@ def _connect() -> Iterator[sqlite3.Connection]:
               route_id TEXT NOT NULL,
               observation_json TEXT NOT NULL,
               PRIMARY KEY(recommendation_id, route_id)
+            );
+
+            CREATE TABLE IF NOT EXISTS measured_trips (
+              id TEXT PRIMARY KEY,
+              recorded_at TEXT NOT NULL,
+              trip_json TEXT NOT NULL
             );
 
             CREATE TABLE IF NOT EXISTS journey_bindings (
@@ -85,6 +91,73 @@ def _now_iso() -> str:
 
 def _new_id() -> str:
     return str(uuid.uuid4())
+
+
+class MeasuredTrip(BaseModel):
+    """Coarse, consented trip readings; no names, contacts, plates or coordinates."""
+
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    consent: Literal[True]
+    vehicleModel: str = Field(min_length=2, max_length=80)
+    routeId: str = Field(min_length=1, max_length=1024, pattern=r"^[A-Za-z0-9_-]+$")
+    departedAt: AwareDatetime
+    arrivedAt: AwareDatetime
+    startSoc: float = Field(ge=0, le=100)
+    endSoc: float = Field(ge=0, le=100)
+    startOdometerKm: float | None = Field(default=None, ge=0)
+    endOdometerKm: float | None = Field(default=None, ge=0)
+    distanceKm: float | None = Field(default=None, gt=0)
+    actualDrivingEnergyKwh: float | None = Field(default=None, ge=-500, le=500)
+    drivingEnergyInstrument: Literal["trip_computer", "bms", "cumulative_meter", "unknown"] | None = None
+    drivingEnergyUnit: Literal["kWh"] | None = None
+    energyAddedKwh: float | None = Field(default=None, ge=0)
+    chargingStartedAt: AwareDatetime | None = None
+    chargingEndedAt: AwareDatetime | None = None
+    waitMinutes: float | None = Field(default=None, ge=0)
+    amountPaidInr: float | None = Field(default=None, ge=0)
+    stationId: str | None = Field(default=None, min_length=1, max_length=128, pattern=r"^[A-Za-z0-9_-]+$")
+    ambientC: float = Field(ge=-20, le=60)
+    acOn: bool
+    passengerCount: int = Field(ge=0, le=12, strict=True)
+
+    @model_validator(mode="after")
+    def check_trip(self):
+        if self.arrivedAt <= self.departedAt:
+            raise ValueError("Arrival must follow departure")
+        odometers = (self.startOdometerKm, self.endOdometerKm)
+        if (None in odometers) != (odometers == (None, None)):
+            raise ValueError("Provide both odometer readings or neither")
+        if self.distanceKm is None and odometers == (None, None):
+            raise ValueError("Provide distance or both odometer readings")
+        if odometers != (None, None) and self.endOdometerKm <= self.startOdometerKm:
+            raise ValueError("End odometer must exceed start odometer")
+        if self.actualDrivingEnergyKwh is None:
+            if self.drivingEnergyInstrument is not None or self.drivingEnergyUnit is not None:
+                raise ValueError("Driving energy metadata requires an energy reading")
+        elif self.drivingEnergyInstrument is None or self.drivingEnergyUnit != "kWh":
+            raise ValueError("Driving energy requires an instrument and kWh unit")
+        charge_times = (self.chargingStartedAt, self.chargingEndedAt)
+        if (charge_times[0] is None) != (charge_times[1] is None):
+            raise ValueError("Provide both charging timestamps or neither")
+        if charge_times[0] is not None and not (self.departedAt <= charge_times[0] < charge_times[1] <= self.arrivedAt):
+            raise ValueError("Charging must occur within the trip")
+        if charge_times[0] is not None and self.stationId is None:
+            raise ValueError("Charging timestamps require a station ID")
+        return self
+
+
+def log_measured_trip(trip: MeasuredTrip) -> dict[str, Any]:
+    record = {"id": _new_id(), "recordedAt": _now_iso(), "source": "measured", **trip.model_dump(mode="json")}
+    with _connect() as connection:
+        connection.execute("INSERT INTO measured_trips VALUES (?, ?, ?)",
+                           (record["id"], record["recordedAt"], json.dumps(record, separators=(",", ":"))))
+    return record
+
+
+def read_measured_trip(trip_id: str) -> dict[str, Any] | None:
+    with _connect() as connection:
+        row = connection.execute("SELECT trip_json FROM measured_trips WHERE id = ?", (trip_id,)).fetchone()
+    return json.loads(row["trip_json"]) if row else None
 
 
 def _routes(response: dict[str, Any]) -> list[dict[str, Any]]:

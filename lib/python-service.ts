@@ -1,6 +1,8 @@
 import type {
   AnalyticsSummary,
   ForecastSnapshot,
+  MeasuredTripInput,
+  MeasuredTripRecord,
   RecommendationResponse,
   RouteFeedbackPayload,
   StationNetworkSummary,
@@ -154,6 +156,16 @@ export async function requestFeedback(payload: RouteFeedbackPayload) {
     method: "POST",
     body: JSON.stringify(payload)
   });
+}
+
+export async function requestMeasuredTrip(payload: MeasuredTripInput) {
+  return requestJson<MeasuredTripRecord>("/measured-trips", {
+    method: "POST", body: JSON.stringify(payload)
+  });
+}
+
+export async function requestMeasuredTripById(id: string) {
+  return requestJson<MeasuredTripRecord>(`/measured-trips/${encodeURIComponent(id)}`);
 }
 
 export async function requestAnalyticsSummary() {

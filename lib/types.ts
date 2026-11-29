@@ -43,6 +43,37 @@ export type Estimate = {
   as_of: string | null;
 };
 
+export type MeasuredTripInput = {
+  consent: true;
+  vehicleModel: string;
+  routeId: string;
+  departedAt: string;
+  arrivedAt: string;
+  startSoc: number;
+  endSoc: number;
+  startOdometerKm?: number | null;
+  endOdometerKm?: number | null;
+  distanceKm?: number | null;
+  actualDrivingEnergyKwh?: number | null;
+  drivingEnergyInstrument?: "trip_computer" | "bms" | "cumulative_meter" | "unknown" | null;
+  drivingEnergyUnit?: "kWh" | null;
+  energyAddedKwh?: number | null;
+  chargingStartedAt?: string | null;
+  chargingEndedAt?: string | null;
+  waitMinutes?: number | null;
+  amountPaidInr?: number | null;
+  stationId?: string | null;
+  ambientC: number;
+  acOn: boolean;
+  passengerCount: number;
+};
+
+export type MeasuredTripRecord = MeasuredTripInput & {
+  id: string;
+  recordedAt: string;
+  source: "measured";
+};
+
 export type VehicleInput = {
   batteryCapacityKwh: number;
   efficiencyKmPerKwh: number;
