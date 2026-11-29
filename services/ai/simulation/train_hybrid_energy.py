@@ -40,7 +40,8 @@ def train(destination: Path):
     errors = []
     for row, labels in splits["calibration"]:
         baseline, traction = physics_baseline(row)
-        point = max(0.000001, baseline + float(model.predict([vector(row)])[0]) * traction)
+        # Calibrate the point actually served after the planning physics floor.
+        point = max(baseline, 0.000001, baseline + float(model.predict([vector(row)])[0]) * traction)
         errors.append(abs(point - labels[ENERGY]) / point)
     destination.mkdir(parents=True)
     joblib.dump(model, destination / "model.joblib", compress=3)

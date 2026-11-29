@@ -87,7 +87,8 @@ export function SimulationResult({ route }: { route: Route }) {
       <details>
         <summary className="cursor-pointer font-semibold">Model provenance</summary>
         <p className="mt-1">Version {prediction.modelVersion} · Schema {prediction.modelSchema} · {prediction.source.replaceAll("_", " ")}</p>
-        {prediction.energyModel && <p>Energy predictor · {prediction.energyModel.replaceAll("_", " ")}</p>}
+        {prediction.energyModel && <p>Energy predictor · {prediction.energyModel === "hybrid_simulated"
+          ? "Experimental simulated hybrid" : prediction.energyModel.replaceAll("_", " ")}</p>}
         {prediction.energyModelCard && <p>Energy model SHA-256 · {prediction.energyModelCard.modelSha256} · Synthetic validation only</p>}
         <p>Bundle created <IndiaTime value={prediction.bundleCreatedAt} /></p>
         <p className="break-all">Bundle metadata SHA-256 · {prediction.bundleSha256}</p>

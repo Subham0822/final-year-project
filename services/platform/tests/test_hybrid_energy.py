@@ -37,7 +37,7 @@ def test_hybrid_estimate_has_floor_and_calibrated_upper_reserve():
     energy = EnergyPredictor(inference, request()).predict(row() | {"physics_floor_kwh": 23})
     assert drive.value > 0 and drive.source == "ridge_simulated"
     assert energy.source == "hybrid_simulated"
-    assert energy.value >= 23 and energy.low >= 23
+    assert energy.value >= 23 and energy.low >= 0
     assert energy.high >= energy.value * 1.10
     assert load().card["calibrationRelativeError90"] > 0
 

@@ -1,0 +1,208 @@
+{
+  "evidence": "simulated",
+  "groups": {
+    "roadDistance": {
+      "road_50_to_200_km": {
+        "hybrid_residual": {
+          "driveMaeMinutes": 11.66636,
+          "energyIntervalCoverage": 0.4897,
+          "energyIntervalMeanWidthKwh": 4.70115,
+          "energyMaeKwh": 1.97903,
+          "fallbackCount": 0,
+          "predictedFeasible": 232,
+          "reserveMisses": 1,
+          "simulatedRows": 437
+        },
+        "physics": {
+          "driveMaeMinutes": 18.03161,
+          "energyIntervalCoverage": 0.18078,
+          "energyIntervalMeanWidthKwh": 2.53984,
+          "energyMaeKwh": 3.58238,
+          "fallbackCount": 0,
+          "predictedFeasible": 244,
+          "reserveMisses": 10,
+          "simulatedRows": 437
+        },
+        "regional_ridge": {
+          "driveMaeMinutes": 11.66636,
+          "energyIntervalCoverage": 0.48284,
+          "energyIntervalMeanWidthKwh": 4.21887,
+          "energyMaeKwh": 1.8529,
+          "fallbackCount": 0,
+          "predictedFeasible": 231,
+          "reserveMisses": 1,
+          "simulatedRows": 437
+        }
+      },
+      "road_over_200_km": {
+        "hybrid_residual": {
+          "driveMaeMinutes": 30.08556,
+          "energyIntervalCoverage": 0.58782,
+          "energyIntervalMeanWidthKwh": 19.93172,
+          "energyMaeKwh": 7.43609,
+          "fallbackCount": 0,
+          "predictedFeasible": 42,
+          "reserveMisses": 0,
+          "simulatedRows": 427
+        },
+        "physics": {
+          "driveMaeMinutes": 48.15307,
+          "energyIntervalCoverage": 0.22951,
+          "energyIntervalMeanWidthKwh": 10.18821,
+          "energyMaeKwh": 14.27395,
+          "fallbackCount": 0,
+          "predictedFeasible": 49,
+          "reserveMisses": 4,
+          "simulatedRows": 427
+        },
+        "regional_ridge": {
+          "driveMaeMinutes": 30.08556,
+          "energyIntervalCoverage": 0.59251,
+          "energyIntervalMeanWidthKwh": 17.98019,
+          "energyMaeKwh": 6.89486,
+          "fallbackCount": 0,
+          "predictedFeasible": 43,
+          "reserveMisses": 0,
+          "simulatedRows": 427
+        }
+      },
+      "road_under_50_km": {
+        "hybrid_residual": {
+          "driveMaeMinutes": 1.1616,
+          "energyIntervalCoverage": 0.47004,
+          "energyIntervalMeanWidthKwh": 0.3529,
+          "energyMaeKwh": 0.15965,
+          "fallbackCount": 0,
+          "predictedFeasible": 2062,
+          "reserveMisses": 1,
+          "simulatedRows": 2136
+        },
+        "physics": {
+          "driveMaeMinutes": 1.86249,
+          "energyIntervalCoverage": 0.18399,
+          "energyIntervalMeanWidthKwh": 0.2058,
+          "energyMaeKwh": 0.26179,
+          "fallbackCount": 0,
+          "predictedFeasible": 2070,
+          "reserveMisses": 5,
+          "simulatedRows": 2136
+        },
+        "regional_ridge": {
+          "driveMaeMinutes": 1.1616,
+          "energyIntervalCoverage": 0.46301,
+          "energyIntervalMeanWidthKwh": 0.32038,
+          "energyMaeKwh": 0.15514,
+          "fallbackCount": 0,
+          "predictedFeasible": 2063,
+          "reserveMisses": 0,
+          "simulatedRows": 2136
+        }
+      }
+    },
+    "vehicleAssumption": {
+      "nominal_3_to_5_km_per_kwh": {
+        "hybrid_residual": {
+          "driveMaeMinutes": 6.22397,
+          "energyIntervalCoverage": 0.48194,
+          "energyIntervalMeanWidthKwh": 4.58127,
+          "energyMaeKwh": 1.8164,
+          "fallbackCount": 0,
+          "predictedFeasible": 1213,
+          "reserveMisses": 1,
+          "simulatedRows": 1606
+        },
+        "physics": {
+          "driveMaeMinutes": 10.08761,
+          "energyIntervalCoverage": 0.18244,
+          "energyIntervalMeanWidthKwh": 2.3748,
+          "energyMaeKwh": 3.25815,
+          "fallbackCount": 0,
+          "predictedFeasible": 1225,
+          "reserveMisses": 8,
+          "simulatedRows": 1606
+        },
+        "regional_ridge": {
+          "driveMaeMinutes": 6.22397,
+          "energyIntervalCoverage": 0.47136,
+          "energyIntervalMeanWidthKwh": 4.11903,
+          "energyMaeKwh": 1.68616,
+          "fallbackCount": 0,
+          "predictedFeasible": 1213,
+          "reserveMisses": 1,
+          "simulatedRows": 1606
+        }
+      },
+      "nominal_5_to_12_km_per_kwh": {
+        "hybrid_residual": {
+          "driveMaeMinutes": 7.48222,
+          "energyIntervalCoverage": 0.49857,
+          "energyIntervalMeanWidthKwh": 2.84184,
+          "energyMaeKwh": 1.05016,
+          "fallbackCount": 0,
+          "predictedFeasible": 1123,
+          "reserveMisses": 1,
+          "simulatedRows": 1394
+        },
+        "physics": {
+          "driveMaeMinutes": 11.63469,
+          "energyIntervalCoverage": 0.19871,
+          "energyIntervalMeanWidthKwh": 1.49638,
+          "energyMaeKwh": 2.14281,
+          "fallbackCount": 0,
+          "predictedFeasible": 1138,
+          "reserveMisses": 11,
+          "simulatedRows": 1394
+        },
+        "regional_ridge": {
+          "driveMaeMinutes": 7.48222,
+          "energyIntervalCoverage": 0.49928,
+          "energyIntervalMeanWidthKwh": 2.57558,
+          "energyMaeKwh": 0.98798,
+          "fallbackCount": 0,
+          "predictedFeasible": 1124,
+          "reserveMisses": 0,
+          "simulatedRows": 1394
+        }
+      }
+    }
+  },
+  "holdoutRows": 3000,
+  "holdoutSeed": 20261133,
+  "limitations": "Simulated generator only. No real-trip accuracy, interval coverage, or live wait/price claim.",
+  "measuredTripResults": null,
+  "models": {
+    "hybrid_residual": {
+      "driveMaeMinutes": 6.80863,
+      "energyIntervalCoverage": 0.48967,
+      "energyIntervalMeanWidthKwh": 3.77301,
+      "energyMaeKwh": 1.46035,
+      "fallbackCount": 0,
+      "predictedFeasible": 2336,
+      "reserveMisses": 2,
+      "simulatedRows": 3000
+    },
+    "physics": {
+      "driveMaeMinutes": 10.80648,
+      "energyIntervalCoverage": 0.19,
+      "energyIntervalMeanWidthKwh": 1.96662,
+      "energyMaeKwh": 2.73989,
+      "fallbackCount": 0,
+      "predictedFeasible": 2363,
+      "reserveMisses": 19,
+      "simulatedRows": 3000
+    },
+    "regional_ridge": {
+      "driveMaeMinutes": 6.80863,
+      "energyIntervalCoverage": 0.48433,
+      "energyIntervalMeanWidthKwh": 3.40184,
+      "energyMaeKwh": 1.36174,
+      "fallbackCount": 0,
+      "predictedFeasible": 2337,
+      "reserveMisses": 1,
+      "simulatedRows": 3000
+    }
+  },
+  "reserveSocPercent": 15,
+  "split": "Independent synthetic road generator seed; no training or calibration rows reused",
+  "title": "Simulated VoltPath model comparison"
+}

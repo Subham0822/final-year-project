@@ -8,6 +8,8 @@ Normal Find Routes can apply the checked-in `india-simulation-v3` regional bundl
 
 For later model work, a calibrated upper energy interval must remain at least the current 10% margin above the point estimate until measured Indian trips justify a smaller margin. Synthetic interval coverage cannot justify reducing this safety floor.
 
+The [Stage 3 comparison](../reports/simulated-model-comparison.md) uses a separately seeded 3,000-row **simulated** holdout. The hybrid reached 90.0% simulated interval coverage with a wider interval, while its energy MAE (1.499 kWh) was worse than regional ridge (1.431 kWh). Thus it remains an experimental Simulation model, not an accuracy upgrade for normal routes. There is no measured comparison.
+
 In normal planning, current charger availability is unknown; wait is unknown or a user buffer, and cost uses a complete posted quote or a user rate when available. The bundle's availability, wait and tariff outputs are synthetic and are not live station claims. The historical US traffic-volume benchmark and Belgian battery experiment concern different populations and labels. Neither establishes Indian trip accuracy. The gateway preserves selected recommendations and consented feedback. Current routes can emit raw `providerDriveMinutes`, although a particular route may lack it; the three-way ETA benchmark must report such missing comparisons. [Forecasting](../services/platform/forecasting.py) · [Existing evidence](acceptance.md) · [Collection contract](measured-indian-trips.md) · [ETA benchmark](../scripts/benchmark_trip_eta.py)
 
 ## Stage 1 measured-trip capture

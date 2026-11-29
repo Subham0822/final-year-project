@@ -19,7 +19,9 @@ def energy_estimate(request: TripRequest, physics_kwh: float, model_kwh: float |
         spread = max(spread, 0.10, calibration_relative_error)
     return Estimate.known(
         value, source or ("physics" if model_kwh is None else "model_and_physics"),
-        low=max(physics_kwh, value * (1 - spread)) if calibration_relative_error is not None else value * (1 - spread),
+        # Physics is a conservative planning floor, not a proven lower bound on
+        # observed consumption. Keep the statistical lower bound separate.
+        low=max(0, value * (1 - spread)),
         high=value * (1 + spread),
     )
 

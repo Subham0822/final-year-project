@@ -41,7 +41,7 @@ def full_range_km(request: TripRequest) -> float:
 
 
 def usable_range_km(request: TripRequest, soc: float) -> float:
-    return full_range_km(request) * (soc / 100) / (request.vehicle.k_energy * (1 + request.energySpread))
+    return full_range_km(request) * (soc / 100) / (request.vehicle.k_energy * (1 + max(0.10, request.energySpread)))
 
 
 def weights(mode: str) -> dict[str, float]:
@@ -386,7 +386,7 @@ def build_success_response(
         "planningMode": request.planningMode,
         "assumptions": {
             "version": "india-planning-v3",
-            "energySpread": request.energySpread,
+            "energySpread": max(0.10, request.energySpread),
             "vehicleBasis": "user_assumption",
             "vehicle": request.vehicle.model_dump(),
             "waitMinutesPerStop": request.assumedWaitMinutesPerStop,
