@@ -1,5 +1,5 @@
 import type { Route, Station, StationForecast, RouteRequest } from "../types";
-import type { CatalogProvenance, MeasuredTripInput, MeasuredTripRecord, PlanningAssumptions, RouteFeedbackPayload, SimulationInferenceInput } from "@/lib/types";
+import type { AnalyticsSummary, CatalogProvenance, MeasuredTripInput, MeasuredTripRecord, PlanningAssumptions, RouteFeedbackPayload, SimulationInferenceInput } from "@/lib/types";
 
 const API_BASE = "/api";
 
@@ -258,7 +258,7 @@ export const api = {
 
   getAnalytics: async () => {
     const res = await fetch(`${API_BASE}/analytics`);
-    return handleResponse<any>(res);
+    return handleResponse<AnalyticsSummary>(res);
   },
   submitOutcomeFeedback: async (payload: RouteFeedbackPayload): Promise<void> => {
     const res = await fetch(`${API_BASE}/feedback/outcome`, {

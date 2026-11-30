@@ -1,0 +1,76 @@
+{
+  "sourceReport": "docs/comparison-against-published-road-tests.md",
+  "referenceTrips": [
+    {
+      "trip_id": "harrier-mumbai-pune-mumbai-2025",
+      "vehicle_profile_id": "tata-harrier-ev-75-qwd-india",
+      "country": "IN",
+      "route": "mumbai-pune-mumbai",
+      "published_date": "2025-10-04",
+      "source_url": "https://www.autocarindia.com/auto-features/tata-harrier-ev-mumbai-pune-mumbai-on-one-charge-437585",
+      "distance_km": "409",
+      "distance_is_approximate": "0",
+      "battery_used_percent": "93",
+      "energy_kwh": "",
+      "reported_wh_per_km": "167",
+      "reported_km_per_kwh": "5.89",
+      "start_soc_percent": "100",
+      "ac_setpoint_c": "24",
+      "passengers": "2",
+      "reported_expressway_speed_kmh": "100",
+      "drive_setting": "normal",
+      "ac_mode": "econ",
+      "regen_levels": "1|3|2",
+      "midtrip_charges": "0",
+      "source_conditions": "Two occupants and light luggage; Normal mode; AC 24 C Econ; 100 km/h expressway cruise; varying traffic and regen levels; no charging",
+      "missing_notes": "No published usable battery capacity, actual payload mass, full speed profile, ambient temperature or HVAC power; 167 Wh/km and 5.89 km/kWh disagree after conversion"
+    },
+    {
+      "trip_id": "sierra-teambhp-first-drive-2026",
+      "vehicle_profile_id": "tata-sierra-ev-75-qwd-india",
+      "country": "IN",
+      "route": "",
+      "published_date": "2026-07-12",
+      "source_url": "https://www.team-bhp.com/news/2026-tata-sierraev-review-observations-after-day-driving",
+      "distance_km": "175",
+      "distance_is_approximate": "1",
+      "battery_used_percent": "43",
+      "energy_kwh": "",
+      "reported_wh_per_km": "",
+      "reported_km_per_kwh": "",
+      "start_soc_percent": "",
+      "ac_setpoint_c": "",
+      "passengers": "",
+      "reported_expressway_speed_kmh": "",
+      "drive_setting": "",
+      "ac_mode": "",
+      "regen_levels": "",
+      "midtrip_charges": "",
+      "source_conditions": "Team-BHP first-drive impression; approximate drive with hard acceleration, braking, fast driving, extended idling; not a controlled range test",
+      "missing_notes": "Route, energy kWh, direct Wh/km, usable battery capacity, actual load, speed profile, temperature and HVAC power unpublished. Not to be confused with Autocar's separate Sierra city/highway extrapolated-range article which has no per-loop distance/energy/battery data."
+    }
+  ],
+  "models": [
+    {
+      "model": "physics",
+      "estimateKwh": 70.76,
+      "publishedKwh": 68.3,
+      "differenceKwh": 2.45,
+      "differencePercent": 3.6
+    },
+    {
+      "model": "regional ridge",
+      "estimateKwh": 72.58,
+      "publishedKwh": 68.3,
+      "differenceKwh": 4.28,
+      "differencePercent": 6.3
+    },
+    {
+      "model": "hybrid residual",
+      "estimateKwh": 72.81,
+      "publishedKwh": 68.3,
+      "differenceKwh": 4.51,
+      "differencePercent": 6.6
+    }
+  ]
+}

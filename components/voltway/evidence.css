@@ -1,0 +1,41 @@
+.vp-evidence {display:grid;gap:24px;}
+.vp-evidence .vp-page-heading {margin:0;}
+.vp-evidence-eyebrow {display:block;color:var(--teal);font-size:12px;line-height:16px;font-weight:600;letter-spacing:.08em;margin-bottom:10px;}
+.vp-evidence-nav {display:flex;flex-wrap:wrap;gap:10px 24px;padding-bottom:6px;}
+.vp-evidence a {color:var(--teal);text-decoration:underline;text-underline-offset:3px;}
+.vp-evidence-nav a {font-weight:600;}
+.vp-evidence .vp-panel {display:grid;gap:18px;scroll-margin-top:calc(var(--vp-header-height,72px) + 20px);}
+.vp-evidence-heading {display:flex;align-items:flex-start;justify-content:space-between;gap:16px;}
+.vp-evidence h3 {font:600 18px/26px "Space Grotesk",system-ui,sans-serif;margin:0;}
+.vp-evidence-heading p {color:var(--muted);margin-top:6px;}
+.vp-evidence-chip {position:relative;max-width:100%;flex-shrink:0;font-size:12px;line-height:16px;}
+.vp-evidence-chip summary {cursor:pointer;color:var(--muted);background:#F4F6F3;border:1px solid var(--line);border-radius:5px;padding:5px 8px;list-style:none;}
+.vp-evidence-chip summary::-webkit-details-marker {display:none;}
+.vp-evidence-chip.is-simulated summary {color:#B45309;background:#FEF3C7;border-color:#FEF3C7;}
+.vp-evidence-chip p {position:absolute;top:100%;right:0;z-index:10;width:280px;max-width:calc(100vw - 84px);padding:14px;border:1px solid var(--line);border-radius:8px;background:white;color:var(--ink);box-shadow:0 4px 12px #0e1b1a14;}
+.vp-evidence-facts {display:flex;flex-wrap:wrap;gap:16px 32px;border-block:1px solid var(--line);padding:16px 0;color:var(--muted);}
+.vp-evidence-facts strong {font:600 18px/26px "Space Grotesk",system-ui,sans-serif;color:var(--ink);margin-right:6px;}
+.vp-evidence code {font:500 12px/16px "JetBrains Mono",monospace;}
+.vp-evidence-scroll {overflow-x:auto;min-width:0;border:1px solid var(--line);border-radius:8px;}
+.vp-evidence table {width:100%;border-collapse:separate;border-spacing:0;text-align:left;white-space:nowrap;}
+.vp-evidence caption {caption-side:bottom;white-space:normal;text-align:left;padding:12px;color:var(--muted);font-size:12px;line-height:16px;border-top:1px solid var(--line);}
+.vp-evidence th,.vp-evidence td {padding:14px 12px;border-bottom:1px solid var(--line);vertical-align:top;}
+.vp-evidence thead th {background:#F4F6F3;font-size:12px;line-height:16px;font-weight:600;}
+.vp-evidence tbody th {font-weight:600;}
+.vp-evidence tbody tr:last-child>* {border-bottom:0;}
+.vp-evidence tbody th {position:sticky;left:0;background:white;box-shadow:1px 0 var(--line);}
+.vp-evidence-note {color:var(--muted);max-width:75ch;}
+.vp-evidence-disclosure {border-top:1px solid var(--line);padding-top:14px;}
+.vp-evidence-disclosure summary {cursor:pointer;font-weight:600;}
+.vp-evidence-disclosure p {color:var(--muted);margin-top:12px;max-width:75ch;}
+.vp-evidence-links {display:flex;flex-wrap:wrap;gap:12px 24px;font-size:12px;line-height:16px;}
+.vp-road-evidence {display:grid;gap:12px;}
+.vp-road-evidence+.vp-road-evidence {margin-top:6px;}
+.vp-evidence-empty {background:#F4F6F3;border:1px solid var(--line);padding:20px;border-radius:8px;display:grid;gap:12px;}
+.vp-evidence-empty p {color:var(--muted);max-width:75ch;}
+.vp-evidence .vp-secondary {width:fit-content;cursor:pointer;min-height:44px;}
+.vp-evidence-limits {border-left:3px solid var(--teal);padding:4px 0 4px 20px;display:grid;gap:12px;}
+.vp-evidence-limits p {color:var(--muted);max-width:75ch;}
+@media(max-width:700px){.vp-evidence-heading {flex-direction:column;gap:12px;}.vp-evidence .vp-panel {padding:18px;}.vp-evidence-chip {flex-shrink:1;}.vp-evidence-chip p {left:0;right:auto;}.vp-evidence-nav {gap:12px 18px;}.vp-evidence-facts {gap:12px;flex-direction:column;}.vp-evidence-empty {padding:16px;}.vp-evidence table {font-size:12px;line-height:16px;}.vp-evidence th,.vp-evidence td {padding:12px;}.vp-evidence tbody th {max-width:130px;white-space:normal;}.vp-evidence tbody th:first-child {min-width:104px;}}
+.vp-evidence-chip {width:fit-content;}
+.vp-evidence thead th:first-child {position:sticky;left:0;z-index:1;box-shadow:1px 0 var(--line);}

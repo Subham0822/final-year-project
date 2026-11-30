@@ -4,6 +4,7 @@
 @import "../components/voltway/planner.css";
 @import "../components/voltway/options.css";
 @import "../components/voltway/details.css";
+@import "../components/voltway/evidence.css";
 
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
