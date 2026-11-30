@@ -58,7 +58,7 @@ export const Results = () => {
  <div className="vo-energy"><span>Energy: {known(route.energyEstimateKwh?.value) ? number(route.energyEstimateKwh?.value) + ' kWh' : 'Unknown'}{known(route.energyEstimateKwh?.low) && known(route.energyEstimateKwh?.high) ? ` (range ${number(route.energyEstimateKwh?.low)}–${number(route.energyEstimateKwh?.high)} kWh)` : ''}</span><SourceChip route={route} kind="energy"/></div>
  {physics && <p className={route.prediction?.basis === 'deterministic_demo' ? 'vo-fallback vo-amber' : 'vo-caption'}>{physics}</p>}
  <details className="vo-estimated"><summary>How this was estimated</summary><dl><div><dt>Provider’s estimate</dt><dd>{known(route.providerDriveMinutes) ? number(route.providerDriveMinutes) + ' min' : 'Unknown'}</dd></div><div><dt>Planned driving time</dt><dd>{known(route.totalDriveMinutes) ? number(route.totalDriveMinutes) + ' min' : 'Unknown'}</dd></div></dl>
- {timeBand && <p>Planned driving time applies a time-of-day adjustment to the provider’s estimate. This is a planning assumption, not live traffic. The numeric factor is not returned by the service.</p>}
+ {timeBand && <p>Planned driving time applies a traffic factor to the provider’s estimate. The factor is chosen from the departure hour and applied across the whole route. It is a planning assumption, not a measured or time-varying traffic forecast.</p>}
  <p>Energy bounds are shown with the energy estimate above. The reserve is shown under “Battery values and reserve” as your setting.</p></details>
  <button className="vp-primary vo-details" onClick={() => open(route)}>View stop-by-stop details</button>
  </article>
