@@ -28,7 +28,7 @@ export const Results = () => {
     const route = activeRoute;
     const feasible = routes.filter(r => r.feasible === true);
     const open = (r: Route) => { setSelectedRouteId(r.id); if (r.feasible === true)
-        void api.submitSelectionFeedback(recommendationId || r.recommendationId, r.id).catch(() => { }); navigate(`/route/${r.id}`); };
+        void api.submitSelectionFeedback(r.recommendationId || recommendationId || undefined, r.id).catch(() => { }); navigate(`/route/${r.id}`); };
     if (isLoading)
         return <div className="vp-options" aria-busy="true"><h1>Finding route options</h1><p role="status">The planner is finding routes. Please wait.</p><div className="vo-skeleton" aria-hidden="true"/><div className="vo-skeleton" aria-hidden="true"/></div>;
     if (error)
