@@ -58,8 +58,8 @@ Every estimate carries a chip with a visible category and source text. Each chip
 
 | Category | Source labels in the brief | Tooltip content |
 | --- | --- | --- |
-| Road | OSRM, Mapbox, approximate | Identify the actual routing source and whether the road route is approximate. |
-| Energy | physics, simulated, published | Explain whether the value comes from a physics model, simulation or a published source. Identify the source when available. |
+| Road | OSRM, Mapbox, approximate, approximate (saved OSRM geometry), mixed | Identify the actual routing source and whether the road route is approximate. |
+| Energy | physics, physics (fallback), simulated, simulated (experimental hybrid), mixed | Derive from all per-leg sources. Published energy appears only on the model-evidence page, never planner results. |
 | Price | published, assumed, unknown | Identify the published price or assumption; if unavailable, say that the price is unknown. |
 | Wait | published, assumed, unknown | Explain the wait source or assumption; if unavailable, say that the wait is unknown. |
 

@@ -42,6 +42,7 @@ export interface Station {
 }
 
 export interface Route {
+  sourceDescriptions?: {road: {label:string;tooltip:string};energy: {label:string;tooltip:string}};
   id: string;
   recommendationId?: string;
   feasible?: boolean;

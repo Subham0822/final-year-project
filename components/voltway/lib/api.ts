@@ -134,6 +134,10 @@ function mapRoute(
     weightedScore: option.weightedScore,
     objectives: option.objectives,
     roadLegs: option.roadLegs,
+    sourceDescriptions: {
+      road: sourceLabel("road", option.roadLegs, option.routeSource ?? option.roadProvenance?.source),
+      energy: sourceLabel("energy", option.roadLegs),
+    },
     energyEstimateKwh: option.energyEstimateKwh,
     waitEstimateMinutes: option.waitEstimateMinutes,
     chargingCostEstimateInr: option.chargingCostEstimateInr,
@@ -274,3 +278,15 @@ export const api = {
 };
 
 
+
+type Leg = {routeSource?:string;provenance?:{source?:string};energyEstimateKwh?:{source:string}};
+const road:Record<string,string>={osrm:'OSRM',mapbox:'Mapbox',heuristic:'approximate',frozen_osrm:'approximate (saved OSRM geometry)',mixed:'mixed'};
+const energy:Record<string,string>={physics:'physics',physics_fallback:'physics (fallback)',ridge_simulated:'simulated',hybrid_simulated:'simulated (experimental hybrid)'};
+export function sourceLabel(kind:'road'|'energy',legs:Leg[]|undefined,routeSource?:string) {
+  const labels=kind==='road'?road:energy;
+  const sources=legs?.map(l=>kind==='road'?l.routeSource??l.provenance?.source:l.energyEstimateKwh?.source)??[];
+  if(!sources.length && kind==='road') sources.push(routeSource);
+  const translated=sources.map(s=>s&&labels[s]?labels[s]:'unknown');
+  const unique=new Set(translated);
+  return {label:unique.size>1?'mixed':translated[0]??'unknown',tooltip:translated.map((label,i)=>`Leg ${i+1}: ${label}${sources[i]==='physics_fallback'?'; the trained model was not used here':''}`).join('. ')||'Source was not returned by the API.'};
+}
