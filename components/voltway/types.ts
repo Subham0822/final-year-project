@@ -13,6 +13,7 @@ export interface Station {
   name: string;
   location: Location;
   connectorType: string;
+  connectorTypes?: string[];
   speedKW: number;
   listedPowerKW?: number | null;
   isSynthetic?: boolean;
@@ -50,6 +51,7 @@ export interface Route {
   providerDriveMinutes?: number | null;
   providerEtaVersion?: number;
   totalDriveMinutes?: number;
+  totalChargingMinutes?: number;
   expectedArrivalAt?: string;
   simulationTimelinePasses?: number;
   prediction?: SimulationPrediction;

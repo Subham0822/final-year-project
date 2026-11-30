@@ -50,6 +50,7 @@ type BackendRouteOption = {
   providerDriveMinutes?: number | null;
   providerEtaVersion?: number;
   totalDriveMinutes?: number;
+  totalChargingMinutes?: number;
   roadLegs?: Route["roadLegs"];
   expectedArrivalAt?: string;
   simulationTimelinePasses?: number;
@@ -97,6 +98,7 @@ function mapStation(station: BackendStation, requestedConnector?: string): Stati
     id: station.id,
     name: station.name,
     location,
+    connectorTypes: station.connectorTypes ?? (station.connectorType ? [station.connectorType] : []),
     connectorType: station.connectorTypes?.find(connector => connector.toLowerCase() === requestedConnector?.trim().toLowerCase())
       || station.connectorType || "Unknown",
     speedKW: station.sourcePowerKw ?? station.speedKW ?? station.maxPowerKw ?? 0,
@@ -148,8 +150,9 @@ function mapRoute(
     providerDriveMinutes: option.providerDriveMinutes,
     providerEtaVersion: option.providerEtaVersion,
     totalDriveMinutes: option.totalDriveMinutes,
+    totalChargingMinutes: option.totalChargingMinutes,
     feasible,
-    approximateGeometry: option.routeSource === "heuristic" ||
+    approximateGeometry: option.routeSource === "heuristic" || option.routeSource === "frozen_osrm" ||
       option.roadProvenance?.geometryBasis === "approximate_waypoint_lines",
     recommendationId,
     name: option.label,

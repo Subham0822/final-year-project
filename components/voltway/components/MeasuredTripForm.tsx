@@ -48,12 +48,12 @@ export function MeasuredTripForm({ route, recommendationId }: { route: Route; re
     </label>
   );
   if (!recommendationId) return <section className="mt-6 rounded-lg border bg-white p-4">
-    <h3 className="mb-2 text-lg font-bold">Log a measured trip</h3>
+    <h3 className="mb-2 text-lg font-bold">Log a trip (pilot form)</h3>
     <p className="text-sm text-amber-800">Open the route results saved before departure to log this trip. A saved plan ID is required.</p>
   </section>;
 
   return <section className="mt-6 rounded-lg border bg-white p-4">
-    <h3 className="mb-2 text-lg font-bold">Log a measured trip</h3>
+    <h3 className="mb-2 text-lg font-bold">Log a trip (pilot form)</h3>
     <p className="mb-3 text-sm">Enter only actual readings after the trip. Do not enter names, phone numbers, number plates or exact home locations. Blank means unknown; enter 0 only when observed.</p>
     <p className="mb-3 text-xs">Selected route: {route.name}</p>
     <p className="mb-3 break-all text-xs">Saved plan ID: {recommendationId}</p>

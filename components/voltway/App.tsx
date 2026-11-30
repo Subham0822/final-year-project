@@ -7,6 +7,7 @@ import { Zap } from 'lucide-react';
 import { TripProvider, useTrip } from './context/TripContext';
 import { Sidebar } from './components/Sidebar';
 import { Home } from './pages/Home';
+import { Research } from './pages/Research';
 import { Results } from './pages/Results';
 import { RouteDetails } from './pages/RouteDetails';
 import { Analysis } from './pages/Analysis';
@@ -15,6 +16,14 @@ import { ServiceStatus } from './pages/ServiceStatus';
 import { OutcomeAnalytics } from './pages/OutcomeAnalytics';
 
 const Header = () => {
+  const headerRef = React.useRef<HTMLElement>(null);
+  React.useEffect(() => {
+    const header=headerRef.current;
+    if(!header) return;
+    const observer=new ResizeObserver(()=>document.documentElement.style.setProperty('--vp-header-height',`${header.getBoundingClientRect().height}px`));
+    observer.observe(header);
+    return ()=>observer.disconnect();
+  }, []);
   const { routes } = useTrip();
   const isSimulation = routes.some(route => route.planningMode === 'demo');
   const [health, setHealth] = React.useState('not checked');
@@ -32,6 +41,7 @@ const Header = () => {
   const getPageTitle = () => {
     const path = location.pathname;
     if (path === '/') return 'Trip Planner';
+    if (path === '/research') return 'Research tools';
     if (path === '/results') return 'Route Options';
     if (path.startsWith('/route/')) return 'Route Details';
     if (path === '/outcomes') return 'Trip Outcomes';
@@ -41,7 +51,7 @@ const Header = () => {
   };
 
   return (
-    <header className="vp-header">
+    <header ref={headerRef} className="vp-header">
       <span>{getPageTitle()}</span>
       {isSimulation && <span className="vp-simulation-label" role="status">Simulation</span>}
       <a href="/status" className="vp-health">Service health: {health}</a>
@@ -65,6 +75,7 @@ const AnimatedRoutes = () => {
         <Routes location={location}>
           <Route path="/" element={<Home />} />
           <Route path="/results" element={<Results />} />
+          <Route path="/research" element={<Research />} />
           <Route path="/route/:id" element={<RouteDetails />} />
           <Route path="/outcomes" element={<OutcomeAnalytics />} />
           <Route path="/analysis" element={<Analysis />} />
