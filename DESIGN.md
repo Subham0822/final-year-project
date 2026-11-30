@@ -1,0 +1,123 @@
+# VoltPath AI — Design rules
+
+Status: DESIGN.md and style tile approved. Trip Planner authorised 30 November 2026.
+Source: Subham Rakshit's brief in this conversation. These rules apply to every page.
+Product name: VoltPath AI. Rename all user-visible VoltWay text; internal components/voltway paths remain unchanged.
+
+## Palette — Teal Ink (decided)
+
+| Token | Value | Use |
+| --- | --- | --- |
+| Ink | #0E1B1A | Header, headings, primary text |
+| Teal | #0F766E | Buttons, links, selected route, key accents; the main accent |
+| Mint | #5EEAD4 | Accent on dark backgrounds only |
+| Page background | #F4F6F3 | Page canvas |
+| Surface | #FFFFFF | Cards and panels |
+| Border | #DCE3DF | Thin borders |
+| Muted text | #4B5A58 | Secondary text |
+| Amber / caution background | #B45309 / #FEF3C7 | Cautions and simulated tags |
+| Red / problem background | #B91C1C / #FEE2E2 | Real problems only, such as an infeasible route |
+| Green / safe background | #15803D / #DCFCE7 | Safe and OK states |
+
+- One main accent colour. Amber and red appear only when meaningful.
+- Mint appears only against a dark background, never as text on white or the pale page background.
+- Thin borders and very light shadows. No gradients or glowing shadows.
+- Text contrast is at least 4.5:1, including muted text, chips and tooltips.
+- Never rely on colour alone: add a text label. Icons supplement labels.
+- Unknown source chips use a neutral treatment, using muted text and the existing neutral background/border tokens.
+- Do not silently substitute palette values. Ask before changing this brief.
+
+## Fonts and typography
+
+All three families are free on Google Fonts:
+
+- Space Grotesk: headings and big numbers only. Fallback: "Space Grotesk", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif.
+- Inter: body, controls, labels and explanatory text. Fallback: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif.
+- JetBrains Mono: small data values such as actual IDs and coordinates. Fallback: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, system-ui, sans-serif.
+
+| Level | Size / line height | Weight | Family |
+| --- | --- | --- | --- |
+| Display | 56 / 60 px | Bold (700) | Space Grotesk |
+| H1 | 32 / 40 px | Bold (700) | Space Grotesk |
+| H2 | 24 / 32 px | Semibold (600) | Space Grotesk |
+| H3 | 18 / 26 px | Semibold (600) | Space Grotesk |
+| Body | 16 / 24 px | Regular (400) | Inter |
+| Small | 14 / 20 px | Regular (400) | Inter |
+| Caption | 12 / 16 px | Medium (500) | Inter; JetBrains Mono for small data values |
+
+- Never use text smaller than 12 px.
+- Enable tabular numerals so figures line up: font-variant-numeric: tabular-nums.
+- Use at most four or five size/weight styles per product page, selected from this scale.
+- Keep body lines under about 75 characters.
+- The style tile is a type-scale inventory, so it explicitly displays every defined level; this does not add styles to product pages.
+- Do not invent IDs or coordinates just to demonstrate the mono family. Its font name is sufficient in the style tile.
+
+## Source chips and estimate disclosure
+
+Every estimate carries a chip with a visible category and source text. Each chip has a tooltip explaining its source; expose the same information to keyboard focus and touch users.
+
+| Category | Source labels in the brief | Tooltip content |
+| --- | --- | --- |
+| Road | OSRM, Mapbox, approximate | Identify the actual routing source and whether the road route is approximate. |
+| Energy | physics, simulated, published | Explain whether the value comes from a physics model, simulation or a published source. Identify the source when available. |
+| Price | published, assumed, unknown | Identify the published price or assumption; if unavailable, say that the price is unknown. |
+| Wait | published, assumed, unknown | Explain the wait source or assumption; if unavailable, say that the wait is unknown. |
+
+- Simulated uses the amber tint and the word "simulated". Unknown uses neutral grey and the word "unknown".
+- Do not label a source as published, physics, OSRM or Mapbox without evidence from the API or the supplied data.
+- Chip specimens on the style tile are explicitly labelled examples of treatments, not provenance claims about a trip.
+- Missing road or energy provenance is an unresolved data requirement: report it before a result screen is implemented; do not guess a category or change planner behaviour.
+
+## Content rules — non-negotiable
+
+- Use real data, not lorem ipsum or invented numbers.
+- Subham supplied this reference example: Bhopal to Jaipur; 590 km; 9h 49m; 1 charging stop; lowest arrival charge 21.1%; energy 90.7 kWh, range 81.7 to 99.8; charging cost Unknown; wait Unknown.
+- Those values are user-supplied reference content, not a fresh API response. No road or energy provenance was supplied with them. Do not infer their sources or service health.
+- Show missing values as "Unknown". Never fill them with a guess, zero or a fake score.
+- Do not describe results using the words "validated", "accurate" or "accuracy".
+- Scores, when available, must be relative, such as "best of 4 options"; never use an absolute score out of 100. A relative statement also needs evidence of the option count and comparison.
+- Show each fact once. Avoid repeated sentences or duplicate metrics.
+- No warning icon that contradicts a safe state.
+- A status indicator reflects real service health. Never hard-code "Connected". If health cannot be checked, state that it is unknown or not checked, without suggesting an outage.
+- Any design needing a field the API does not return must be raised with Subham instead of being populated with invented data.
+
+## Layout and states
+
+- Support 1440x900, 1920x1080 and phone widths.
+- Design loading, error and empty states for every page, including narrow layouts.
+- Loading communicates the operation in progress without inventing progress percentages or timing.
+- Empty states explain what is missing and provide a relevant next action.
+- Errors describe actual problems and provide an appropriate recovery action. Keep unknown information distinct from a real failure.
+- Use visible labels, accessible tooltips and clear hierarchy across all widths.
+
+## Tools, implementation and approval gates
+
+1. Use Google Stitch through its connected service to design screens. Stitch produces designs only.
+2. First deliver this DESIGN.md and one style tile showing palette swatches, the full type scale, a button, a card and source-chip specimens.
+3. The style tile is approved. Implement only the authorised Trip Planner page on ui/redesign.
+4. After approval, work one page at a time, beginning with the Trip Planner only when its page brief arrives.
+5. Implement approved designs in the existing Next.js and Tailwind frontend, components/voltway/, using existing components and the real planner API.
+6. Frontend only. Do not alter planner, routing or model behaviour.
+7. Preserve the existing 27 frontend tests and TypeScript check. Run the appropriate checks when implementation begins; documentation and a Stitch-only tile do not modify frontend behaviour.
+8. Self-review Trip Planner at 1440x900, 1920x1080 and phone width. Screenshot approval is not required for this page. Wait for the next page brief before proceeding.
+9. VoltPath AI rename is approved. Ask before further changes to the brief.
+
+## Current handoff notes
+
+- Frontend located at /Users/subhamrakshit/Desktop/coding/final-year-project/backend. Implementation uses an isolated ui/redesign worktree. API provenance inspected in source; live planner services were unavailable during UI checks.
+- Source-chip labels on the style tile are component specimens. The tile contains no live service-health claim.
+- Palette, fonts, DESIGN.md and style tile are approved. Trip Planner uses self-review; later pages require their own brief.
+- Stitch project: projects/79852607769598152; reviewed screen: projects/79852607769598152/screens/260f6031dc12460cbc9bc8ebe0232dbc. The exported style-tile preview includes small tooltip wrapping/alignment corrections because the Stitch export did not retain the requested fixes. This is a review artifact, not application frontend implementation.
+- Calculated text contrast ratios: Ink/page 16.23:1; muted/page 6.66:1; white/teal 5.47:1; mint/Ink 11.93:1; amber/caution background 4.51:1; red/problem background 5.30:1; green/safe background 4.57:1. Preserve the specified pairs; amber has little margin above the requirement.
+
+## Approved source mapping — 30 November 2026
+
+Road: `osrm` → OSRM; `mapbox` → Mapbox; `heuristic` → approximate; `frozen_osrm` → approximate (saved OSRM geometry); `mixed` → mixed, with each leg in the tooltip. Read routeSource/roadProvenance and roadLegs.
+
+Energy: `physics` → physics; `physics_fallback` → physics (fallback), explaining that the trained model was not used; `ridge_simulated` → simulated; `hybrid_simulated` → simulated (experimental hybrid). Derive the whole-route label from all per-leg energyEstimateKwh.source values, never the first-leg aggregate. Differing sources → mixed with each leg in the tooltip. Missing source → unknown. prediction fields appear only in tooltips. No invented provenance. Published energy is restricted to road-test comparison figures on the model-evidence page, never planner results.
+
+Vehicle cards: generic CCS2 defaults to assumed 75 kWh, 6.5 km/kWh and 200 kW. Tata profiles show unpublished usable battery and maximum DC acceptance as Unknown. Selecting one clears these two inputs and requires positive user inputs, or explicit Use generic assumptions (75 kWh, 200 kW), tagged assumed in fields and overview. Advertised pack capacity and reference charger power are not substitutes. No published efficiency exists in these profiles; derived consumption is a planning assumption, not a published efficiency. Retain an explicitly labelled generic efficiency assumption until edited.
+
+Price API: stops[].costBasis (posted_quote, user_assumption, unknown, simulated, no_charging), chargingCost, pricePerKwh, postedQuote; route chargingCostEstimateInr.source/value/low/high/as_of and totalChargingCost. Wait API: stops[].waitBasis (user_assumption, unknown, simulated, no_charging), waitMinutes; route waitEstimateMinutes.source/value/low/high/as_of and totalWaitMinutes. Aggregate sources can be mixed. No published wait basis exists. Mapping of Price/Wait chips awaits page 2; preserve these actual values.
+
+Trip Planner Stitch design: projects/79852607769598152/screens/3f1f9fdb744045c3853aa41f22cd3ead (30 November 2026), followed by a correction pass removing invented values. Implementation follows the two-column form/overview layout and exact approved tokens rather than generated extraneous content.
