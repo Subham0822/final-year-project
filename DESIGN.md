@@ -1,6 +1,6 @@
 # VoltPath AI — Design rules
 
-Status: DESIGN.md and style tile approved. Trip Planner authorised 30 November 2026.
+Status: DESIGN.md and style tile approved. Trip Planner and Route Options authorised 30 November 2026.
 Source: Subham Rakshit's brief in this conversation. These rules apply to every page.
 Product name: VoltPath AI. Rename all user-visible VoltWay text; internal components/voltway paths remain unchanged.
 
@@ -60,8 +60,8 @@ Every estimate carries a chip with a visible category and source text. Each chip
 | --- | --- | --- |
 | Road | OSRM, Mapbox, approximate, approximate (saved OSRM geometry), mixed | Identify the actual routing source and whether the road route is approximate. |
 | Energy | physics, physics (fallback), simulated, simulated (experimental hybrid), mixed | Derive from all per-leg sources. Published energy appears only on the model-evidence page, never planner results. |
-| Price | published, assumed, unknown | Identify the published price or assumption; if unavailable, say that the price is unknown. |
-| Wait | published, assumed, unknown | Explain the wait source or assumption; if unavailable, say that the wait is unknown. |
+| Price | published, assumed, unknown, simulated, none needed, mixed | Identify the published price or assumption; if unavailable, say that the price is unknown. |
+| Wait | assumed, unknown, simulated, none needed, mixed | Explain the wait source or assumption; if unavailable, say that the wait is unknown. |
 
 - Simulated uses the amber tint and the word "simulated". Unknown uses neutral grey and the word "unknown".
 - Do not label a source as published, physics, OSRM or Mapbox without evidence from the API or the supplied data.
@@ -94,7 +94,7 @@ Every estimate carries a chip with a visible category and source text. Each chip
 
 1. Use Google Stitch through its connected service to design screens. Stitch produces designs only.
 2. First deliver this DESIGN.md and one style tile showing palette swatches, the full type scale, a button, a card and source-chip specimens.
-3. The style tile is approved. Implement only the authorised Trip Planner page on ui/redesign.
+3. The style tile is approved. Implement the authorised Trip Planner and Route Options pages on ui/redesign.
 4. After approval, work one page at a time, beginning with the Trip Planner only when its page brief arrives.
 5. Implement approved designs in the existing Next.js and Tailwind frontend, components/voltway/, using existing components and the real planner API.
 6. Frontend only. Do not alter planner, routing or model behaviour.
@@ -118,9 +118,23 @@ Energy: `physics` → physics; `physics_fallback` → physics (fallback), explai
 
 Vehicle cards: generic CCS2 defaults to assumed 75 kWh, 6.5 km/kWh and 200 kW. Tata profiles show unpublished usable battery and maximum DC acceptance as Unknown. Selecting one clears these two inputs and requires positive user inputs, or explicit Use generic assumptions (75 kWh, 200 kW), tagged assumed in fields and overview. Advertised pack capacity and reference charger power are not substitutes. No published efficiency exists in these profiles; derived consumption is a planning assumption, not a published efficiency. Retain an explicitly labelled generic efficiency assumption until edited.
 
-Price API: stops[].costBasis (posted_quote, user_assumption, unknown, simulated, no_charging), chargingCost, pricePerKwh, postedQuote; route chargingCostEstimateInr.source/value/low/high/as_of and totalChargingCost. Wait API: stops[].waitBasis (user_assumption, unknown, simulated, no_charging), waitMinutes; route waitEstimateMinutes.source/value/low/high/as_of and totalWaitMinutes. Aggregate sources can be mixed. No published wait basis exists. Mapping of Price/Wait chips awaits page 2; preserve these actual values.
+Price API: stops[].costBasis (posted_quote, user_assumption, unknown, simulated, no_charging), chargingCost, pricePerKwh, postedQuote; route chargingCostEstimateInr.source/value/low/high/as_of and totalChargingCost. Wait API: stops[].waitBasis (user_assumption, unknown, simulated, no_charging), waitMinutes; route waitEstimateMinutes.source/value/low/high/as_of and totalWaitMinutes. Aggregate sources can be mixed. No published wait basis exists. Route Options maps these values; published is allowed only for posted price quotes, never wait.
 
 Trip Planner Stitch design: projects/79852607769598152/screens/3f1f9fdb744045c3853aa41f22cd3ead (30 November 2026), followed by a correction pass removing invented values. Implementation follows the two-column form/overview layout and exact approved tokens rather than generated extraneous content.
 
 ## Trip Planner follow-up — 30 November 2026
 The existing demo action is labelled **Run simulation**. Keep its helper explaining simulated charging price and wait. Results returned with planningMode=demo carry a persistent amber **Simulation** label across Route Options, Route Details, Trip Outcomes and Trip Insights, including restored trips. The label clears when a normal-mode result replaces the simulation. Trip Overview shows usable battery value and its assumption tag, or Unknown.
+
+
+## Route Options — 30 November 2026
+Stitch screen: projects/79852607769598152/screens/586c3ab2d80d4b90bf43d76e43e572bc. Follow its two-column hero/map and compact alternatives layout, preserving the exact approved palette/type scale instead of generated token variants. Discard the generated Kota Hub name and engine identifier: these were not supplied by the API.
+
+Starting charge and reserve come only from the saved request (route.plan.startingSoc and route.plan.reserveSoc), labelled “Starting charge (your input)” and “Reserve (your setting)”. No defaults. Stop arrival uses stops[].expectedArrivalAt, formatted in India time, or Unknown; never calculate timestamps in the frontend.
+
+OSRM can report geometryBasis=approximate_waypoint_lines even when routeSource=osrm. Show the approximate geometry banner for this condition as well as heuristic/frozen_osrm and any approximate leg. Keep mode disclosure visible while scrolling. Simulation price/wait labels do not imply that physics energy is simulated.
+
+Display drive + charging excluding wait using returned totalDriveMinutes + totalChargingMinutes. Unknown components remain Unknown. Do not substitute totalTravelMinutes, which includes wait and may be null. The numeric time-of-day multiplier is not in the route response; do not hard-code 1.35. When etaBasis=time_band_assumption_v1, explain the time-of-day planning assumption without a numeric factor and show providerDriveMinutes beside totalDriveMinutes.
+
+Use prediction.reason only when returned; translate recognized reasons without inventing one. For the saved launcher normal run, reason=disabled means the trained model is disabled for that run. A missing reason produces the physics fact only. Road/energy chips aggregate all legs; price/wait aggregate all stops. Posted-price details include URL and effective/expiry dates. No published wait or energy chips.
+
+Charger data credit text is provisional, held in lib/dataSources.ts pending the manager’s wording/licence links. Leaflet keeps its OpenStreetMap attribution. Feedback and measured-trip forms move intact to /research, outside main navigation; pilot cancellation remains stated. Route Details is not redesigned in this step.
