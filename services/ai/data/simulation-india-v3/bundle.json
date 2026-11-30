@@ -3,7 +3,7 @@
   "hashes": {
     "coefficients.json": "1e741f6edfe0f08068a2a733996f2a902e5188840cd6a1fde82fcfc9af3570d2",
     "evaluation.json": "824c9eed880fb3fa4901d97e389a7a7c825422255cd455904b14ed4cda24bf9d",
-    "station_catalog": "ea79feebf87c051542698e44ea8b7225976513ce38d553eaad35ae5fcb876989"
+    "station_catalog": "9050773737c852f3322fd0b9d0c3040a1c0360c41ad199617d2953c4b01fea0b"
   },
   "schema": "india-simulation-v3",
   "simulation_only": true,

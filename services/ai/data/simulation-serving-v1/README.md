@@ -1,7 +1,7 @@
 # Optional Simulation serving release
 
 This folder contains the serving files copied unchanged from the reviewed
-`/Users/subhamrakshit/voltpath-ml-phase-artifacts` release on 29 November 2026.
+`/path/to/voltpath-ml-phase-artifacts` release on 29 November 2026.
 It does not contain training candidates or datasets. Normal route planning uses
 the checked-in regional release in `../simulation-india-v3/`; this bundle is
 loaded only when Simulation inference is explicitly enabled.

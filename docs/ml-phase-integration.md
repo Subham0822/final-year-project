@@ -49,7 +49,7 @@ The median wait is zero and misses every positive validation wait. Runtime expos
 
 ## Artifact storage and reproducibility
 
-New artifacts are stored outside tracked source at `/Users/subhamrakshit/voltpath-ml-phase-artifacts`. Original designated datasets and packages were not overwritten. The bundle is not enabled in running services by this change. No packages were installed.
+New artifacts are stored outside tracked source at `/path/to/voltpath-ml-phase-artifacts`. Original designated datasets and packages were not overwritten. The bundle is not enabled in running services by this change. No packages were installed.
 
 | Artifact | SHA-256 |
 | --- | --- |
@@ -62,8 +62,8 @@ Reproduce training into a NEW output directory, with existing data only (do not 
 
 ```sh
 python3 -B -m services.ai.simulation.evaluation \
-  --v2 /Users/subhamrakshit/voltpath-ml-provenance-integration/.voltpath/india-simulation-v2 \
-  --v1 /Users/subhamrakshit/voltpath-simulation-ml/.voltpath/india-simulation-20261129 \
+  --v2 /path/to/voltpath-ml-provenance-integration/.voltpath/india-simulation-v2 \
+  --v1 /path/to/voltpath-simulation-ml/.voltpath/india-simulation-20261129 \
   --output /path/to/new-model-release
 ```
 
@@ -74,7 +74,7 @@ Offline inference, with no API/provider call:
 ```sh
 python3 -B - <<'PY'
 from services.ai.simulation.inference import load_bundle
-p = load_bundle('/Users/subhamrakshit/voltpath-ml-phase-artifacts')
+p = load_bundle('/path/to/voltpath-ml-phase-artifacts')
 leg = p.metadata['support']['directed_legs'][0]
 row = leg | dict(vehicle_id='tata-nexon-ev-45-india', hour_ist=18,
                  weekend=False, rain_scenario=False, ambient_c=30,
@@ -106,7 +106,7 @@ The additive request schema is in `docs/openapi.gateway.json`, including a full 
 
 This is an excerpt; origin, destination and vehicle fields are still required. Runtime vehicle assumptions require one of 40/42/44 usable kWh, 150 Wh/km nominal consumption, 60 kW vehicle input cap, CCS2 and 15% reserve. The supplied HVAC value must match the documented synthetic scenario formula. Unsupported context falls back rather than generalizing silently.
 
-Server opt-in requires both `VOLTPATH_ENABLE_SIMULATION_INFERENCE=1` and `VOLTPATH_SIMULATION_BUNDLE=/Users/subhamrakshit/voltpath-ml-phase-artifacts` in the routing process environment. These are instructions for an intentional simulation run, not configuration changed by this implementation. No service was started or restarted.
+Server opt-in requires both `VOLTPATH_ENABLE_SIMULATION_INFERENCE=1` and `VOLTPATH_SIMULATION_BUNDLE=/path/to/voltpath-ml-phase-artifacts` in the routing process environment. These are instructions for an intentional simulation run, not configuration changed by this implementation. No service was started or restarted.
 
 Response `prediction` includes schema/model version, simulation flag, source, creation timestamp, requested inputs, canonical metadata digest and energy basis. `bundleSha256` is the adapter's canonical metadata digest; the raw manifest file digest is separately listed above. Accepted routes carry expected arrival/departure timestamps on legs/stops and `simulationTimelinePasses`; provider ETA remains separate. Fallback uses `basis: deterministic_demo` with a reason such as `deadline`, `unsupported_road_leg` or `bundle_unavailable`. Normal requests omit this experimental object.
 
@@ -125,7 +125,7 @@ All executed checks used a network-denied sandbox. The combined worktree passed:
 Commands from repository root:
 
 ```sh
-sandbox-exec -p '(version 1) (allow default) (deny network*)' env PYTHONDONTWRITEBYTECODE=1 VOLTPATH_VERIFIED_BUNDLE=/Users/subhamrakshit/voltpath-ml-phase-artifacts python3 -m pytest -q -p no:cacheprovider services/platform/tests services/ai/tests tests --deselect=services/ai/tests/test_india_simulation.py::IndiaSimulationTest::test_validator_rejects_rehashed_split_or_label_drift
+sandbox-exec -p '(version 1) (allow default) (deny network*)' env PYTHONDONTWRITEBYTECODE=1 VOLTPATH_VERIFIED_BUNDLE=/path/to/voltpath-ml-phase-artifacts python3 -m pytest -q -p no:cacheprovider services/platform/tests services/ai/tests tests --deselect=services/ai/tests/test_india_simulation.py::IndiaSimulationTest::test_validator_rejects_rehashed_split_or_label_drift
 sandbox-exec -p '(version 1) (allow default) (deny network*)' env PYTHONDONTWRITEBYTECODE=1 python3 -m scripts.check_multistop
 sandbox-exec -p '(version 1) (allow default) (deny network*)' node --experimental-strip-types --test tests/*.test.mjs
 sandbox-exec -p '(version 1) (allow default) (deny network*)' node_modules/.bin/tsc --noEmit --incremental false
@@ -133,7 +133,7 @@ sandbox-exec -p '(version 1) (allow default) (deny network*)' node_modules/.bin/
 
 Actual-bundle road-fixture smoke at 05:00 versus 18:00 converged in two passes, with 144 versus 164 modeled driving minutes, the same 141.6333 raw provider minutes, and 18.02% versus 19.78% minimum modeled SOC. Predicted modeled free-slot probability at the selected stop changed from 0.5835 to 0.1939. This demonstrates time-dependent mechanics on existing simulated inputs, not field forecasting skill. Timed preloaded-predictor fixture calls were 17.72/6.94 ms; separate local cold loading was 742.35 ms. A cold request can exceed the 250 ms incremental budget and fall back; its one in-flight load is cached for later requests. Native calls cannot be forcibly interrupted mid-call, so this is a soft deadline rather than a hard latency guarantee.
 
-Wren independently replayed the validation drive/energy/availability predictions and matched the saved MAE/Brier values to 1e-12. No additional exposed-test scoring or training occurred during integration review. Evidence is saved at `/Users/subhamrakshit/voltpath-ml-phase-integration-evidence-2026-11-29.json`.
+Wren independently replayed the validation drive/energy/availability predictions and matched the saved MAE/Brier values to 1e-12. No additional exposed-test scoring or training occurred during integration review. Evidence is saved at `/path/to/voltpath-ml-phase-integration-evidence-2026-11-29.json`.
 
 ## Limitations and provenance
 

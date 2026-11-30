@@ -540,9 +540,9 @@ export const Results = () => {
             {routeStatus(selectedRoute)} · Map preview only
           </div>
         )}
-        {frozenRoads && selectedRoute?.feasible === true && (
+        {selectedRoute?.approximateGeometry && selectedRoute.feasible === true && (
           <div className="absolute top-4 left-4 z-[1000] rounded bg-white px-3 py-2 text-sm font-semibold text-slate-800 shadow">
-            Approximate simulation map
+            Approximate geometry · not a verified road trace
           </div>
         )}
         <MapContainer 
@@ -564,7 +564,7 @@ export const Results = () => {
                      <Polyline 
                         positions={r.path.map(p => [p.lat, p.lng])} 
                         color="#94a3b8"
-                        dashArray={usesFrozenRoads(r) ? "8 10" : undefined}
+                        dashArray={r.approximateGeometry ? "8 10" : undefined}
                         weight={4}
                         opacity={0.5}
                         lineJoin="round"
@@ -586,7 +586,7 @@ export const Results = () => {
                   key={`glow-${selectedRoute.id}`}
                   positions={selectedRoute.path.map(p => [p.lat, p.lng])} 
                   color={selectedRoute.feasible === true ? "#2563eb" : "#b91c1c"}
-                  dashArray={frozenRoads || selectedRoute.feasible !== true ? "8 10" : undefined}
+                  dashArray={selectedRoute.approximateGeometry || selectedRoute.feasible !== true ? "8 10" : undefined}
                   weight={10}
                   opacity={0.2}
                   lineJoin="round"
@@ -596,7 +596,7 @@ export const Results = () => {
                   key={`route-${selectedRoute.id}`}
                   positions={selectedRoute.path.map(p => [p.lat, p.lng])} 
                   color={selectedRoute.feasible === true ? "#2563eb" : "#b91c1c"}
-                  dashArray={frozenRoads || selectedRoute.feasible !== true ? "8 10" : undefined}
+                  dashArray={selectedRoute.approximateGeometry || selectedRoute.feasible !== true ? "8 10" : undefined}
                   weight={5}
                   opacity={0.95}
                   lineJoin="round"
