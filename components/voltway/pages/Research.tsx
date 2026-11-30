@@ -5,7 +5,7 @@ import type { Route } from '../types';
 import { api } from '../lib/api';
 import { getObservation, legMeasurements } from '../lib/observation';
 import { MeasuredTripForm } from '../components/MeasuredTripForm';
-import { LoadingOverlay } from '../components/LoadingIndicator';
+import '../research.css';
 const emptyFeedback = { actualTravelMinutes: '', actualChargingCost: '', actualWaitMinutes: '',
     actualDistanceKm: '', actualChargingStops: '', notes: '', satisfactionScore: '', completed: false };
 function LegMeasurements({ route, disabled }: {
@@ -65,7 +65,7 @@ export const Research = () => {
         setFeedbackSuccess(false);
         try {
             await api.submitOutcomeFeedback({
-                recommendationId: recommendationId || routes.find((r) => r.id === selectedRouteId)?.recommendationId || '',
+                recommendationId: selectedRoute?.recommendationId || recommendationId || routes.find((r) => r.id === selectedRouteId)?.recommendationId || '',
                 routeId: selectedRouteId,
                 completed: feedback.completed,
                 satisfactionScore: feedback.satisfactionScore ? Number(feedback.satisfactionScore) : undefined,
@@ -86,12 +86,18 @@ export const Research = () => {
             setFeedbackSubmitting(false);
         }
     };
-    return <div className="vp-options vp-research"><h1>Log a trip (pilot form)</h1>
-    <p>The 20-trip pilot was canceled before any participant trips.</p>
+    return <div className="vp-options vp-research">
+    <header className="vr-heading"><p className="vr-eyebrow">OPTIONAL RESEARCH</p><h1>Research tools</h1>
+      <p>Share trip feedback or record observations against a saved plan.</p>
+      <Link to="/results">← Back to Route Options</Link></header>
+    <aside className="vr-pilot" aria-label="Pilot status"><h2>Pilot cancelled · not executed</h2>
+      <p>The planned 20-trip pilot was cancelled before any participant trips. These forms remain available for future research.</p>
+      <p>Saving a record does not establish measured model performance. Only real observations with their provenance, eligibility checks and review can support a comparison.</p></aside>
+    {selectedRoute?.feasible === true && selectedRoute.planningMode !== "demo" && <nav className="vr-jump" aria-label="Research forms"><a href="#trip-feedback">Trip feedback</a><a href="#pilot-form">Log a trip (pilot form)</a></nav>}
     {(!selectedRoute || selectedRoute.feasible !== true || selectedRoute.planningMode === 'demo') && <p>Plan and select a feasible normal-mode trip to use these forms. <Link to="/">Open Trip Planner</Link></p>}
-          {selectedRoute?.feasible === true && selectedRoute.planningMode !== "demo" && <div className="mt-6 p-4 bg-white border border-slate-200 rounded-lg shadow-sm">
-            <h3 className="mb-3 text-lg font-bold text-slate-900">Trip feedback</h3>
-            <form onSubmit={handleFeedbackSubmit}>
+          {selectedRoute?.feasible === true && selectedRoute.planningMode !== "demo" && <section id="trip-feedback" className="vr-card" aria-labelledby="feedback-title">
+            <h2 id="feedback-title">Trip feedback</h2><p>All readings are optional. Leave unknown values blank; enter zero only when observed. Do not include personal details in notes.</p>
+            <form onSubmit={handleFeedbackSubmit} aria-busy={feedbackSubmitting}>
               <div className="mb-4">
                 <label htmlFor="research-travel-minutes" className="block text-sm font-medium text-slate-700 mb-2">Actual Travel Time (minutes)</label>
                 <input id="research-travel-minutes" type="number" min="0" step="any" value={feedback.actualTravelMinutes} onChange={(e) => setFeedback(prev => ({ ...prev, actualTravelMinutes: e.target.value }))} className="w-full px-3 py-2 border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500" disabled={feedbackSubmitting}/>
@@ -121,12 +127,12 @@ export const Research = () => {
               {!!selectedRoute.roadLegs?.length &&
                 <LegMeasurements key={`${recommendationId}:${selectedRoute.id}`} route={selectedRoute} disabled={feedbackSubmitting}/>}
               {feedbackSubmitting && (<div className="flex items-center justify-center">
-                  <LoadingOverlay message="Submitting..."/>
+                  <p role="status">Submitting feedback…</p>
                 </div>)}
-              {!feedbackSubmitting && feedbackSuccess && (<div className="mt-3 p-3 bg-green-50 border border-green-200 rounded-md text-sm text-green-800">
+              {!feedbackSubmitting && feedbackSuccess && (<div role="status" className="vr-success">
                   Feedback submitted successfully! Thank you for helping us improve.
                 </div>)}
-              {!feedbackSubmitting && feedbackError && (<div className="mt-3 p-3 bg-red-50 border border-red-200 rounded-md text-sm text-red-800">
+              {!feedbackSubmitting && feedbackError && (<div role="alert" className="vr-error">
                   {feedbackError}
                 </div>)}
               <div className="mt-4">
@@ -135,11 +141,8 @@ export const Research = () => {
                 </button>
               </div>
             </form>
-          </div>}
+          </section>}
           {selectedRoute?.feasible === true && selectedRoute.planningMode !== "demo" && (<>
-              <p className="mt-4 text-sm text-slate-600">
-                The form remains available for future research.
-              </p>
               <MeasuredTripForm key={`${selectedRoute.recommendationId || recommendationId}:${selectedRoute.id}`} route={selectedRoute} recommendationId={selectedRoute.recommendationId || recommendationId || undefined}/>
             </>)}</div>;
 };

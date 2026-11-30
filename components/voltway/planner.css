@@ -78,3 +78,5 @@
 /* Keep mode visible while scrolling any result screen, including restored trips. */
 .vp-header {position:sticky;top:0;z-index:50;}
 .vp-simulation-label {display:inline-flex;align-items:center;padding:4px 10px;border:1px solid #B45309;border-radius:6px;background:#FEF3C7;color:#B45309;font-size:14px;font-weight:600;line-height:20px;}
+
+.vp-secondary-tools{padding:24px;font:400 12px/16px Inter,system-ui,sans-serif;color:#DCE3DF}.vp-secondary-tools a{color:#5EEAD4;text-decoration:underline;font-size:14px;line-height:20px}.vp-secondary-tools p{margin-top:6px}.vp-secondary-tools a:focus-visible{outline:3px solid #5EEAD4;outline-offset:3px}@media(max-width:767px){.vp-secondary-tools{padding:12px 20px}.vp-secondary-tools p{display:none}}

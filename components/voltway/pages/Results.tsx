@@ -82,6 +82,6 @@ export const Results = () => {
  </article>)}</section>}
  </div>
  <div className="vo-map-column"><OptionsMap key={`${route.id}:${view}`} route={route} routes={routes}/></div>
- </div><footer className="vo-sources">{DATA_SOURCES.text}</footer>
+ </div><footer className="vo-sources">{DATA_SOURCES.text}<p className="vr-secondary-link"><Link to="/research">Research tools: trip feedback and pilot form →</Link></p></footer>
  </div>;
 };

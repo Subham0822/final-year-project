@@ -47,17 +47,17 @@ export function MeasuredTripForm({ route, recommendationId }: { route: Route; re
         className="mt-1 block w-full rounded border p-2" disabled={saving} />
     </label>
   );
-  if (!recommendationId) return <section className="mt-6 rounded-lg border bg-white p-4">
-    <h3 className="mb-2 text-lg font-bold">Log a trip (pilot form)</h3>
+  if (!recommendationId) return <section id="pilot-form" className="vr-card" aria-labelledby="pilot-title">
+    <h2 id="pilot-title">Log a trip (pilot form)</h2>
     <p className="text-sm text-amber-800">Open the route results saved before departure to log this trip. A saved plan ID is required.</p>
   </section>;
 
-  return <section className="mt-6 rounded-lg border bg-white p-4">
-    <h3 className="mb-2 text-lg font-bold">Log a trip (pilot form)</h3>
+  return <section id="pilot-form" className="vr-card" aria-labelledby="pilot-title">
+    <h2 id="pilot-title">Log a trip (pilot form)</h2>
     <p className="mb-3 text-sm">Enter only actual readings after the trip. Do not enter names, phone numbers, number plates or exact home locations. Blank means unknown; enter 0 only when observed.</p>
     <p className="mb-3 text-xs">Selected route: {route.name}</p>
     <p className="mb-3 break-all text-xs">Saved plan ID: {recommendationId}</p>
-    <form onSubmit={submit} className="grid gap-3">
+    <form onSubmit={submit} aria-busy={saving} className="grid gap-3">
       <label className="text-sm">Vehicle model and trim
         <select name="vehicleModel" required defaultValue="" className="mt-1 block w-full rounded border p-2" disabled={saving}>
           <option value="" disabled>Select your vehicle</option>
@@ -101,7 +101,7 @@ export function MeasuredTripForm({ route, recommendationId }: { route: Route; re
       <div className="grid gap-2 sm:grid-cols-2">{field('chargingStartedAt', 'Charging start (India time)', false, 'datetime-local')}{field('chargingEndedAt', 'Charging end (India time)', false, 'datetime-local')}{field('energyAddedKwh', 'Energy added (kWh)')}{field('waitMinutes', 'Wait (minutes)')}{field('amountPaidInr', 'Amount paid (₹)')}</div>
       <p className="text-sm text-amber-800">You can save a trip with missing pilot readings. It will be excluded from the pilot tally.</p>
       <label className="text-sm"><input name="consent" type="checkbox" required disabled={saving} /> I consent to store these trip readings for model evaluation.</label>
-      <button type="submit" disabled={saving} className="rounded bg-blue-600 p-2 font-semibold text-white">{saving ? 'Saving…' : 'Save measured trip'}</button>
+      <button type="submit" disabled={saving} className="rounded bg-blue-600 p-2 font-semibold text-white">{saving ? 'Saving…' : 'Save trip record'}</button>
       {message && <p role="status" className="break-words text-sm">{message}</p>}
     </form>
   </section>;
