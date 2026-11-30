@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTrip } from '../context/TripContext';
 import type { Route } from '../types';
@@ -7,7 +7,7 @@ import { SourceChip } from '../components/SourceChip';
 import { RouteBatteryChart } from '../components/RouteBatteryChart';
 import { OptionsMap } from '../components/OptionsMap';
 import { DATA_SOURCES } from '../lib/dataSources';
-import { approximate, driveAndCharge, known, minutes, number, physicsNotice, preference } from '../lib/resultPresentation';
+import { approximate, comparisonMetrics, driveAndCharge, known, minutes, number, physicsNotice, preference } from '../lib/resultPresentation';
 function Metric({ label, value, route, kind }: {
     label: string;
     value: React.ReactNode;
@@ -20,6 +20,11 @@ export const Results = () => {
     const { routes, activeRoute, isLoading, error, hasSearched, setSelectedRouteId, recommendationId } = useTrip();
     const navigate = useNavigate();
     const [view, setView] = useState<'list' | 'map'>('list');
+    const [comparing, setComparing] = useState(false);
+    const compareButton = useRef<HTMLButtonElement>(null);
+    const compareHeading = useRef<HTMLHeadingElement>(null);
+    useEffect(() => { if (comparing) { compareHeading.current?.focus({ preventScroll: true }); compareHeading.current?.scrollIntoView({ block: 'center' }); } }, [comparing]);
+    const closeComparison = () => { setComparing(false); compareButton.current?.focus(); };
     const route = activeRoute;
     const feasible = routes.filter(r => r.feasible === true);
     const open = (r: Route) => { setSelectedRouteId(r.id); if (r.feasible === true)
@@ -34,13 +39,20 @@ export const Results = () => {
     const physics = physicsNotice(route);
     const timeBand = route.roadProvenance?.etaBasis === 'time_band_assumption_v1' || route.roadLegs?.some(l => l.provenance?.etaBasis === 'time_band_assumption_v1');
     return <div className="vp-options">
- <div className="vo-title"><div><h1>Route Options</h1><p>{route.plan?.origin.label || 'Starting location'} → {route.plan?.destination.label || 'Destination'}</p></div><Link to="/" className="vp-secondary">Edit trip</Link></div>
+ <div className="vo-title"><div><h1>Route Options</h1><p>{route.plan?.origin.label || 'Starting location'} → {route.plan?.destination.label || 'Destination'}</p></div><div className="vo-title-actions">{routes.length > 1 && <button ref={compareButton} className="vp-secondary" aria-expanded={comparing} aria-controls="route-comparison" onClick={() => comparing ? closeComparison() : setComparing(true)}>{comparing ? "Close comparison" : "Compare routes"}</button>}<Link to="/" className="vp-secondary">Edit trip</Link></div></div>
  <section className={`vo-mode ${route.planningMode === 'demo' || approximate(route) ? 'vo-amber' : ''}`} aria-label="Result mode">
  <p>{route.planningMode === 'demo' ? 'Simulation — price and wait are simulated.' : route.planningMode === 'normal' ? 'Normal mode — prices and waits use returned quotes or your assumptions; missing values remain Unknown.' : 'Planning mode was not returned.'}</p>
  {approximate(route) && <p>This route uses approximate road geometry, so distances and times are indicative.</p>}
  </section>
  {!feasible.length && <section className="vp-error" role="alert"><h2>{routes.every(r => r.feasible === false) ? 'No feasible route' : 'Route feasibility is unknown'}</h2><p>{route.blockingGap?.detail || 'The planner did not return a feasible route for these inputs.'}</p><p>Raise the starting battery or choose another vehicle, then plan again.</p><Link to="/">Change trip settings</Link></section>}
  <div className="vo-view-switch" role="group" aria-label="Results view"><button aria-pressed={view === 'list'} onClick={() => setView('list')}>List</button><button aria-pressed={view === 'map'} onClick={() => setView('map')}>Map</button></div>
+ {comparing && routes.length > 1 && <section id="route-comparison" className="vo-panel vo-comparison" aria-labelledby="comparison-heading">
+ <div className="vo-card-heading"><h2 id="comparison-heading" ref={compareHeading} tabIndex={-1}>Compare {routes.length} routes</h2><button className="vp-secondary" onClick={closeComparison}>Close</button></div>
+ <p id="comparison-help">All returned options, in planner rank order. Scroll across to compare. Unknown values are unavailable for this plan.</p>
+ <div className="vo-comparison-scroll" role="region" aria-label="Route comparison table" aria-describedby="comparison-help" tabIndex={0}>
+ <table><caption className="sr-only">Returned route estimates and sources</caption><thead><tr><th scope="col">Metric</th>{routes.map((r, i) => <th scope="col" key={r.id}>Ranked {i + 1} of {routes.length}<span>{r.name}</span>{r.id === route.id && <span>Selected route</span>}{r.planningMode === 'demo' && <span className="vo-amber">Simulation</span>}</th>)}</tr></thead>
+ <tbody>{comparisonMetrics(routes[0]).map((metric, row) => <tr key={metric.label}><th scope="row">{metric.label}</th>{routes.map(r => {const cell = comparisonMetrics(r)[row];return <td key={r.id}>{cell.value}{cell.kind && <SourceChip route={r} kind={cell.kind}/>}</td>;})}</tr>)}
+ <tr><th scope="row">Stop-by-stop plan</th>{routes.map((r,i) => <td key={r.id}><button className="vp-secondary" onClick={() => open(r)} aria-label={`View details for ${r.name}, ranked ${i + 1}`}>View details</button></td>)}</tr></tbody></table></div></section>}
  <div className={`vo-layout vo-view-${view}`}>
  <div className="vo-list">
  <article className="vo-panel vo-hero">

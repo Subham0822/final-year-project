@@ -59,3 +59,18 @@ export function physicsNotice(r: Route) {
     const reason = r.prediction?.basis === 'deterministic_demo' ? r.prediction.reason : undefined;
     return 'Energy for this route uses the physics model' + (reason ? reasons[reason] ? `, because ${reasons[reason]}.` : `. The service reported: ${reason.replaceAll('_', ' ')}.` : '.');
 }
+
+
+type Kind = 'road' | 'energy' | 'price' | 'wait';
+export function comparisonMetrics(route: Route): { label: string; value: string; kind?: Kind }[] {
+  return [
+    { label: 'Drive + charging (excludes wait)', value: minutes(driveAndCharge(route)), kind: 'road' },
+    { label: 'Distance', value: known(route.distanceKm) ? `${number(route.distanceKm, 2)} km` : 'Unknown', kind: 'road' },
+    { label: 'Charging stops', value: String(route.chargingStops.length) },
+    { label: 'Lowest arrival charge', value: known(route.minimumArrivalSoc) ? `${number(route.minimumArrivalSoc)}%` : 'Unknown', kind: 'energy' },
+    { label: 'Energy', value: known(route.energyEstimateKwh?.value) ? `${number(route.energyEstimateKwh.value)} kWh` : 'Unknown', kind: 'energy' },
+    { label: 'Charging cost', value: known(route.chargingCost) ? `₹${number(route.chargingCost, 2)}` : 'Unknown', kind: 'price' },
+    { label: 'Wait', value: known(route.waitMinutes) ? `${number(route.waitMinutes)} min` : 'Unknown', kind: 'wait' },
+    { label: 'Feasibility', value: route.feasible === true ? 'Feasible' : route.feasible === false ? 'Infeasible' : 'Unknown' },
+  ];
+}
