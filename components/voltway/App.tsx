@@ -4,7 +4,7 @@ import React from 'react';
 import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { Zap } from 'lucide-react';
-import { TripProvider } from './context/TripContext';
+import { TripProvider, useTrip } from './context/TripContext';
 import { Sidebar } from './components/Sidebar';
 import { Home } from './pages/Home';
 import { Results } from './pages/Results';
@@ -15,6 +15,8 @@ import { ServiceStatus } from './pages/ServiceStatus';
 import { OutcomeAnalytics } from './pages/OutcomeAnalytics';
 
 const Header = () => {
+  const { routes } = useTrip();
+  const isSimulation = routes.some(route => route.planningMode === 'demo');
   const [health, setHealth] = React.useState('not checked');
   React.useEffect(() => {
     const controller = new AbortController();
@@ -41,6 +43,7 @@ const Header = () => {
   return (
     <header className="vp-header">
       <span>{getPageTitle()}</span>
+      {isSimulation && <span className="vp-simulation-label" role="status">Simulation</span>}
       <a href="/status" className="vp-health">Service health: {health}</a>
     </header>
   );
