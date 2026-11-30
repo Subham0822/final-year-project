@@ -9,7 +9,7 @@ export const Navbar = () => {
         <div className="p-2.5 bg-blue-600 rounded-2xl text-white shadow-lg shadow-blue-200">
           <Navigation size={22} strokeWidth={2.5} />
         </div>
-        <h1 className="text-xl font-black tracking-tight text-slate-900 uppercase">VoltWay</h1>
+        <h1 className="text-xl font-black tracking-tight text-slate-900 uppercase">VoltPath AI</h1>
       </div>
 
       <div className="hidden md:flex items-center gap-2">

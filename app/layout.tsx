@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "VoltWay EV Route Planner",
+  title: "VoltPath AI EV Route Planner",
   description: "AI-assisted EV route planning and charging optimization."
 };
 

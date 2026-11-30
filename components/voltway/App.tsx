@@ -15,6 +15,17 @@ import { ServiceStatus } from './pages/ServiceStatus';
 import { OutcomeAnalytics } from './pages/OutcomeAnalytics';
 
 const Header = () => {
+  const [health, setHealth] = React.useState('not checked');
+  React.useEffect(() => {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
+    fetch('/api/health', {cache:'no-store',signal:controller.signal})
+      .then(response => response.ok ? response.json() : null)
+      .then(body => { const status = body?.success && body?.data?.overallStatus;
+        setHealth(status === 'all-online' ? 'all services online' : status === 'partial' ? 'some services unavailable' : status === 'all-offline' ? 'services unavailable' : 'not checked');
+      }).catch(() => setHealth('not checked')).finally(() => clearTimeout(timeout));
+    return () => { clearTimeout(timeout); controller.abort(); };
+  }, []);
   const location = useLocation();
   const getPageTitle = () => {
     const path = location.pathname;
@@ -28,18 +39,9 @@ const Header = () => {
   };
 
   return (
-    <header className="fixed top-0 right-0 left-72 h-16 bg-white/90 backdrop-blur-sm border-b border-slate-200 z-40 flex items-center justify-between px-8">
-      <div className="flex items-center gap-3">
-        <h2 className="text-lg font-display font-bold text-slate-900">
-          {getPageTitle()}
-        </h2>
-      </div>
-      <div className="flex items-center gap-3">
-        <div className="flex items-center gap-2 px-3 py-1 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium text-slate-600">
-          <div className="w-2 h-2 rounded-full bg-emerald-500" />
-          <span>Connected</span>
-        </div>
-      </div>
+    <header className="vp-header">
+      <span>{getPageTitle()}</span>
+      <a href="/status" className="vp-health">Service health: {health}</a>
     </header>
   );
 };
@@ -76,11 +78,11 @@ export default function App() {
   return (
     <TripProvider>
       <Router>
-        <div className="flex min-h-screen bg-slate-50 font-sans text-slate-900 selection:bg-blue-100 selection:text-blue-900">
+        <div className="vp-shell">
           <Sidebar />
-          <main className="flex-1 ml-72">
+          <main className="vp-main">
             <Header />
-            <div className="relative pt-16 h-full overflow-y-auto">
+            <div className="vp-content">
               <AnimatedRoutes />
             </div>
           </main>

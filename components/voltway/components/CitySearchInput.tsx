@@ -3,6 +3,8 @@ import { CITY_LABELS, CITY_ALIASES, CityLabel } from '../lib/cities';
 import { ChevronRight, X, Search } from 'lucide-react';
 
 interface CitySearchInputProps {
+  id?: string;
+  label?: string;
   value: string;
   onChange: (city: string) => void;
   disabled?: boolean;
@@ -12,12 +14,14 @@ interface CitySearchInputProps {
 }
 
 export const CitySearchInput: React.FC<CitySearchInputProps> = ({
-  value,
+  id, label, value,
   onChange,
   disabled = false,
   placeholder = 'Search city…',
   exclude = [],
 }) => {
+  const generatedId = React.useId();
+  const inputId = id || generatedId;
   const [query, setQuery] = useState('');
   const [isOpen, setIsOpen] = useState(false);
   const [highlightedIndex, setHighlightedIndex] = useState(0);
@@ -64,7 +68,7 @@ const filtered = searchable
       onChange(city);
       setQuery('');
       setIsOpen(false);
-      inputRef.current?.blur();
+      // Keep focus on the combobox so Tab continues in the form.
     },
     [onChange]
   );
@@ -119,6 +123,13 @@ const filtered = searchable
     <div ref={containerRef} className="relative">
       <div className="relative">
         <input
+          id={inputId}
+          aria-label={label || placeholder}
+          role="combobox"
+          aria-expanded={isOpen}
+          aria-controls={`${inputId}-options`}
+          aria-autocomplete="list"
+          aria-activedescendant={isOpen && filtered[highlightedIndex] ? `${inputId}-option-${highlightedIndex}` : undefined}
           ref={inputRef}
           type="text"
           value={isOpen ? query : value}
@@ -141,6 +152,7 @@ const filtered = searchable
               type="button"
               onClick={handleClear}
               className="p-0.5 hover:text-slate-600 transition-colors cursor-pointer"
+              aria-label="Clear city search"
               tabIndex={-1}
             >
               <X size={16} />
@@ -159,16 +171,19 @@ const filtered = searchable
         <div
           ref={listRef}
           className="absolute left-0 right-0 mt-1.5 bg-white border border-slate-200 rounded-xl shadow-lg shadow-slate-200/60 z-30 max-h-60 overflow-y-auto overscroll-contain"
+          id={`${inputId}-options`}
+          aria-label={label || placeholder}
           role="listbox"
         >
           {filtered.length === 0 ? (
             <div className="px-4 py-3 text-xs text-slate-400 text-center">
-              No cities match &ldquo;{query}&rdquo;
+              {CITY_LABELS.length ? <>No cities match &ldquo;{query}&rdquo;. Try another city name.</> : <>The city list is unavailable. Reload it to continue. <button type="button" onClick={() => window.location.reload()}>Retry city list</button></>}
             </div>
           ) : (
             filtered.map((city, idx) => (
               <div
                 key={city}
+                id={`${inputId}-option-${idx}`}
                 data-city-option
                 role="option"
                 aria-selected={city === value}
@@ -182,7 +197,7 @@ const filtered = searchable
               >
                 <span>{city}</span>
                 {city === value && (
-                  <span className="text-[10px] font-bold text-blue-500 uppercase tracking-wider">
+                  <span className="text-xs font-bold text-blue-500 uppercase tracking-wider">
                     Selected
                   </span>
                 )}

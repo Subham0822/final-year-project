@@ -24,6 +24,7 @@ interface TripContextType {
   setOrigin: (s: string) => void;
   destination: string;
   setDestination: (s: string) => void;
+  swapLocations: () => void;
   departure: string;
   setDeparture: (value: string) => void;
   plannedDeparture: string | null;
@@ -169,6 +170,7 @@ export const TripProvider: React.FC<{ children: React.ReactNode }> = ({ children
     <TripContext.Provider value={{
       origin, setOrigin,
       destination, setDestination,
+      swapLocations: () => { setOriginState(destination); setDestinationState(origin); },
       departure, setDeparture, plannedDeparture,
       vehicle, setVehicle,
       routes, setRoutes,
