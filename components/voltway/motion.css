@@ -1,0 +1,61 @@
+/* Motion only enhances settled layouts: no input delay or exit-before-entry wait. */
+.vp-plan-status { min-height:40px; color:var(--muted); font-size:12px; line-height:20px; }
+.vp-plan-status .vp-caption { margin-top:0; }
+.vp-spinner { flex-shrink:0; }
+.vp-actions { flex-wrap:wrap; }
+.vp-actions .vp-secondary { min-width:202px; }
+.vp-actions .vp-primary { min-width:min(100%,180px); }
+.vp-shell :is(button,.vp-primary,.vp-secondary,.vp-health,summary):focus-visible {
+  box-shadow:0 0 0 3px #0f766e24;
+}
+.vp-vehicle-card:has(input:focus-visible) { outline:2px solid var(--teal); outline-offset:4px; }
+.vo-route-row:focus-within { border-color:#0F766E; box-shadow:0 4px 14px #0e1b1a12; }
+.vp-sidebar nav a:focus-visible { background:#17413D; color:white; }
+.vp-sidebar nav a.active:focus-visible { background:var(--teal); }
+
+@media (hover:hover) {
+  .vp-vehicle-card:has(input:enabled):hover { border-color:var(--teal); box-shadow:0 4px 14px #0e1b1a12; }
+  .vo-route-row:has(button:enabled):hover { border-color:#0F766E; box-shadow:0 4px 14px #0e1b1a12; }
+  .vp-sidebar nav a:hover { background:#17413D; color:white; }
+  .vp-sidebar nav a.active:hover { background:var(--teal); }
+}
+
+@media (prefers-reduced-motion:no-preference) {
+  .vp-page-transition { animation:vp-page-enter 260ms cubic-bezier(.2,.7,.2,1); }
+  .vp-spinner { animation:vp-spin 850ms linear infinite; }
+  .vp-shell button:not(.leaflet-container *),
+  .vp-shell :is(.vp-primary,.vp-secondary,.vp-health,summary),
+  .vp-sidebar nav a,.vp-vehicle-card,.vo-route-row {
+    transition:transform 150ms ease-out, box-shadow 150ms ease-out,
+      background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out;
+  }
+  .vp-shell button:enabled:not([aria-disabled=true]):not(.leaflet-container *):focus-visible,
+  .vp-shell a:is(.vp-primary,.vp-secondary,.vp-health):focus-visible,
+  .vp-vehicle-card:has(input:enabled:focus-visible),
+  .vo-route-row:focus-within { transform:translateY(-2px); }
+  @media (hover:hover) {
+    .vp-shell button:enabled:not([aria-disabled=true]):not(.leaflet-container *):hover,
+    .vp-shell a:is(.vp-primary,.vp-secondary,.vp-health):hover,
+    .vp-vehicle-card:has(input:enabled):hover,
+    .vo-route-row:has(button:enabled):hover { transform:translateY(-2px); }
+    .vp-sidebar nav a:hover { transform:translateX(3px); }
+  }
+  .vp-sidebar nav a:focus-visible { transform:translateX(3px); }
+  .vp-shell button:disabled,.vp-vehicle-card:has(input:disabled) { transition:none; transform:none; }
+  .vp-shell button:enabled:not([aria-disabled=true]):not(.leaflet-container *):active,
+  .vp-shell a:is(.vp-primary,.vp-secondary,.vp-health):active,
+  .vp-vehicle-card:has(input:enabled):active { transform:translateY(1px); transition-duration:70ms; }
+}
+
+@keyframes vp-page-enter {
+  from { opacity:.35; transform:translateY(12px); }
+  to { opacity:1; transform:translateY(0); }
+}
+@keyframes vp-spin { to { transform:rotate(360deg); } }
+
+/* Also stop older decorative CSS animations when the system preference changes. */
+@media (prefers-reduced-motion:reduce) {
+  .vp-shell *, .vp-shell *::before, .vp-shell *::after {
+    animation:none !important; transition:none !important; scroll-behavior:auto !important;
+  }
+}

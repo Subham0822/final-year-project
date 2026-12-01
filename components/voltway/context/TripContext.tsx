@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { flushSync } from 'react-dom';
 import { Route, Station, Vehicle } from '../types';
 import { api } from '../lib/api';
@@ -6,6 +6,7 @@ import { hasValidTrip, validateTripRoutes } from '../lib/tripValidation';
 import {
   getGeocodedLocation,
 } from '../lib/cities';
+import { createSingleFlight } from '../lib/singleFlight';
 import { LOADING_MESSAGES } from '../lib/loadingMessages';
 import { makePlanningRequest, type PlanningOptions } from '../lib/planningRequest';
 
@@ -115,7 +116,8 @@ export const TripProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [routes, selectedRouteId]);
 
-  const planTrip = async (options: PlanningOptions): Promise<PlanTripResult> => {
+  const planningFlight = useRef(createSingleFlight<PlanTripResult>());
+  const planTrip = (options: PlanningOptions): Promise<PlanTripResult> => planningFlight.current(async () => {
     setIsLoading(true);
     setLoadingMessage(LOADING_MESSAGES.ROUTE);
     setError(null);
@@ -151,7 +153,7 @@ export const TripProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setIsLoading(false);
       setLoadingMessage(null);
     }
-  };
+  });
 
   const selectedRoute = routes.find((r) => r.id === selectedRouteId) || null;
 

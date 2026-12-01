@@ -2,8 +2,6 @@
 
 import React from 'react';
 import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
-import { AnimatePresence, motion } from 'motion/react';
-import { Zap } from 'lucide-react';
 import { TripProvider, useTrip } from './context/TripContext';
 import { Sidebar } from './components/Sidebar';
 import { Home } from './pages/Home';
@@ -61,30 +59,37 @@ const Header = () => {
 
 const AnimatedRoutes = () => {
   const location = useLocation();
+  const pageRef = React.useRef<HTMLDivElement>(null);
+  const previousPath = React.useRef(location.pathname);
+  React.useEffect(() => {
+    if (previousPath.current === location.pathname) return;
+    previousPath.current = location.pathname;
+    const heading = pageRef.current?.querySelector('h1');
+    if (heading) {
+      heading.tabIndex = -1;
+      heading.focus({ preventScroll: true });
+    }
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [location.pathname]);
 
   return (
-    <AnimatePresence mode="wait">
-      <motion.div
-        key={location.pathname}
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        transition={{ duration: 0.22, ease: 'easeOut' }}
-        className="min-h-[calc(100vh-4rem)]"
-      >
-        <Routes location={location}>
-          <Route path="/" element={<Home />} />
-          <Route path="/results" element={<Results />} />
-          <Route path="/research" element={<Research />} />
-          <Route path="/route/:id" element={<RouteDetails />} />
-          <Route path="/outcomes" element={<OutcomeAnalytics />} />
-          <Route path="/analysis" element={<Analysis />} />
-          <Route path="/status" element={<ServiceStatus />} />
-          <Route path="/services" element={<ServiceStatus />} />
-          <Route path="/health" element={<ServiceStatus />} />
-        </Routes>
-      </motion.div>
-    </AnimatePresence>
+    <div
+      ref={pageRef}
+      key={location.pathname}
+      className="vp-page-transition min-h-[calc(100vh-4rem)]"
+    >
+      <Routes location={location}>
+        <Route path="/" element={<Home />} />
+        <Route path="/results" element={<Results />} />
+        <Route path="/research" element={<Research />} />
+        <Route path="/route/:id" element={<RouteDetails />} />
+        <Route path="/outcomes" element={<OutcomeAnalytics />} />
+        <Route path="/analysis" element={<Analysis />} />
+        <Route path="/status" element={<ServiceStatus />} />
+        <Route path="/services" element={<ServiceStatus />} />
+        <Route path="/health" element={<ServiceStatus />} />
+      </Routes>
+    </div>
   );
 };
 

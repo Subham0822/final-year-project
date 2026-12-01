@@ -1,6 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, ArrowDownUp, Info } from 'lucide-react';
+import { ArrowRight, ArrowDownUp, Info, LoaderCircle } from 'lucide-react';
 import { useTrip } from '../context/TripContext';
 import { CitySearchInput } from '../components/CitySearchInput';
 import { getGeocodedLocation, CITY_LABELS } from '../lib/cities';
@@ -13,6 +13,8 @@ export const Home = () => {
   const {origin,setOrigin,destination,setDestination,swapLocations,departure,setDeparture,vehicle,setVehicle,planTrip,isLoading,error,setError}=useTrip();
   const [profile,setProfile]=React.useState(()=>sessionStorage.getItem('vp_profile')||'generic');
   const [assumed,setAssumed]=React.useState<Record<Field,boolean>>(()=>{try{return JSON.parse(sessionStorage.getItem('vp_assumed')||'null')||{batteryCapacityKwh:true,efficiencyKmPerKwh:true,maxChargingPowerKw:true};}catch{return {batteryCapacityKwh:true,efficiencyKmPerKwh:true,maxChargingPowerKw:true};}});
+  const [pendingAction,setPendingAction]=React.useState<'routes'|'simulation'|null>(null);
+  const submitting=React.useRef(false);
   const [wait,setWait]=React.useState(''); const [price,setPrice]=React.useState('');
   const [open,setOpen]=React.useState(false); const errorRef=React.useRef<HTMLDivElement>(null);
   React.useEffect(()=>{sessionStorage.setItem('vp_profile',profile);sessionStorage.setItem('vp_assumed',JSON.stringify(assumed));},[profile,assumed]);
@@ -26,19 +28,22 @@ export const Home = () => {
   };
   const update=(key:Field,value:string)=>{setVehicle({...vehicle,[key]:Number(value)});setAssumed({...assumed,[key]:false});};
   const submit=async(demo=false)=>{
+    if(submitting.current||isLoading)return;
     const problem=validatePlanner(getGeocodedLocation(origin),getGeocodedLocation(destination),vehicle,wait,price);
     if(problem){setError(problem);return;}
+    submitting.current=true;setPendingAction(demo?'simulation':'routes');
     setError(null);
     try{const result=await planTrip(planningOptions(demo,wait,price));if(result.routes.length&&result.selectedRouteId)navigate('/results');}
     catch(e){setError(plannerFailure(e));}
+    finally{submitting.current=false;setPendingAction(null);}
   };
   const tag=(key:Field)=> <span className="vp-chip" title={assumed[key]?'Generic planning assumption, not a published vehicle specification.':'Value supplied by you for this plan.'}>{assumed[key]?'assumed':'user supplied'}</span>;
   return <div className="vp-planner">
     <div className="vp-page-heading"><h1>Plan your EV trip</h1><p>Set your journey and charging assumptions.</p></div>
     <div className="vp-planner-grid">
-      <form className="vp-panel vp-form" noValidate onSubmit={e=>{e.preventDefault();void submit();}} aria-busy={isLoading}>
+      <form className="vp-panel vp-form" noValidate onSubmit={e=>{e.preventDefault();void submit();}}>
         <h2>Trip details</h2>
-        <fieldset disabled={isLoading} className="vp-fields">
+        <fieldset disabled={isLoading} aria-busy={isLoading} className="vp-fields">
           {!CITY_LABELS.length && <div role="alert" className="vp-error">The city list is unavailable. Reload it to continue. <button type="button" onClick={()=>location.reload()}>Retry city list</button></div>}
           <div className="vp-city-row">
             <div><label htmlFor="trip-origin">Starting location</label><CitySearchInput id="trip-origin" label="Starting location" value={origin} onChange={setOrigin} disabled={isLoading} placeholder="Search starting city…" /></div>
@@ -65,8 +70,11 @@ export const Home = () => {
         </fieldset>
         {missingSpecs&&<p className="vp-caution">Enter the missing positive vehicle values above, or explicitly use generic assumptions, to enable Find Routes.</p>}
         {error&&!isLoading&&<div className="vp-error" role="alert" ref={errorRef} tabIndex={-1}>{error}</div>}
-        <div className="vp-actions"><button type="submit" className="vp-primary" disabled={isLoading||missingSpecs||!CITY_LABELS.length}>{isLoading?'Finding routes…':<>Find Routes <ArrowRight size={18}/></>}</button><button type="button" className="vp-secondary" disabled={isLoading||missingSpecs||!CITY_LABELS.length} onClick={()=>void submit(true)}>Run simulation</button></div>
-        {isLoading?<p role="status">The planner is finding routes. Please wait.</p>:<p className="vp-caption">Demo routes use simulated charging price and wait estimates for your selected trip.</p>}
+        <div className="vp-actions"><button type="submit" className="vp-primary" disabled={isLoading||missingSpecs||!CITY_LABELS.length}>{isLoading&&pendingAction!=='simulation'?<><LoaderCircle className="vp-spinner" size={18} aria-hidden="true"/>Finding routes…</>:<>Find Routes <ArrowRight size={18} aria-hidden="true"/></>}</button><button type="button" className="vp-secondary" disabled={isLoading||missingSpecs||!CITY_LABELS.length} onClick={()=>void submit(true)}>{isLoading&&pendingAction==='simulation'?<><LoaderCircle className="vp-spinner" size={18} aria-hidden="true"/>Running simulation…</>:'Run simulation'}</button></div>
+        <div className="vp-plan-status">
+          <p role="status" aria-live="polite" aria-atomic="true">{isLoading?(pendingAction==='simulation'?'Running a simulation for your trip. Please wait.':'Finding routes and charging options. Please wait.'):''}</p>
+          {!isLoading&&<p className="vp-caption">Demo routes use simulated charging price and wait estimates for your selected trip.</p>}
+        </div>
       </form>
       <aside className="vp-panel vp-overview"><h2>Trip Overview</h2><dl><div><dt>Route</dt><dd>{origin||'Choose starting city'}<span className="vp-route-arrow">→</span>{destination||'Choose destination'}</dd></div><div><dt>Starting battery</dt><dd>{vehicle.currentSoC}%</dd></div><div><dt>Max charger speed</dt><dd>{vehicle.maxChargingPowerKw>0?<>{vehicle.maxChargingPowerKw} kW {tag('maxChargingPowerKw')}</>:'Unknown'}</dd></div><div><dt>Usable battery</dt><dd>{vehicle.batteryCapacityKwh>0?<>{vehicle.batteryCapacityKwh} kWh {tag('batteryCapacityKwh')}</>:'Unknown'}</dd></div></dl><div className="vp-overview-notes"><p><Info size={16}/>Considers charging stops along highway corridors.</p><p><Info size={16}/>Estimates driving and charging time using your assumptions.</p></div></aside>
     </div>
