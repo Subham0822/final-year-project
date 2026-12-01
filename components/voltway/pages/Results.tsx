@@ -7,7 +7,7 @@ import { SourceChip } from '../components/SourceChip';
 import { RouteBatteryChart } from '../components/RouteBatteryChart';
 import { OptionsMap } from '../components/OptionsMap';
 import { DATA_SOURCES } from '../lib/dataSources';
-import { approximate, comparisonMetrics, driveAndCharge, known, minutes, number, physicsNotice, preference } from '../lib/resultPresentation';
+import { comparisonMetrics, driveAndCharge, known, minutes, number, preference } from '../lib/resultPresentation';
 function Metric({ label, value, route, kind }: {
     label: string;
     value: React.ReactNode;
@@ -34,17 +34,12 @@ export const Results = () => {
     if (error)
         return <div className="vp-options"><h1>Routes could not be loaded</h1><div className="vp-error" role="alert"><p>{error}</p></div><Link className="vp-primary" to="/">Return to Trip Planner</Link></div>;
     if (!route || !routes.length)
-        return <div className="vp-options"><h1>{hasSearched ? 'No routes found' : 'Plan a trip to see route options'}</h1><p>{hasSearched ? 'Try different locations, raise the starting battery or choose another vehicle.' : 'Choose your cities and vehicle in Trip Planner.'}</p><Link className="vp-primary" to="/">Open Trip Planner</Link></div>;
+        return <div className="vp-options"><h1>{hasSearched ? 'No routes found' : 'Plan a trip to see route options'}</h1><p>{hasSearched ? 'Try different locations or raise the starting battery.' : 'Choose your cities in Trip Planner.'}</p><Link className="vp-primary" to="/">Open Trip Planner</Link></div>;
     const rank = routes.findIndex(r => r.id === route.id) + 1;
-    const physics = physicsNotice(route);
     const timeBand = route.roadProvenance?.etaBasis === 'time_band_assumption_v1' || route.roadLegs?.some(l => l.provenance?.etaBasis === 'time_band_assumption_v1');
     return <div className="vp-options">
  <div className="vo-title"><div><h1>Route Options</h1><p>{route.plan?.origin.label || 'Starting location'} → {route.plan?.destination.label || 'Destination'}</p></div><div className="vo-title-actions">{routes.length > 1 && <button ref={compareButton} className="vp-secondary" aria-expanded={comparing} aria-controls="route-comparison" onClick={() => comparing ? closeComparison() : setComparing(true)}>{comparing ? "Close comparison" : "Compare routes"}</button>}<Link to="/" className="vp-secondary">Edit trip</Link></div></div>
- <section className={`vo-mode ${route.planningMode === 'demo' || approximate(route) ? 'vo-amber' : ''}`} aria-label="Result mode">
- <p>{route.planningMode === 'demo' ? 'Simulation — price and wait are simulated.' : route.planningMode === 'normal' ? 'Normal mode — prices and waits use returned quotes or your assumptions; missing values remain Unknown.' : 'Planning mode was not returned.'}</p>
- {approximate(route) && <p>This route uses approximate road geometry, so distances and times are indicative.</p>}
- </section>
- {!feasible.length && <section className="vp-error" role="alert"><h2>{routes.every(r => r.feasible === false) ? 'No feasible route' : 'Route feasibility is unknown'}</h2><p>{route.blockingGap?.detail || 'The planner did not return a feasible route for these inputs.'}</p><p>Raise the starting battery or choose another vehicle, then plan again.</p><Link to="/">Change trip settings</Link></section>}
+ {!feasible.length && <section className="vp-error" role="alert"><h2>{routes.every(r => r.feasible === false) ? 'No feasible route' : 'Route feasibility is unknown'}</h2><p>{route.blockingGap?.detail || 'The planner did not return a feasible route for these inputs.'}</p><p>Raise the starting battery or change the trip, then plan again.</p><Link to="/">Change trip settings</Link></section>}
  <div className="vo-view-switch" role="group" aria-label="Results view"><button aria-pressed={view === 'list'} onClick={() => setView('list')}>List</button><button aria-pressed={view === 'map'} onClick={() => setView('map')}>Map</button></div>
  {comparing && routes.length > 1 && <section id="route-comparison" className="vo-panel vo-comparison" aria-labelledby="comparison-heading">
  <div className="vo-card-heading"><h2 id="comparison-heading" ref={compareHeading} tabIndex={-1}>Compare {routes.length} routes</h2><button className="vp-secondary" onClick={closeComparison}>Close</button></div>
@@ -68,9 +63,8 @@ export const Results = () => {
  </dl>
  <RouteBatteryChart route={route}/>
  <div className="vo-energy"><span>Energy: {known(route.energyEstimateKwh?.value) ? number(route.energyEstimateKwh?.value) + ' kWh' : 'Unknown'}{known(route.energyEstimateKwh?.low) && known(route.energyEstimateKwh?.high) ? ` (range ${number(route.energyEstimateKwh?.low)}–${number(route.energyEstimateKwh?.high)} kWh)` : ''}</span><SourceChip route={route} kind="energy"/></div>
- {physics && <p className={route.prediction?.basis === 'deterministic_demo' ? 'vo-fallback vo-amber' : 'vo-caption'}>{physics}</p>}
  <details className="vo-estimated"><summary>How this was estimated</summary><dl><div><dt>Provider’s estimate</dt><dd>{known(route.providerDriveMinutes) ? number(route.providerDriveMinutes) + ' min' : 'Unknown'}</dd></div><div><dt>Planned driving time</dt><dd>{known(route.totalDriveMinutes) ? number(route.totalDriveMinutes) + ' min' : 'Unknown'}</dd></div></dl>
- {timeBand && <p>Planned driving time applies a traffic factor to the provider’s estimate. The factor is chosen from the departure hour and applied across the whole route. It is a planning assumption, not a measured or time-varying traffic forecast.</p>}
+ {timeBand && <p>Departure-hour traffic adjustment is applied to the provider’s route time.</p>}
  <p>Energy bounds are shown with the energy estimate above. The reserve is shown under “Battery values and reserve” as your setting.</p></details>
  <button className="vp-primary vo-details" onClick={() => open(route)}>View stop-by-stop details</button>
  </article>

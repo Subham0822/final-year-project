@@ -5,7 +5,7 @@ export function validatePlanner(origin: {lat:number;lng:number}|null, destinatio
   if (origin.lat === destination.lat && origin.lng === destination.lng) return 'Starting location and destination are the same. Choose a different destination.';
   if (!Number.isFinite(vehicle.currentSoC) || vehicle.currentSoC < 5 || vehicle.currentSoC > 100) return 'Battery level must be between 5% and 100%. Adjust the battery slider.';
   if (vehicle.currentSoC <= 10) return 'Starting battery must be above the 10% reserve. Increase the battery level before finding routes.';
-  if (![vehicle.batteryCapacityKwh,vehicle.efficiencyKmPerKwh,vehicle.maxChargingPowerKw].every(v=>Number.isFinite(v)&&v>0)) return 'Enter positive usable battery, efficiency and maximum DC charging values in Vehicle & optional settings.';
+  if (![vehicle.batteryCapacityKwh,vehicle.efficiencyKmPerKwh,vehicle.maxChargingPowerKw].every(v=>Number.isFinite(v)&&v>0)) return 'Vehicle configuration is unavailable. Reload the page and try again.';
   if (wait !== '' && (!Number.isFinite(Number(wait)) || Number(wait)<0 || Number(wait)>1440)) return 'Wait buffer must be between 0 and 1440 minutes. Correct it or leave it blank for Unknown.';
   if (price !== '' && (!Number.isFinite(Number(price)) || Number(price)<0)) return 'Charging rate must be zero or greater. Correct it or leave it blank for Unknown.';
   return null;

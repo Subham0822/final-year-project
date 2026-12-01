@@ -14,9 +14,9 @@ test('battery boundaries preserve slider range and existing reserve rule',()=>{
  for(const currentSoC of [5,10]) assert.match(validatePlanner(a,b,{...v,currentSoC},'',''),/above the 10% reserve/);
  for(const currentSoC of [11,100]) assert.equal(validatePlanner(a,b,{...v,currentSoC},'',''),null);
 });
-test('unknown Tata inputs cannot be submitted; explicit generic values satisfy the contract',()=>{
+test('invalid vehicle configuration is rejected; generic values satisfy the contract',()=>{
  for(const key of ['batteryCapacityKwh','efficiencyKmPerKwh','maxChargingPowerKw'])
- for(const value of [0,-1,NaN,Infinity]) assert.match(validatePlanner(a,b,{...v,[key]:value},'',''),/Enter positive/);
+ for(const value of [0,-1,NaN,Infinity]) assert.match(validatePlanner(a,b,{...v,[key]:value},'',''),/Vehicle configuration is unavailable/);
  assert.equal(validatePlanner(a,b,v,'',''),null);
 });
 test('optional wait and price retain Unknown and accept zero',()=>{

@@ -92,7 +92,7 @@ export const Research = () => {
       <Link to="/results">← Back to Route Options</Link></header>
     <aside className="vr-pilot" aria-label="Pilot status"><h2>Pilot cancelled · not executed</h2>
       <p>The planned 20-trip pilot was cancelled before any participant trips. These forms remain available for future research.</p>
-      <p>Saving a record does not establish measured model performance. Only real observations with their provenance, eligibility checks and review can support a comparison.</p></aside>
+      </aside>
     {selectedRoute?.feasible === true && selectedRoute.planningMode !== "demo" && <nav className="vr-jump" aria-label="Research forms"><a href="#trip-feedback">Trip feedback</a><a href="#pilot-form">Log a trip (pilot form)</a></nav>}
     {(!selectedRoute || selectedRoute.feasible !== true || selectedRoute.planningMode === 'demo') && <p>Plan and select a feasible normal-mode trip to use these forms. <Link to="/">Open Trip Planner</Link></p>}
           {selectedRoute?.feasible === true && selectedRoute.planningMode !== "demo" && <section id="trip-feedback" className="vr-card" aria-labelledby="feedback-title">

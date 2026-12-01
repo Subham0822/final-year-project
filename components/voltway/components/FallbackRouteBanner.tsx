@@ -16,7 +16,7 @@ export const FallbackRouteBanner: React.FC<FallbackRouteBannerProps> = ({ classN
         Alternative Route
       </p>
       <p className="font-normal text-amber-800 leading-snug">
-        Limited charging data was available, so this route may be less accurate.
+        Some charging details are unavailable for this route.
       </p>
     </div>
   </div>

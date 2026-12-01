@@ -9,6 +9,7 @@ import {
 import { createSingleFlight } from '../lib/singleFlight';
 import { LOADING_MESSAGES } from '../lib/loadingMessages';
 import { makePlanningRequest, type PlanningOptions } from '../lib/planningRequest';
+import { GENERIC_VEHICLE } from '../lib/plannerForm';
 
 interface AppVehicle extends Vehicle {
   currentSoC: number;
@@ -71,13 +72,12 @@ export const TripProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [origin]);
   const [vehicle, setVehicle] = useState<AppVehicle>(() => {
     const saved = sessionStorage.getItem('v_vehicle');
-    return saved ? JSON.parse(saved) : {
-      batteryCapacityKwh: 75,
-      currentSoC: 90,
-      efficiencyKmPerKwh: 6.5,
-      maxChargingPowerKw: 200,
-      connectorType: 'CCS2'
-    };
+    let currentSoC = 90;
+    try {
+      const stored = saved ? JSON.parse(saved) : null;
+      if (Number.isFinite(stored?.currentSoC) && stored.currentSoC >= 5 && stored.currentSoC <= 100) currentSoC = stored.currentSoC;
+    } catch { /* Ignore stale or invalid session data. */ }
+    return { ...GENERIC_VEHICLE, currentSoC };
   });
   const [routes, setRoutes] = useState<Route[]>(() => {
     const saved = sessionStorage.getItem('v_routes_india_v1');
