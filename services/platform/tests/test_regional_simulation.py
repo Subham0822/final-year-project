@@ -70,7 +70,7 @@ def test_new_corridor_and_vehicle_use_a_packaged_bundle(bundle, source):
     assert route["roadLegs"][0]["providerDriveMinutes"] == 88 * 0.84
     assert route["totalDriveMinutes"] != route["providerDriveMinutes"]
     assert route["modelComparison"]["regionalRidgeEnergyKwh"] > 0
-    assert route["modelComparison"]["hybridResidualEnergyKwh"] is None
+    assert route["modelComparison"]["hybridResidualEnergyKwh"] > 0
     assert all(leg["energyKwh"] >= leg["physicsEnergyFloorKwh"] for leg in route["roadLegs"])
     assert stop["chargingMinutes"] >= 60 * stop["chargedEnergyKwh"] / stop["chargingPowerKw"]
     assert stop["forecast"] is None

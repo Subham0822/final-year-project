@@ -119,6 +119,13 @@ def _model_comparison(inference, energy_predictor, rows, roads):
     """
     if not inference.regional:
         return None
+    hybrid = energy_predictor.hybrid
+    if hybrid is None:
+        try:
+            from services.ai.simulation.hybrid_energy import load as load_hybrid
+            hybrid = load_hybrid()
+        except (OSError, ValueError, ImportError, EOFError, TypeError):
+            pass
     values = {"physics": 0.0, "regionalRidge": 0.0, "hybridResidual": 0.0}
     try:
         for row, road in zip(rows, roads, strict=True):
@@ -127,11 +134,11 @@ def _model_comparison(inference, energy_predictor, rows, roads):
             values["regionalRidge"] += max(
                 floor, inference.predict("required_pack_kwh", row, high=500),
             )
-            if energy_predictor.hybrid is None:
+            if hybrid is None:
                 values["hybridResidual"] = None
             elif values["hybridResidual"] is not None:
                 try:
-                    values["hybridResidual"] += max(floor, energy_predictor.hybrid.predict(row))
+                    values["hybridResidual"] += max(floor, hybrid.predict(row))
                 except (ValueError, OverflowError):
                     values["hybridResidual"] = None
     except InferenceFallback:
@@ -207,8 +214,7 @@ def _candidate(request, route, inference, route_option, direct_distance):
                 drivingEnergyKwh=sum(leg["energyKwh"] for leg in new_roads), availabilityProbability=None,
                 expectedArrivalAt=new_roads[-1]["expectedArrivalAt"], simulationTimelinePasses=pass_count,
             )
-            result["modelComparison"] = _model_comparison(inference, energy_predictor, model_rows, new_roads)
-            return result
+            return result, model_rows, energy_predictor
         previous = state
         next_requirements = requirements
     raise InferenceFallback("nonconvergence")
@@ -270,13 +276,20 @@ def evaluate_candidates(
         if route["feasible"]:
             try:
                 inference.check_deadline()
-                result = _candidate(request, route, inference, route_option, direct_distance)
+                result, model_rows, energy_predictor = _candidate(
+                    request, route, inference, route_option, direct_distance,
+                )
                 inference.check_deadline()
             except InferenceFallback as exc:
                 reason = exc.reason
             except OverflowError:
                 reason = "invalid_timeline"
             else:
+                # Optional evidence work runs after the route's budget check;
+                # it can never veto an otherwise valid candidate.
+                result["modelComparison"] = _model_comparison(
+                    inference, energy_predictor, model_rows, result["roadLegs"],
+                )
                 energy_sources = {leg["energyEstimateKwh"]["source"] for leg in result["roadLegs"]}
                 energy_model = next(iter(energy_sources)) if len(energy_sources) == 1 else "mixed"
                 card = None

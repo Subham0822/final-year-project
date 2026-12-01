@@ -3,9 +3,10 @@
 For each returned route, Trip Outcomes displays the planner's saved driving-energy
 and drive-time estimates. When the pinned regional model accepts the selected
 road legs, the backend also records the sum of its physics floor and regional
-ridge energy outputs for those **same legs**. The experimental gradient-boosted
-hybrid is shown when it is loaded for Simulation; otherwise its cell says
-Unavailable. Provider minutes and regional ridge minutes supply the time
+ridge energy outputs for those **same legs**. The pinned experimental
+gradient-boosted hybrid is calculated as display-only evidence on supported
+normal and Simulation routes. If its artifact cannot load or a leg is outside
+its support, its cell says Unavailable. Provider minutes and regional ridge minutes supply the time
 comparison. Charging, waits and route ranking are deliberately separate.
 
 `modelComparison` is display-only. Its `evidence` value is
