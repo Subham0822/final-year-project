@@ -35,9 +35,11 @@ test('cheapest preference is qualified when price is unknown',()=>{
 });
 test('API mapping retains returned timing and full connectors without deriving arrivals',async t=>{
  const {api}=await import('../components/voltway/lib/api.ts');
- t.mock.method(globalThis,'fetch',()=>Response.json({success:true,data:{bestRoute:{id:'r',label:'Route',geometry:[],totalDriveMinutes:120,totalChargingMinutes:30,totalTravelMinutes:null,totalDistanceKm:100,totalChargingCost:null,stops:[{station:{id:'s',name:'Stop',coordinates:{lat:1,lng:2},connectorTypes:['CCS2','Type2']},expectedArrivalAt:'2026-11-30T08:00:00+05:30'}]},alternatives:[]}}));
+ t.mock.method(globalThis,'fetch',()=>Response.json({success:true,data:{bestRoute:{id:'r',label:'Route',geometry:[],totalDriveMinutes:120,totalChargingMinutes:30,totalTravelMinutes:null,totalDistanceKm:100,totalChargingCost:null,modelComparison:{evidence:'synthetic_model_scenario',scope:'selected_road_legs',physicsEnergyKwh:18,regionalRidgeEnergyKwh:19,hybridResidualEnergyKwh:null,ridgeDriveMinutes:120,providerDriveMinutes:125},stops:[{station:{id:'s',name:'Stop',coordinates:{lat:1,lng:2},connectorTypes:['CCS2','Type2']},expectedArrivalAt:'2026-11-30T08:00:00+05:30'}]},alternatives:[]}}));
  const {routes}=await api.recommendRoute({vehicle:{connectorType:'CCS2'}});
  assert.equal(routes[0].totalChargingMinutes,30);
  assert.deepEqual(routes[0].chargingStops[0].connectorTypes,['CCS2','Type2']);
  assert.equal(routes[0].chargingStops[0].expectedArrivalAt,'2026-11-30T08:00:00+05:30');
+ assert.equal(routes[0].modelComparison?.regionalRidgeEnergyKwh,19);
+ assert.equal(routes[0].modelComparison?.hybridResidualEnergyKwh,null);
 });

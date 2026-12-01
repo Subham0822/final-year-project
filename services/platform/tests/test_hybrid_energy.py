@@ -71,6 +71,14 @@ def test_simulation_route_exposes_hybrid_card_and_uses_high_energy_for_soc():
     assert route["prediction"]["basis"] == "simulation_bundle", route["prediction"]
     assert route["prediction"]["energyModel"] == "hybrid_simulated"
     assert route["prediction"]["energyModelCard"]["simulationOnly"] is True
+    comparison = route["modelComparison"]
+    assert comparison["evidence"] == "synthetic_model_scenario"
+    assert comparison["scope"] == "selected_road_legs"
+    assert comparison["physicsEnergyKwh"] > 0
+    assert comparison["regionalRidgeEnergyKwh"] > 0
+    assert comparison["hybridResidualEnergyKwh"] > 0
+    assert comparison["providerDriveMinutes"] == 90
+    assert abs(comparison["ridgeDriveMinutes"] - route["totalDriveMinutes"]) < 1
     assert route["roadLegs"][0]["energyEstimateKwh"]["high"] >= 1.10 * route["roadLegs"][0]["energyKwh"]
     assert route["finalSoc"] == round(trip.startingSoc - 100 *
         route["roadLegs"][0]["energyEstimateKwh"]["high"] / trip.vehicle.batteryCapacityKwh, 2)

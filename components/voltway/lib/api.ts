@@ -52,6 +52,7 @@ type BackendRouteOption = {
   totalDriveMinutes?: number;
   totalChargingMinutes?: number;
   roadLegs?: Route["roadLegs"];
+  modelComparison?: Route["modelComparison"];
   expectedArrivalAt?: string;
   simulationTimelinePasses?: number;
   finalSoc?: number | null;
@@ -136,6 +137,7 @@ function mapRoute(
     weightedScore: option.weightedScore,
     objectives: option.objectives,
     roadLegs: option.roadLegs,
+    modelComparison: option.modelComparison,
     sourceDescriptions: {
       road: sourceLabel("road", option.roadLegs, option.routeSource ?? option.roadProvenance?.source),
       energy: sourceLabel("energy", option.roadLegs),

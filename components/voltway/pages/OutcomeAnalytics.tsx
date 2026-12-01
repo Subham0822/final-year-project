@@ -1,9 +1,39 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import type { AnalyticsSummary } from '../../../lib/types';
 import simulated from '../../../reports/simulated-model-comparison.json';
 import published from '../lib/publishedEvidence.json';
 import { outcomeCells, outcomeMetrics } from '../lib/outcomeEvidence';
 import { api } from '../lib/api';
+import { useTrip } from '../context/TripContext';
+
+function estimate(value: number | null | undefined, unit: string) {
+  return typeof value === 'number' && Number.isFinite(value) ? `${value.toFixed(2)} ${unit}` : 'Unavailable';
+}
+
+function CurrentRouteComparison() {
+  const { routes, activeRoute } = useTrip();
+  const [routeId, setRouteId] = useState<string | null>(null);
+  const route = routes.find(item => item.id === routeId) || activeRoute;
+  const comparison = route?.modelComparison;
+  const rows = route ? [
+    { label: 'Current planner', energy: route.energyEstimateKwh?.value, drive: route.totalDriveMinutes, note: route.energyEstimateKwh?.source || 'Planner output' },
+    { label: 'Planner physics floor', energy: comparison?.physicsEnergyKwh, drive: comparison?.providerDriveMinutes, note: 'Conservative leg energy floor; provider ETA' },
+    { label: 'Regional ridge', energy: comparison?.regionalRidgeEnergyKwh, drive: comparison?.ridgeDriveMinutes, note: 'Synthetic-trained regression' },
+    { label: 'Boosted hybrid', energy: comparison?.hybridResidualEnergyKwh, drive: comparison?.ridgeDriveMinutes, note: 'Synthetic-trained gradient boosted residual; ridge ETA' },
+  ] : [];
+  return <section id="current-route-evidence" className="vp-panel" aria-labelledby="current-route-title">
+    <div className="vp-evidence-heading"><div><h2 id="current-route-title">Predictions for your route options</h2><p>Same selected road legs · energy and driving time</p></div><EvidenceChip label="predictions, not outcomes" simulated>These values are estimates calculated before a trip. A difference between predictions does not tell us which one was accurate; that needs an observed result from the same trip.</EvidenceChip></div>
+    {!route ? <div className="vp-evidence-empty"><h3>No calculated routes in this session</h3><p>Plan a trip first to compare the available model outputs for each returned route.</p><Link to="/">Open Trip Planner →</Link></div> : <>
+      <div className="vp-route-picker" role="group" aria-label="Choose a route to compare">{routes.map((item, index) => <button key={item.id} type="button" aria-pressed={item.id === route.id} onClick={() => setRouteId(item.id)}>Route {index + 1}: {item.name}</button>)}</div>
+      <p className="vp-evidence-note">{route.plan?.origin.label || 'Origin'} → {route.plan?.destination.label || 'destination'} · {route.distanceKm.toFixed(1)} km · {route.chargingStops.length} charging stops. The table compares driving estimates; charging and waiting time are separate.</p>
+      <div className="vp-evidence-scroll" role="region" aria-label="Current route model predictions" tabIndex={0}><table><caption>Unavailable means this route was outside a pinned model’s supported inputs, its artifact was not active, or the model could not finish. The planner’s estimate remains the operational value.</caption><thead><tr><th scope="col">Model</th><th scope="col">Driving energy</th><th scope="col">Driving time</th><th scope="col">Basis</th></tr></thead><tbody>{rows.map(row => <tr key={row.label}><th scope="row">{row.label}</th><td>{estimate(row.energy, 'kWh')}</td><td>{estimate(row.drive, 'min')}</td><td>{row.note}</td></tr>)}</tbody></table></div>
+      {!comparison && <p className="vp-evidence-note">Side-by-side estimates are unavailable for this route. Normal planning may run without the optional synthetic model bundle; unsupported road or vehicle inputs also stay unavailable.</p>}
+      {comparison?.hybridResidualEnergyKwh == null && comparison && <p className="vp-evidence-note">The boosted hybrid is unavailable for this route. It is an experimental simulation model and is not served on normal routes.</p>}
+      <p className="vp-evidence-note">These models do not independently recalculate charger choices or the route ranking. Battery reserve checks still use the planner’s conservative energy bound.</p>
+    </>}
+  </section>;
+}
 
 function EvidenceChip({ label, children, simulated: isSimulated = false }: { label: string; children: React.ReactNode; simulated?: boolean }) {
   return <details className={`vp-evidence-chip ${isSimulated ? 'is-simulated' : ''}`}><summary>{label}<span aria-hidden="true"> ⓘ</span></summary><p>{children}</p></details>;
@@ -25,17 +55,20 @@ export function OutcomeAnalytics() {
   const noMatches = summary && outcomeMetrics.every(metric => outcomeCells(summary, metric).count === '0');
 
   return <section className="vp-planner vp-evidence" aria-labelledby="evidence-title">
-    <div className="vp-page-heading"><span className="vp-evidence-eyebrow">TRIP OUTCOMES</span><h1 id="evidence-title">Model evidence</h1><p>What the models have been compared against, and what remains unknown.</p></div>
-    <nav className="vp-evidence-nav" aria-label="Evidence sections"><a href="#simulated-evidence">Simulated comparison</a><a href="#published-evidence">Published road tests</a><a href="#trip-evidence">Trip observations</a></nav>
+    <div className="vp-page-heading"><span className="vp-evidence-eyebrow">TRIP OUTCOMES</span><h1 id="evidence-title">Why these models?</h1><p>Compare predictions for each route, then judge the model choices against held-out evidence.</p></div>
+    <nav className="vp-evidence-nav" aria-label="Evidence sections"><a href="#current-route-evidence">Your routes</a><a href="#simulated-evidence">Model benchmark</a><a href="#published-evidence">Published road tests</a><a href="#trip-evidence">Trip observations</a></nav>
+    <CurrentRouteComparison/>
 
     <section id="simulated-evidence" className="vp-panel" aria-labelledby="simulated-title">
-      <div className="vp-evidence-heading"><div><h2 id="simulated-title">Simulated model comparison</h2><p>Archived evaluation · independent synthetic holdout</p></div><EvidenceChip label="simulated" simulated>All figures in this table come from the stored simulated model comparison. They are not measured trip results or evidence that this model served your current route.</EvidenceChip></div>
+      <div className="vp-evidence-heading"><div><h2 id="simulated-title">Which energy model did better?</h2><p>Archived evaluation · independent synthetic holdout</p></div><EvidenceChip label="simulated" simulated>All figures in this table come from the stored simulated model comparison. They are not measured trip results or evidence that this model served your current route.</EvidenceChip></div>
+      <p className="vp-evidence-verdict">On this synthetic holdout, regional ridge had lower energy error ({simulated.models.regional_ridge.energyMaeKwh.toFixed(2)} vs {simulated.models.hybrid_residual.energyMaeKwh.toFixed(2)} kWh MAE). The boosted hybrid covered more generated energy targets with wider intervals ({(simulated.models.hybrid_residual.energyIntervalCoverage * 100).toFixed(1)}% vs {(simulated.models.regional_ridge.energyIntervalCoverage * 100).toFixed(1)}%). Neither has measured Indian-trip accuracy.</p>
       <div className="vp-evidence-facts"><span><strong>{simulated.holdoutRows.toLocaleString('en-IN')}</strong> simulated rows</span><span><strong>{simulated.reserveSocPercent}%</strong> reserve setting</span><span>Holdout seed <code>{simulated.holdoutSeed}</code></span></div>
       <div className="vp-evidence-scroll" tabIndex={0} role="region" aria-label="Simulated comparison table, scroll horizontally"><table><caption>All values are simulated. MAE is mean absolute difference from the generated target; lower is better. Coverage is the share of synthetic targets inside the returned energy interval.</caption><thead><tr><th scope="col">Model</th><th scope="col">Energy MAE<br/>(kWh)</th><th scope="col">Drive MAE<br/>(min)</th><th scope="col">Energy interval<br/>coverage</th><th scope="col">Mean interval<br/>width (kWh)</th><th scope="col">Reserve misses /<br/>predicted feasible</th><th scope="col">Fallbacks</th></tr></thead><tbody>{(['physics', 'regional_ridge', 'hybrid_residual'] as const).map(key => {
         const model = simulated.models[key];
         return <tr key={key}><th scope="row">{{physics:'Physics',regional_ridge:'Regional ridge',hybrid_residual:'Hybrid residual'}[key]}</th><td>{model.energyMaeKwh.toFixed(3)}</td><td>{model.driveMaeMinutes.toFixed(3)}</td><td>{(model.energyIntervalCoverage * 100).toFixed(1)}%</td><td>{model.energyIntervalMeanWidthKwh.toFixed(3)}</td><td>{model.reserveMisses} / {model.predictedFeasible}</td><td>{model.fallbackCount}</td></tr>;
       })}</tbody></table></div>
       <p className="vp-evidence-note">Hybrid uses regional ridge drive time. A wider interval can cover more targets; coverage alone does not establish better point estimates or safe real-world arrival charge.</p>
+      <details className="vp-evidence-disclosure"><summary>What happened when we tried boosting and a neural network?</summary><p>A separate frozen corridor simulation compared a provider ETA and nominal energy baseline with histogram gradient boosting and a two-layer MLP. On its validation split, boosting improved drive MAE from 10.39 to 6.76 min and energy MAE from 2.61 to 0.90 kWh; the MLP reached 9.45 min and 1.06 kWh. For simulated charger availability, boosting improved Brier score from 0.212 to 0.186. These numbers come from a different synthetic cohort and cannot be compared directly with the holdout table above. They show that advanced models sometimes help; complexity alone is not a reason to reject them. <a href="/evidence/ml-phase-model-cards.md" download>Read the model cards</a>.</p></details>
       <details className="vp-evidence-disclosure"><summary>Evaluation method and earlier corrections</summary><p>{simulated.split}. {simulated.priorAudit} The hybrid point estimate keeps a planning physics floor; upper bounds keep at least a 10% margin. The floor is not a statistical lower bound. Reserve misses count synthetic cases predicted feasible using the upper energy bound but falling below the reserve under the generated energy target.</p></details>
       <div className="vp-evidence-links"><a href="/evidence/simulated-model-comparison.json" download>Download evaluation data (JSON)</a><a href="/evidence/simulated-model-comparison.md" download>Read stored report (Markdown)</a></div>
     </section>

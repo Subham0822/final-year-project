@@ -57,6 +57,7 @@ export interface Route {
   prediction?: SimulationPrediction;
   frozenRoadScenario?: FrozenRoadScenario;
   roadLegs?: RouteOption["roadLegs"];
+  modelComparison?: RouteOption["modelComparison"];
   energyEstimateKwh?: Estimate;
   waitEstimateMinutes?: Estimate;
   chargingCostEstimateInr?: Estimate;

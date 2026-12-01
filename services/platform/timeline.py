@@ -111,6 +111,43 @@ def _physics_energy(request, road, minutes):
     return max(road["energyKwh"], physics_energy(request, road["distanceKm"], hvac))
 
 
+def _model_comparison(inference, energy_predictor, rows, roads):
+    """Expose side-by-side synthetic estimates for the same selected road legs.
+
+    These are predictions, never observed outcomes. A missing model is explicit.
+    The planner's result and feasibility decision are not changed by this view.
+    """
+    if not inference.regional:
+        return None
+    values = {"physics": 0.0, "regionalRidge": 0.0, "hybridResidual": 0.0}
+    try:
+        for row, road in zip(rows, roads, strict=True):
+            floor = road["physicsEnergyFloorKwh"]
+            values["physics"] += floor
+            values["regionalRidge"] += max(
+                floor, inference.predict("required_pack_kwh", row, high=500),
+            )
+            if energy_predictor.hybrid is None:
+                values["hybridResidual"] = None
+            elif values["hybridResidual"] is not None:
+                try:
+                    values["hybridResidual"] += max(floor, energy_predictor.hybrid.predict(row))
+                except (ValueError, OverflowError):
+                    values["hybridResidual"] = None
+    except InferenceFallback:
+        return None
+    return {
+        "evidence": "synthetic_model_scenario", "scope": "selected_road_legs",
+        "physicsEnergyKwh": round(values["physics"], 3),
+        "regionalRidgeEnergyKwh": round(values["regionalRidge"], 3),
+        "hybridResidualEnergyKwh": (round(values["hybridResidual"], 3)
+                                    if values["hybridResidual"] is not None else None),
+        "ridgeDriveMinutes": round(sum(leg["durationMinutes"] for leg in roads), 2),
+        "providerDriveMinutes": (round(sum(leg["providerDriveMinutes"] for leg in roads), 2)
+                                 if all(leg.get("providerDriveMinutes") is not None for leg in roads) else None),
+    }
+
+
 def _candidate(request, route, inference, route_option, direct_distance):
     roads, stops = route["roadLegs"], route["stops"]
     points = [request.origin.model_dump(), *(stop["station"]["coordinates"] for stop in stops),
@@ -130,9 +167,10 @@ def _candidate(request, route, inference, route_option, direct_distance):
     previous = None
     for pass_count in range(1, MAX_PASSES + 1):
         when, soc = departure_time, request.startingSoc
-        new_roads, new_stops, state, arrival_soc, requirements = [], [], [], [], []
+        new_roads, new_stops, state, arrival_soc, requirements, model_rows = [], [], [], [], [], []
         for index, (road, reference) in enumerate(zip(roads, reference_edges, strict=True)):
             row = inference.drive_row(reference, when)
+            model_rows.append(row)
             minutes = drive_predictor.predict(row).value
             physics_energy = _physics_energy(request, road, minutes)
             estimate = energy_predictor.predict(dict(row, physics_floor_kwh=physics_energy))
@@ -169,6 +207,7 @@ def _candidate(request, route, inference, route_option, direct_distance):
                 drivingEnergyKwh=sum(leg["energyKwh"] for leg in new_roads), availabilityProbability=None,
                 expectedArrivalAt=new_roads[-1]["expectedArrivalAt"], simulationTimelinePasses=pass_count,
             )
+            result["modelComparison"] = _model_comparison(inference, energy_predictor, model_rows, new_roads)
             return result
         previous = state
         next_requirements = requirements

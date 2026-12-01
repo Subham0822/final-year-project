@@ -389,6 +389,15 @@ export type StationNetworkSummary = {
 };
 
 export type RouteOption = {
+  modelComparison?: {
+    evidence: "synthetic_model_scenario";
+    scope: "selected_road_legs";
+    physicsEnergyKwh: number;
+    regionalRidgeEnergyKwh: number;
+    hybridResidualEnergyKwh: number | null;
+    ridgeDriveMinutes: number;
+    providerDriveMinutes: number | null;
+  } | null;
   expectedArrivalAt?: string;
   simulationTimelinePasses?: number;
   roadLegs?: {
