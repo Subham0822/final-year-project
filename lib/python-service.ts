@@ -74,6 +74,13 @@ export async function requestRecommendation(payload: TripRequest): Promise<Recom
   });
 }
 
+export async function requestDeepRouteResearch(payload: {
+  hour: number; rain: boolean; ambientC: number; windKmh: number;
+  startingSoc: number; timeWeight: number; waitWeight: number; costWeight: number;
+}) {
+  return requestJson('/research/deep-routes', { method: 'POST', body: JSON.stringify(payload) });
+}
+
 export async function requestNearbyStations(lat: number, lng: number, radiusKm: number) {
   const query = new URLSearchParams({
     lat: String(lat),

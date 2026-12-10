@@ -28,6 +28,7 @@ from services.platform.repository import get_dataset_metadata, list_stations, lo
 from services.platform.response_cache import build_route_cache_key
 from services.platform.routing import recommend_route
 from services.platform.timeline import evaluate_candidates
+from services.ai.deep_routes.api import ResearchRouteInput, run_research
 
 DATA_SERVICE_URL = os.getenv("DATA_SERVICE_URL", "http://127.0.0.1:8001")
 FORECASTING_SERVICE_URL = os.getenv("FORECASTING_SERVICE_URL", "http://127.0.0.1:8002")
@@ -74,6 +75,16 @@ app = FastAPI(
     version="1.0.0",
     lifespan=lifespan,
 )
+
+
+@app.post("/research/deep-routes")
+def research_deep_routes(payload: ResearchRouteInput):
+    """Explicitly scoped research inference; never substitutes for normal routing."""
+    try:
+        return run_research(payload)
+    except (FileNotFoundError, ImportError, RuntimeError, ValueError) as exc:
+        logger.warning("Deep route research unavailable: %s", type(exc).__name__)
+        raise HTTPException(status_code=503, detail="Deep route research model is unavailable") from exc
 
 
 def resolve_candidate_stations(connector_type: str) -> list[dict[str, object]]:

@@ -20,15 +20,20 @@ The trained experiment is runnable with
 `python3 -m services.ai.deep_routes.infer --hour 18 --rain --soc 80` from the
 repository root. It returns the selected route, all alternatives, modeled
 charging stops and a grounded explanation. This currently supports the
-**frozen Bengaluru–Bhubaneswar corridor only**. It is not wired into the
-website's normal Trip Planner. The GNN estimates edge outcomes and guides the
+**frozen Bengaluru–Bhubaneswar corridor only**. The website now has a
+separate **Deep route lab** at `/deep-routes` backed by
+`POST /research/deep-routes`, with hour, weather, starting battery and
+time/wait/cost preferences. Run `npm run dev:all` in an environment with
+`services/ai/deep_routes/requirements.txt` installed. The normal Trip Planner
+still uses its production route engine. The GNN estimates edge outcomes and guides the
 search; it does not invent a road graph or generate arbitrary roads.
 
 The explanation stage can ask an LLM to choose among verified factual reason
 codes if `OPENAI_API_KEY` and `VOLTPATH_LLM_MODEL` are supplied to the process.
 It never sends the person's locations or battery status to the LLM, and it
 falls back to a verified local summary. An LLM cannot change the selected
-route. No live LLM request was made in this run.
+route. The user declined an API key, so the lab uses the verified local
+explanation; no live LLM request was made in this run.
 
 ## Public input versus generated target
 

@@ -4,6 +4,9 @@ from pathlib import Path
 from services.ai.deep_routes.data import ROOT, graph, paths, weather_history
 from services.ai.deep_routes.explain import explain
 from services.ai.deep_routes.infer import recommend
+from services.ai.deep_routes.api import ResearchRouteInput, run_research
+from pydantic import ValidationError
+import pytest
 
 
 def test_real_weather_source_and_temporal_split():
@@ -27,6 +30,8 @@ def test_two_stage_inference_lists_feasible_alternatives():
     assert result["bestRoute"] == result["routes"][0]
     assert len({row["id"] for row in result["routes"]}) == len(result["routes"])
     assert all(row["feasible"] and row["chargingStops"] for row in result["routes"])
+    assert all(row["waitCostBasis"] == "synthetic_assumptions" and row["modeledWaitMinutes"] >= 0
+               and row["modeledChargingCostInr"] >= 0 for row in result["routes"])
     assert result["explanation"]["routeId"] == result["bestRoute"]["id"]
 
 
@@ -50,3 +55,13 @@ def test_explanation_falls_back_when_llm_changes_selected_route():
     result = explain(routes, api_key="test", model="test", urlopen_fn=lambda *_args, **_kwargs: Response())
     assert result["routeId"] == "selected"
     assert result["source"] == "verified_template"
+
+
+def test_scoped_research_api_and_input_validation():
+    with pytest.raises(ValidationError):
+        ResearchRouteInput(hour=24)
+    with pytest.raises(ValidationError):
+        ResearchRouteInput(hour=18, timeWeight=0, waitWeight=0, costWeight=0)
+    result = run_research(ResearchRouteInput(hour=18))
+    assert result["scope"] == "frozen_bengaluru_bhubaneswar_research"
+    assert result["bestRoute"] == result["routes"][0]

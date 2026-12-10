@@ -6,6 +6,7 @@ import { TripProvider, useTrip } from './context/TripContext';
 import { Sidebar } from './components/Sidebar';
 import { Home } from './pages/Home';
 import { Research } from './pages/Research';
+import { DeepRouteLab } from './pages/DeepRouteLab';
 import { Results } from './pages/Results';
 import { RouteDetails } from './pages/RouteDetails';
 import { Analysis } from './pages/Analysis';
@@ -40,6 +41,7 @@ const Header = () => {
     const path = location.pathname;
     if (path === '/') return 'Trip Planner';
     if (path === '/research') return 'Research tools';
+    if (path === '/deep-routes') return 'Deep route lab';
     if (path === '/results') return 'Route Options';
     if (path.startsWith('/route/')) return 'Route Details';
     if (path === '/outcomes') return 'Trip Outcomes';
@@ -82,6 +84,7 @@ const AnimatedRoutes = () => {
         <Route path="/" element={<Home />} />
         <Route path="/results" element={<Results />} />
         <Route path="/research" element={<Research />} />
+        <Route path="/deep-routes" element={<DeepRouteLab />} />
         <Route path="/route/:id" element={<RouteDetails />} />
         <Route path="/outcomes" element={<OutcomeAnalytics />} />
         <Route path="/analysis" element={<Analysis />} />

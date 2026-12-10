@@ -76,12 +76,20 @@ def recommend(directory: Path, *, hour: int, rain: bool, ambient_c: float,
         scores = lstm(torch.tensor(array), torch.tensor([lengths]),
                       torch.tensor(weights[None])).flatten().tolist()
     results = []
-    for index, (path, target_soc, _, stops) in enumerate(candidates):
+    for index, (path, target_soc, features, stops) in enumerate(candidates):
+        charging_steps = [step for step in features if step[10] > 0.5]
+        modeled_wait = sum(float(step[8]) * 90 for step in charging_steps)
+        modeled_cost = sum(float(step[9]) * 30 * float(step[11]) * 75 for step in charging_steps)
+        charging_minutes = sum(float(step[12]) * 120 for step in charging_steps)
         results.append({"id": f"reference-path-{index + 1}",
                         "waypoints": [edges[i].start for i in path] + [edges[path[-1]].end],
                         "distanceKm": round(sum(edges[i].distance_km for i in path), 2),
                         "predictedDriveMinutes": round(sum(float(outcomes[i, 0]) for i in path), 1),
                         "predictedEnergyKwh": round(sum(float(outcomes[i, 1]) for i in path), 2),
+                        "modeledWaitMinutes": round(modeled_wait, 1),
+                        "modeledChargingCostInr": round(modeled_cost, 2),
+                        "modeledTotalMinutes": round(sum(float(outcomes[i, 0]) for i in path) + modeled_wait + charging_minutes, 1),
+                        "waitCostBasis": "synthetic_assumptions",
                         "chargeTargetSoc": int(target_soc * 100),
                         "chargingStops": [{"id": node, "modeledChargeKwh": round(added, 2)}
                                           for node, added, _, _, _ in stops],

@@ -24,6 +24,7 @@ from services.platform.telemetry import (
     read_measured_trip,
     training_dataset,
 )
+from services.ai.deep_routes.api import ResearchRouteInput
 
 ROUTING_SERVICE_URL = os.getenv("ROUTING_SERVICE_URL", "http://127.0.0.1:8003")
 DATA_SERVICE_URL = os.getenv("DATA_SERVICE_URL", "http://127.0.0.1:8001")
@@ -111,6 +112,15 @@ def route_recommend(payload: TripRequest):
         return api_success(result)
     recommendation_id = log_recommendation(payload.model_dump(mode="json"), result)
     return api_success({**result, "recommendationId": recommendation_id})
+
+
+@app.post("/research/deep-routes")
+def research_deep_routes(payload: ResearchRouteInput):
+    result = call_service(
+        "routing-service", f"{ROUTING_SERVICE_URL}/research/deep-routes",
+        method="POST", payload=payload.model_dump(mode="json"), timeout=25,
+    )
+    return api_success(result)
 
 
 @app.get("/stations")
