@@ -1,0 +1,137 @@
+{
+  "evidence": "synthetic_simulation",
+  "seed": 20261210,
+  "split": "Independent road scenario seeds; station IDs disjoint across splits",
+  "selection": "Lowest validation MAE per target; test used only after training and selection",
+  "tasks": {
+    "drive": {
+      "rows": {
+        "train": 12000,
+        "validation": 3000,
+        "test": 4000
+      },
+      "features": [
+        "distance_km",
+        "provider_minutes",
+        "hour_ist",
+        "weekend",
+        "rain_scenario",
+        "ambient_c",
+        "hvac_kw",
+        "payload_kg",
+        "nominal_wh_per_km"
+      ],
+      "targets": [
+        "synthetic_drive_minutes",
+        "synthetic_required_pack_kwh"
+      ],
+      "bestEpoch": 43,
+      "validationMae": {
+        "deep": {
+          "synthetic_drive_minutes": 10.14308,
+          "synthetic_required_pack_kwh": 2.07502
+        },
+        "tree": {
+          "synthetic_drive_minutes": 7.58954,
+          "synthetic_required_pack_kwh": 1.61386
+        }
+      },
+      "testMae": {
+        "deep": {
+          "synthetic_drive_minutes": 9.81218,
+          "synthetic_required_pack_kwh": 2.0255
+        },
+        "tree": {
+          "synthetic_drive_minutes": 7.31836,
+          "synthetic_required_pack_kwh": 1.54552
+        },
+        "baseline": {
+          "synthetic_drive_minutes": 11.25096,
+          "synthetic_required_pack_kwh": 3.68574
+        }
+      },
+      "testTrainGap": {
+        "synthetic_drive_minutes": -0.2547,
+        "synthetic_required_pack_kwh": 0.01829
+      },
+      "winnerByValidation": {
+        "synthetic_drive_minutes": "tree",
+        "synthetic_required_pack_kwh": "tree"
+      },
+      "waitSlices": null
+    },
+    "station": {
+      "rows": {
+        "train": 24000,
+        "validation": 4800,
+        "test": 5808
+      },
+      "features": [
+        "arrival_hour_ist",
+        "weekend",
+        "listed_ccs2_plugs",
+        "modeled_nameplate_kw_assumption",
+        "effective_charge_kw",
+        "usable_battery_kwh_assumption",
+        "vehicle_cap_kw_assumption",
+        "charge_start_soc_pct",
+        "charge_target_soc_pct"
+      ],
+      "targets": [
+        "synthetic_wait_minutes",
+        "synthetic_tariff_paise_per_kwh"
+      ],
+      "bestEpoch": 26,
+      "validationMae": {
+        "deep": {
+          "synthetic_wait_minutes": 23.53612,
+          "synthetic_tariff_paise_per_kwh": 2.56119
+        },
+        "tree": {
+          "synthetic_wait_minutes": 24.05902,
+          "synthetic_tariff_paise_per_kwh": 2.53719
+        }
+      },
+      "testMae": {
+        "deep": {
+          "synthetic_wait_minutes": 22.67896,
+          "synthetic_tariff_paise_per_kwh": 2.62813
+        },
+        "tree": {
+          "synthetic_wait_minutes": 23.14926,
+          "synthetic_tariff_paise_per_kwh": 2.59557
+        },
+        "baseline": {
+          "synthetic_wait_minutes": 23.65769,
+          "synthetic_tariff_paise_per_kwh": 2.82092
+        }
+      },
+      "testTrainGap": {
+        "synthetic_wait_minutes": 0.72156,
+        "synthetic_tariff_paise_per_kwh": 0.13598
+      },
+      "winnerByValidation": {
+        "synthetic_wait_minutes": "deep",
+        "synthetic_tariff_paise_per_kwh": "tree"
+      },
+      "waitSlices": {
+        "zero": {
+          "rows": 3710,
+          "deepMaeMinutes": 3.30129,
+          "treeMaeMinutes": 3.04306
+        },
+        "positive": {
+          "rows": 2098,
+          "deepMaeMinutes": 56.94548,
+          "treeMaeMinutes": 58.70408
+        },
+        "at_least_60_minutes": {
+          "rows": 891,
+          "deepMaeMinutes": 102.62209,
+          "treeMaeMinutes": 106.83545
+        }
+      }
+    }
+  },
+  "limitation": "No measured Indian trip outcomes, route-choice labels or real queue/tariff history. Research artifacts are not served."
+}
