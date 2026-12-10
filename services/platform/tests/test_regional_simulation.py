@@ -122,7 +122,7 @@ def test_bundle_rejects_tampered_coefficients(tmp_path: Path):
         load_bundle(release)
 
 
-def test_normal_request_loads_default_bundle_at_startup(monkeypatch):
+def test_normal_request_does_not_load_old_bundle_by_default(monkeypatch):
     monkeypatch.delenv("VOLTPATH_SIMULATION_BUNDLE", raising=False)
     monkeypatch.delenv("VOLTPATH_ENABLE_SIMULATION_INFERENCE", raising=False)
     monkeypatch.setattr(routing, "route_segment", partial(road, "osrm"))
@@ -134,8 +134,8 @@ def test_normal_request_loads_default_bundle_at_startup(monkeypatch):
             return routing_service.route_recommend(request)
 
     response = asyncio.run(recommend_after_startup())
-    assert response["prediction"]["basis"] == "simulation_bundle", response["prediction"]
-    assert response["prediction"]["modelSchema"] == SCHEMA
+    assert response["prediction"]["basis"] == "deterministic_demo", response["prediction"]
+    assert response["prediction"]["reason"] == "disabled"
     stop, = response["bestRoute"]["stops"]
     assert stop["forecast"] is None
     assert stop["availabilityState"] == "unknown"
@@ -191,8 +191,8 @@ def test_normal_routes_replay_reviewed_road_receipts(
     bundle, monkeypatch, receipt, index, station_id, battery, efficiency, power, start, reserve,
     departure, wait, spread, reason, minimum_soc,
 ):
-    monkeypatch.delenv("VOLTPATH_ENABLE_SIMULATION_INFERENCE", raising=False)
-    monkeypatch.delenv("VOLTPATH_SIMULATION_BUNDLE", raising=False)
+    monkeypatch.setenv("VOLTPATH_ENABLE_SIMULATION_INFERENCE", "1")
+    monkeypatch.setenv("VOLTPATH_SIMULATION_BUNDLE", DEFAULT_BUNDLE_PATH)
     reference = verified_references().routes[receipt]
     first, second = reference["legs"][index:index + 2]
     points = reference_waypoints(reference)
@@ -266,8 +266,8 @@ def test_normal_request_keeps_supported_route_when_other_station_is_unsupported(
     station = get_station(STATION_ID).to_dict()
     unmodeled_id = "a-unmodeled-listing"
     unmodeled = dict(station, id=unmodeled_id)
-    monkeypatch.delenv("VOLTPATH_SIMULATION_BUNDLE", raising=False)
-    monkeypatch.delenv("VOLTPATH_ENABLE_SIMULATION_INFERENCE", raising=False)
+    monkeypatch.setenv("VOLTPATH_SIMULATION_BUNDLE", DEFAULT_BUNDLE_PATH)
+    monkeypatch.setenv("VOLTPATH_ENABLE_SIMULATION_INFERENCE", "1")
     monkeypatch.setattr(routing, "route_segment", partial(road, "osrm"))
     monkeypatch.setattr(routing_service, "resolve_candidate_stations", lambda _: [station, unmodeled])
 
@@ -302,8 +302,8 @@ def test_normal_request_keeps_supported_route_when_other_station_is_unsupported(
 
 
 def test_normal_infeasible_preview_retains_provenance_without_inference(monkeypatch):
-    monkeypatch.delenv("VOLTPATH_SIMULATION_BUNDLE", raising=False)
-    monkeypatch.delenv("VOLTPATH_ENABLE_SIMULATION_INFERENCE", raising=False)
+    monkeypatch.setenv("VOLTPATH_SIMULATION_BUNDLE", DEFAULT_BUNDLE_PATH)
+    monkeypatch.setenv("VOLTPATH_ENABLE_SIMULATION_INFERENCE", "1")
     monkeypatch.setattr(routing, "route_segment", partial(road, "osrm"))
     monkeypatch.setattr(routing_service, "resolve_candidate_stations", lambda _: [])
     monkeypatch.setattr(timeline, "get_bundle", lambda *_: pytest.fail("Infeasible preview loaded a model"))

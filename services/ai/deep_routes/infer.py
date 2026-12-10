@@ -77,12 +77,15 @@ def recommend(directory: Path, *, hour: int, rain: bool, ambient_c: float,
                       torch.tensor(weights[None])).flatten().tolist()
     results = []
     for index, (path, target_soc, features, stops) in enumerate(candidates):
+        waypoints = [edges[i].start for i in path] + [edges[path[-1]].end]
+        via = "Balugaon" if "bee-bpcl-balugaon" in waypoints else "coastal bypass"
         charging_steps = [step for step in features if step[10] > 0.5]
         modeled_wait = sum(float(step[8]) * 90 for step in charging_steps)
         modeled_cost = sum(float(step[9]) * 30 * float(step[11]) * 75 for step in charging_steps)
         charging_minutes = sum(float(step[12]) * 120 for step in charging_steps)
         results.append({"id": f"reference-path-{index + 1}",
-                        "waypoints": [edges[i].start for i in path] + [edges[path[-1]].end],
+                        "label": f"Via {via} · charge to {int(target_soc * 100)}%",
+                        "waypoints": waypoints,
                         "distanceKm": round(sum(edges[i].distance_km for i in path), 2),
                         "predictedDriveMinutes": round(sum(float(outcomes[i, 0]) for i in path), 1),
                         "predictedEnergyKwh": round(sum(float(outcomes[i, 1]) for i in path), 2),

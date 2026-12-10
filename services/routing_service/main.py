@@ -28,13 +28,12 @@ from services.platform.repository import get_dataset_metadata, list_stations, lo
 from services.platform.response_cache import build_route_cache_key
 from services.platform.routing import recommend_route
 from services.platform.timeline import evaluate_candidates
-from services.ai.deep_routes.api import ResearchRouteInput, run_research
+from services.ai.deep_routes.api import ResearchRouteInput, forecast_weather, run_research
 
 DATA_SERVICE_URL = os.getenv("DATA_SERVICE_URL", "http://127.0.0.1:8001")
 FORECASTING_SERVICE_URL = os.getenv("FORECASTING_SERVICE_URL", "http://127.0.0.1:8002")
 ROUTE_TTL_SECONDS = int(os.getenv("ROUTE_CACHE_TTL_SECONDS", "180"))
 SIMULATION_STARTUP_BUDGET_SECONDS = 5
-DEFAULT_BUNDLE_PATH = Path(__file__).resolve().parents[2] / "services/ai/data/simulation-india-v3"
 # The public explicit-simulation schema retains its legacy vehicle ID.
 AUTOMATIC_MODEL_INPUTS = SimulationInferenceInput.model_construct(
     vehicleId="custom-ccs2", rain=False, ambientC=30, payloadKg=100, hvacKw=0.97,
@@ -44,12 +43,10 @@ logger = logging.getLogger(__name__)
 
 
 def _automatic_bundle_path() -> str | None:
-    if os.getenv("VOLTPATH_ENABLE_SIMULATION_INFERENCE") == "0":
+    if os.getenv("VOLTPATH_ENABLE_SIMULATION_INFERENCE") != "1":
         return None
     configured = os.getenv("VOLTPATH_SIMULATION_BUNDLE")
-    if configured is not None:
-        return configured or None
-    return str(DEFAULT_BUNDLE_PATH) if (DEFAULT_BUNDLE_PATH / "bundle.json").is_file() else None
+    return configured or None
 
 
 @asynccontextmanager
@@ -85,6 +82,16 @@ def research_deep_routes(payload: ResearchRouteInput):
     except (FileNotFoundError, ImportError, RuntimeError, ValueError) as exc:
         logger.warning("Deep route research unavailable: %s", type(exc).__name__)
         raise HTTPException(status_code=503, detail="Deep route research model is unavailable") from exc
+
+
+@app.get("/research/deep-routes/weather")
+def research_deep_route_weather(departureTime: str):
+    try:
+        return forecast_weather(departureTime)
+    except (ValueError, KeyError, IndexError, TypeError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except OSError as exc:
+        raise HTTPException(status_code=503, detail="Weather forecast is unavailable") from exc
 
 
 def resolve_candidate_stations(connector_type: str) -> list[dict[str, object]]:
@@ -287,7 +294,7 @@ def route_recommend(payload: TripRequest):
 
     automatic = payload.planningMode == "normal"
     bundle_path = _automatic_bundle_path() if automatic else None
-    unavailable = "disabled" if os.getenv("VOLTPATH_ENABLE_SIMULATION_INFERENCE") == "0" else "bundle_unavailable"
+    unavailable = "disabled" if os.getenv("VOLTPATH_ENABLE_SIMULATION_INFERENCE") != "1" else "bundle_unavailable"
     # Model results and transient model fallbacks must never be reused.
     cache_key = None
     if payload.simulationInference is None and not bundle_path:

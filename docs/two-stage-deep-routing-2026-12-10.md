@@ -25,7 +25,15 @@ separate **Deep route lab** at `/deep-routes` backed by
 `POST /research/deep-routes`, with hour, weather, starting battery and
 time/wait/cost preferences. Run `npm run dev:all` in an environment with
 `services/ai/deep_routes/requirements.txt` installed. The normal Trip Planner
-still uses its production route engine. The GNN estimates edge outcomes and guides the
+now sends the supported Bengaluru → Bhubaneswar city pair with 65–100% starting
+battery to that lab. It fetches Open-Meteo's hourly forecast for the selected
+departure and runs both models automatically. If the forecast cannot be read,
+the lab asks for entered weather conditions. Other city pairs use the road
+provider and battery physics route engine. The old automatic linear simulation
+bundle is disabled by default and requires explicit operator opt-in.
+Docker Compose builds a separate routing image with CPU PyTorch 2.6.0 for this
+endpoint; the image has not been built in this change.
+The GNN estimates edge outcomes and guides the
 search; it does not invent a road graph or generate arbitrary roads.
 
 The explanation stage can ask an LLM to choose among verified factual reason
@@ -99,8 +107,8 @@ modifies the live route service or UI.
 
 ## What is still required for the requested live architecture
 
-- Integrate a point-in-time weather forecast and the trained models into
-  normal Trip Planner requests, with route-specific inputs and safe fallback.
+- Extend the deep-model serving contract to normal route options, including
+  full map geometry and station state, after broader road coverage is trained.
 - Expand the audited road graph beyond this one corridor and evaluate on
   unseen roads and dates. More road shapes are necessary to train a credible
   route selector.

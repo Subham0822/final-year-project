@@ -81,6 +81,10 @@ export async function requestDeepRouteResearch(payload: {
   return requestJson('/research/deep-routes', { method: 'POST', body: JSON.stringify(payload) });
 }
 
+export async function requestDeepRouteWeather(departureTime: string) {
+  return requestJson(`/research/deep-routes/weather?${new URLSearchParams({ departureTime })}`);
+}
+
 export async function requestNearbyStations(lat: number, lng: number, radiusKm: number) {
   const query = new URLSearchParams({
     lat: String(lat),

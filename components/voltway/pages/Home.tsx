@@ -5,10 +5,11 @@ import { useTrip } from '../context/TripContext';
 import { CitySearchInput } from '../components/CitySearchInput';
 import { getGeocodedLocation, CITY_LABELS } from '../lib/cities';
 import { validatePlanner, plannerFailure, planningOptions } from '../lib/plannerForm';
+import { makePlanningRequest } from '../lib/planningRequest';
 
 export const Home = () => {
   const navigate=useNavigate();
-  const {origin,setOrigin,destination,setDestination,swapLocations,departure,setDeparture,vehicle,setVehicle,planTrip,isLoading,error,setError}=useTrip();
+  const {origin,setOrigin,destination,setDestination,swapLocations,departure,setDeparture,vehicle,setVehicle,planTrip,setRoutes,setSelectedRouteId,isLoading,error,setError}=useTrip();
   const submitting=React.useRef(false);
   const errorRef=React.useRef<HTMLDivElement>(null);
   React.useEffect(()=>{if(error)errorRef.current?.focus();},[error]);
@@ -18,7 +19,21 @@ export const Home = () => {
     if(problem){setError(problem);return;}
     submitting.current=true;
     setError(null);
-    try{const result=await planTrip(planningOptions(false,'',''));if(result.routes.length&&result.selectedRouteId)navigate('/results');}
+    try{
+      const start=getGeocodedLocation(origin);
+      const end=getGeocodedLocation(destination);
+      if (start && end && Math.abs(start.lat-12.9716)<0.0001 && Math.abs(start.lng-77.5946)<0.0001 &&
+          Math.abs(end.lat-20.2961)<0.0001 && Math.abs(end.lng-85.8245)<0.0001) {
+        if (vehicle.currentSoC < 65) throw new Error('The deep route model supports a starting battery of 65–100% on this corridor.');
+        const trip=makePlanningRequest(start,end,departure,vehicle,planningOptions(false,'',''));
+        setRoutes([]);
+        setSelectedRouteId(null);
+        navigate(`/deep-routes?${new URLSearchParams({departureTime:trip.departureTime,startingSoc:String(trip.startingSoc)})}`);
+        return;
+      }
+      const result=await planTrip(planningOptions(false,'',''));
+      if(result.routes.length&&result.selectedRouteId)navigate('/results');
+    }
     catch(e){setError(plannerFailure(e));}
     finally{submitting.current=false;}
   };

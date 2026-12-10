@@ -4,7 +4,8 @@ from pathlib import Path
 from services.ai.deep_routes.data import ROOT, graph, paths, weather_history
 from services.ai.deep_routes.explain import explain
 from services.ai.deep_routes.infer import recommend
-from services.ai.deep_routes.api import ResearchRouteInput, run_research
+from services.ai.deep_routes.api import ResearchRouteInput, forecast_weather, run_research
+from datetime import datetime, timezone
 from pydantic import ValidationError
 import pytest
 
@@ -62,6 +63,26 @@ def test_scoped_research_api_and_input_validation():
         ResearchRouteInput(hour=24)
     with pytest.raises(ValidationError):
         ResearchRouteInput(hour=18, timeWeight=0, waitWeight=0, costWeight=0)
+    with pytest.raises(ValidationError):
+        ResearchRouteInput(hour=18, startingSoc=50)
     result = run_research(ResearchRouteInput(hour=18))
     assert result["scope"] == "frozen_bengaluru_bhubaneswar_research"
     assert result["bestRoute"] == result["routes"][0]
+
+
+def test_forecast_weather_uses_departure_hour_in_india_time():
+    class Response:
+        def __enter__(self): return self
+        def __exit__(self, *_): return False
+        def read(self, *_):
+            return json.dumps([{"hourly": {"time": ["2026-12-11T06:00"],
+                "temperature_2m": [temperature], "rain": [rain],
+                "wind_speed_10m": [wind]}} for temperature, rain, wind in
+                ((26, 0, 8), (30, 0.3, 10), (28, 0, 12))]).encode()
+
+    result = forecast_weather("2026-12-11T00:30:00Z", urlopen_fn=lambda *_args, **_kw: Response(),
+                              now=datetime(2026, 12, 10, 0, 0, tzinfo=timezone.utc))
+    assert result["hour"] == 6
+    assert result["rain"] is True
+    assert result["ambientC"] == 28
+    assert result["windKmh"] == 10

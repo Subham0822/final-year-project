@@ -46,7 +46,7 @@ services:
   routing-service:
     build:
       context: .
-      dockerfile: services/Dockerfile
+      dockerfile: services/routing.Dockerfile
     command: uvicorn services.routing_service.main:app --host 0.0.0.0 --port 8003
     environment:
       DATA_SERVICE_URL: http://data-service:8001

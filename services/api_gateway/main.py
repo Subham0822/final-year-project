@@ -123,6 +123,16 @@ def research_deep_routes(payload: ResearchRouteInput):
     return api_success(result)
 
 
+@app.get("/research/deep-routes/weather")
+def research_deep_route_weather(departureTime: str):
+    result = call_service(
+        "routing-service",
+        f"{ROUTING_SERVICE_URL}/research/deep-routes/weather?{urlencode({'departureTime': departureTime})}",
+        timeout=7,
+    )
+    return api_success(result)
+
+
 @app.get("/stations")
 def stations(connector_type: str | None = Query(default=None, alias="connectorType")):
     query = urlencode({"connectorType": connector_type}) if connector_type else ""

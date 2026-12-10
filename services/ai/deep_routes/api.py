@@ -1,10 +1,16 @@
 """Validated input and local serving for the frozen-corridor research model."""
 
 from pathlib import Path
+from datetime import datetime, timedelta, timezone
+import json
+from urllib.parse import urlencode
+from urllib.request import urlopen
 
 from pydantic import BaseModel, Field, model_validator
 
 DEFAULT_ARTIFACTS = Path(__file__).resolve().parents[3] / "reports/deep-routes-v1"
+INDIA_TIME = timezone(timedelta(hours=5, minutes=30))
+WEATHER_POINTS = ((12.9716, 77.5946), (20.179, 85.103), (20.2961, 85.8245))
 
 
 class ResearchRouteInput(BaseModel, extra="forbid"):
@@ -12,7 +18,7 @@ class ResearchRouteInput(BaseModel, extra="forbid"):
     rain: bool = False
     ambientC: float = Field(default=30, ge=-10, le=55, allow_inf_nan=False)
     windKmh: float = Field(default=10, ge=0, le=120, allow_inf_nan=False)
-    startingSoc: float = Field(default=80, ge=0, le=100, allow_inf_nan=False)
+    startingSoc: float = Field(default=80, ge=65, le=100, allow_inf_nan=False)
     timeWeight: float = Field(default=0.5, ge=0, allow_inf_nan=False)
     waitWeight: float = Field(default=0.2, ge=0, allow_inf_nan=False)
     costWeight: float = Field(default=0.3, ge=0, allow_inf_nan=False)
@@ -33,3 +39,37 @@ def run_research(payload: ResearchRouteInput, directory: Path = DEFAULT_ARTIFACT
                        wait_weight=payload.waitWeight, cost_weight=payload.costWeight)
     result["scope"] = "frozen_bengaluru_bhubaneswar_research"
     return result
+
+
+def forecast_weather(departure_time: str, *, urlopen_fn=urlopen, now=None):
+    """Fetch departure-hour weather at three fixed corridor points."""
+    when = datetime.fromisoformat(departure_time.replace("Z", "+00:00"))
+    if when.tzinfo is None:
+        raise ValueError("Departure time requires a timezone")
+    when = when.astimezone(INDIA_TIME)
+    current = (now or datetime.now(INDIA_TIME)).astimezone(INDIA_TIME)
+    if not current - timedelta(hours=1) <= when <= current + timedelta(days=15):
+        raise ValueError("Departure is outside the 15-day weather forecast window")
+    query = urlencode({
+        "latitude": ",".join(str(point[0]) for point in WEATHER_POINTS),
+        "longitude": ",".join(str(point[1]) for point in WEATHER_POINTS),
+        "hourly": "temperature_2m,rain,wind_speed_10m",
+        "timezone": "Asia/Kolkata", "forecast_days": 16,
+    })
+    with urlopen_fn(f"https://api.open-meteo.com/v1/forecast?{query}", timeout=5) as response:
+        payload = json.load(response)
+    if not isinstance(payload, list) or len(payload) != len(WEATHER_POINTS):
+        raise ValueError("Weather forecast did not cover the corridor")
+    hour = when.replace(minute=0, second=0, microsecond=0).strftime("%Y-%m-%dT%H:00")
+    readings = []
+    for point in payload:
+        hourly = point["hourly"]
+        index = hourly["time"].index(hour)
+        row = tuple(hourly[name][index] for name in ("temperature_2m", "rain", "wind_speed_10m"))
+        if any(value is None or not isinstance(value, (int, float)) for value in row):
+            raise ValueError("Weather forecast has missing values")
+        readings.append(row)
+    return {"hour": when.hour, "rain": any(row[1] > 0.1 for row in readings),
+            "ambientC": round(sum(row[0] for row in readings) / len(readings), 1),
+            "windKmh": round(sum(row[2] for row in readings) / len(readings), 1),
+            "source": "Open-Meteo forecast", "forecastHour": hour}

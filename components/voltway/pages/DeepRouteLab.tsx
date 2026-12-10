@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import '../research.css';
 
 type Candidate = {
-  id: string; waypoints: string[]; distanceKm: number; predictedDriveMinutes: number;
+  id: string; label: string; waypoints: string[]; distanceKm: number; predictedDriveMinutes: number;
   predictedEnergyKwh: number; chargeTargetSoc: number;
   chargingStops: { id: string; modeledChargeKwh: number }[];
   selectorScore: number; modeledWaitMinutes: number; modeledChargingCostInr: number;
@@ -24,18 +24,20 @@ export const DeepRouteLab = () => {
   const [result, setResult] = useState<ResearchResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [weatherBasis, setWeatherBasis] = useState('Entered weather conditions');
 
-  const change = (key: keyof typeof defaults, value: number | boolean) =>
+  const change = (key: keyof typeof defaults, value: number | boolean) => {
     setInput(previous => ({ ...previous, [key]: value }));
+    if (['hour', 'rain', 'ambientC', 'windKmh'].includes(key)) setWeatherBasis('Entered weather conditions');
+  };
 
-  const run = async (event: React.FormEvent) => {
-    event.preventDefault();
+  const runWith = async (scenario: typeof defaults) => {
     setBusy(true); setError(null); setResult(null);
     try {
       const response = await fetch('/api/research/deep-routes', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...input, timeWeight: input.timeWeight / 100,
-          waitWeight: input.waitWeight / 100, costWeight: input.costWeight / 100 }),
+        body: JSON.stringify({ ...scenario, timeWeight: scenario.timeWeight / 100,
+          waitWeight: scenario.waitWeight / 100, costWeight: scenario.costWeight / 100 }),
       });
       const body = await response.json();
       if (!response.ok || !body.success) throw new Error(body.error || 'Model unavailable');
@@ -45,16 +47,45 @@ export const DeepRouteLab = () => {
     } finally { setBusy(false); }
   };
 
+  useEffect(() => {
+    const query = new URLSearchParams(window.location.search);
+    const departureTime = query.get('departureTime');
+    if (!departureTime) return;
+    const startingSoc = Number(query.get('startingSoc'));
+    if (!Number.isFinite(startingSoc) || startingSoc < 65 || startingSoc > 100) return;
+    let cancelled = false;
+    setBusy(true);
+    fetch(`/api/research/deep-routes/weather?${new URLSearchParams({departureTime})}`)
+      .then(async response => { const body = await response.json(); if (!response.ok || !body.success) throw new Error(body.error || 'Weather forecast unavailable'); return body.data; })
+      .then(weather => {
+        if (cancelled) return;
+        const scenario = { ...defaults, startingSoc, hour: weather.hour, rain: weather.rain,
+          ambientC: weather.ambientC, windKmh: weather.windKmh };
+        setInput(scenario);
+        setWeatherBasis(`${weather.source} · ${weather.forecastHour} India time`);
+        void runWith(scenario);
+      })
+      .catch(failure => { if (!cancelled) { setBusy(false); setError(`${failure instanceof Error ? failure.message : 'Weather forecast unavailable'}. Enter weather conditions to compare routes.`); } });
+    return () => { cancelled = true; };
+  }, []);
+
+  const run = (event: React.FormEvent) => {
+    event.preventDefault();
+    setWeatherBasis('Entered weather conditions');
+    void runWith(input);
+  };
+
   return <div className="vp-research vp-deep-lab">
     <header className="vr-heading"><p className="vr-eyebrow">TWO STAGE AI RESEARCH</p>
       <h1>Deep route lab</h1>
       <p>Bengaluru → Bhubaneswar. The GNN predicts road leg time and energy; a GRU selects from battery feasible route and charging plans.</p>
+      <p>{weatherBasis}</p>
     </header>
     <form className="vr-card" onSubmit={run}>
       <h2>Trip conditions</h2>
       <div className="vr-input-grid">
         <label>Departure hour (India time)<input type="number" min="0" max="23" value={input.hour} onChange={e => change('hour', Number(e.target.value))} required /></label>
-        <label>Starting battery (%)<input type="number" min="1" max="100" value={input.startingSoc} onChange={e => change('startingSoc', Number(e.target.value))} required /></label>
+        <label>Starting battery (%)<input type="number" min="65" max="100" value={input.startingSoc} onChange={e => change('startingSoc', Number(e.target.value))} required /></label>
         <label>Temperature (°C)<input type="number" min="-10" max="55" value={input.ambientC} onChange={e => change('ambientC', Number(e.target.value))} required /></label>
         <label>Wind (km/h)<input type="number" min="0" max="120" value={input.windKmh} onChange={e => change('windKmh', Number(e.target.value))} required /></label>
       </div>
@@ -68,13 +99,13 @@ export const DeepRouteLab = () => {
     </form>
     {error && <p role="alert" className="vr-error vr-result">{error}</p>}
     {result && <section className="vr-result" aria-live="polite">
-      <h2>{result.bestRoute ? `Selected: ${result.bestRoute.id}` : 'No feasible route'}</h2>
+      <h2>{result.bestRoute ? `Selected: ${result.bestRoute.label}` : 'No feasible route'}</h2>
       {result.explanation && <p>{result.explanation.summary}</p>}
       {result.reason && <p>{result.reason}</p>}
       <p className="vr-evidence">{result.model || 'GNN + GRU'} · frozen corridor research · synthetic training outcomes · {result.explanation?.source === 'verified_template' ? 'local explanation' : 'model explanation'}</p>
       <h2>All feasible route plans ({result.routes.length})</h2>
       <div className="vr-route-grid">{result.routes.map(route => <article className="vr-route" key={route.id}>
-        <h3>{route.id === result.bestRoute?.id ? 'Best route · ' : ''}{route.id}</h3>
+        <h3>{route.id === result.bestRoute?.id ? 'Best route · ' : ''}{route.label}</h3>
         <p>{route.distanceKm} km · {Math.round(route.modeledTotalMinutes)} min total · {route.predictedEnergyKwh} kWh</p>
         <p>{Math.round(route.predictedDriveMinutes)} min driving · {Math.round(route.modeledWaitMinutes)} min modeled wait · ₹{Math.round(route.modeledChargingCostInr)} modeled charging cost</p>
         <p>Charge to {route.chargeTargetSoc}% · {route.chargingStops.length} stops</p>
