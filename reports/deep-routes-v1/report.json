@@ -1,0 +1,550 @@
+{
+  "stage1": {
+    "model": "directed edge-message-passing GNN",
+    "bestEpoch": 55,
+    "scores": {
+      "train": {
+        "driveMaeMinutes": 5.5062,
+        "energyMaeKwh": 0.6599
+      },
+      "validation": {
+        "driveMaeMinutes": 5.7861,
+        "energyMaeKwh": 0.6652
+      },
+      "test": {
+        "driveMaeMinutes": 5.8621,
+        "energyMaeKwh": 0.6845
+      }
+    },
+    "providerTestBaselineMae": {
+      "driveMinutes": 9.3503,
+      "energyKwh": 1.2715
+    }
+  },
+  "stage2": {
+    "models": [
+      "two-layer attention LSTM",
+      "two-layer attention GRU"
+    ],
+    "selectedOnValidation": "gru",
+    "bestEpoch": {
+      "lstm": 31,
+      "gru": 55
+    },
+    "validationCrossEntropy": {
+      "lstm": 0.98482,
+      "gru": 0.97299
+    },
+    "scores": {
+      "lstm": {
+        "train": {
+          "candidatePools": 640,
+          "top1Accuracy": 0.7047,
+          "meanUtilityRegret": 0.02251,
+          "selectionCounts": [
+            3,
+            187,
+            4,
+            0,
+            428,
+            18
+          ],
+          "oracleCounts": [
+            68,
+            154,
+            10,
+            8,
+            305,
+            95
+          ]
+        },
+        "validation": {
+          "candidatePools": 160,
+          "top1Accuracy": 0.6813,
+          "meanUtilityRegret": 0.02718,
+          "selectionCounts": [
+            0,
+            48,
+            0,
+            0,
+            105,
+            7
+          ],
+          "oracleCounts": [
+            22,
+            33,
+            1,
+            2,
+            75,
+            27
+          ]
+        },
+        "test": {
+          "candidatePools": 240,
+          "top1Accuracy": 0.7458,
+          "meanUtilityRegret": 0.02071,
+          "selectionCounts": [
+            1,
+            29,
+            0,
+            0,
+            209,
+            1
+          ],
+          "oracleCounts": [
+            39,
+            20,
+            2,
+            7,
+            160,
+            12
+          ]
+        }
+      },
+      "gru": {
+        "train": {
+          "candidatePools": 640,
+          "top1Accuracy": 0.7063,
+          "meanUtilityRegret": 0.02395,
+          "selectionCounts": [
+            7,
+            182,
+            4,
+            0,
+            415,
+            32
+          ],
+          "oracleCounts": [
+            68,
+            154,
+            10,
+            8,
+            305,
+            95
+          ]
+        },
+        "validation": {
+          "candidatePools": 160,
+          "top1Accuracy": 0.6438,
+          "meanUtilityRegret": 0.02979,
+          "selectionCounts": [
+            1,
+            47,
+            0,
+            0,
+            99,
+            13
+          ],
+          "oracleCounts": [
+            22,
+            33,
+            1,
+            2,
+            75,
+            27
+          ]
+        },
+        "test": {
+          "candidatePools": 240,
+          "top1Accuracy": 0.7583,
+          "meanUtilityRegret": 0.02083,
+          "selectionCounts": [
+            0,
+            29,
+            0,
+            0,
+            207,
+            4
+          ],
+          "oracleCounts": [
+            39,
+            20,
+            2,
+            7,
+            160,
+            12
+          ]
+        }
+      }
+    },
+    "testBaselines": {
+      "providerFastestAccuracy": 0.0833,
+      "providerFastestMeanUtilityRegret": 0.20216,
+      "trainMajorityChoice": 4,
+      "trainMajorityAccuracy": 0.6667,
+      "trainMajorityMeanUtilityRegret": 0.02769
+    }
+  },
+  "data": {
+    "roadLegs": 34,
+    "referenceNodes": 17,
+    "datasetFormat": "compressed NumPy arrays, one edge and route file per split; all targets synthetic",
+    "edgeOrder": [
+      {
+        "from": "bee-bpcl-balugaon",
+        "to": "statiq-12217",
+        "distanceKm": 111.05930000000001,
+        "providerMinutes": 81.0
+      },
+      {
+        "from": "bee-bpcl-balugaon",
+        "to": "statiq-7126",
+        "distanceKm": 79.631,
+        "providerMinutes": 60.465
+      },
+      {
+        "from": "bengaluru-centre",
+        "to": "zeon-kolar-highway-star",
+        "distanceKm": 74.978,
+        "providerMinutes": 65.85333333333332
+      },
+      {
+        "from": "bhubaneswar-centre",
+        "to": "statiq-2054",
+        "distanceKm": 5.105600000000001,
+        "providerMinutes": 7.931666666666667
+      },
+      {
+        "from": "statiq-10728",
+        "to": "statiq-11094",
+        "distanceKm": 151.364,
+        "providerMinutes": 107.48
+      },
+      {
+        "from": "statiq-10728",
+        "to": "statiq-12187",
+        "distanceKm": 137.0711,
+        "providerMinutes": 100.52333333333333
+      },
+      {
+        "from": "statiq-10750",
+        "to": "statiq-11094",
+        "distanceKm": 86.724,
+        "providerMinutes": 65.02
+      },
+      {
+        "from": "statiq-10750",
+        "to": "statiq-12206",
+        "distanceKm": 135.368,
+        "providerMinutes": 99.13166666666666
+      },
+      {
+        "from": "statiq-11094",
+        "to": "statiq-10728",
+        "distanceKm": 148.3081,
+        "providerMinutes": 105.14666666666668
+      },
+      {
+        "from": "statiq-11094",
+        "to": "statiq-10750",
+        "distanceKm": 91.8675,
+        "providerMinutes": 70.81333333333333
+      },
+      {
+        "from": "statiq-12187",
+        "to": "statiq-10728",
+        "distanceKm": 137.4974,
+        "providerMinutes": 101.16833333333334
+      },
+      {
+        "from": "statiq-12187",
+        "to": "zeon-ongole-guntur-chennai-hwy",
+        "distanceKm": 167.243,
+        "providerMinutes": 127.69
+      },
+      {
+        "from": "statiq-12206",
+        "to": "statiq-10750",
+        "distanceKm": 128.728,
+        "providerMinutes": 94.97333333333333
+      },
+      {
+        "from": "statiq-12206",
+        "to": "statiq-12217",
+        "distanceKm": 85.3843,
+        "providerMinutes": 62.593333333333334
+      },
+      {
+        "from": "statiq-12217",
+        "to": "bee-bpcl-balugaon",
+        "distanceKm": 112.2245,
+        "providerMinutes": 82.51666666666667
+      },
+      {
+        "from": "statiq-12217",
+        "to": "statiq-12206",
+        "distanceKm": 77.94369999999999,
+        "providerMinutes": 55.45166666666667
+      },
+      {
+        "from": "statiq-12217",
+        "to": "statiq-4164",
+        "distanceKm": 43.96,
+        "providerMinutes": 32.51166666666667
+      },
+      {
+        "from": "statiq-2054",
+        "to": "bhubaneswar-centre",
+        "distanceKm": 4.0523,
+        "providerMinutes": 5.725
+      },
+      {
+        "from": "statiq-2054",
+        "to": "statiq-7126",
+        "distanceKm": 17.6692,
+        "providerMinutes": 13.51
+      },
+      {
+        "from": "statiq-4164",
+        "to": "statiq-12217",
+        "distanceKm": 39.201800000000006,
+        "providerMinutes": 27.853333333333335
+      },
+      {
+        "from": "statiq-4164",
+        "to": "statiq-7126",
+        "distanceKm": 153.3168,
+        "providerMinutes": 109.12166666666667
+      },
+      {
+        "from": "statiq-6764",
+        "to": "statiq-8337",
+        "distanceKm": 90.1809,
+        "providerMinutes": 67.99833333333333
+      },
+      {
+        "from": "statiq-6764",
+        "to": "zeon-kolar-highway-star",
+        "distanceKm": 178.5232,
+        "providerMinutes": 150.51166666666668
+      },
+      {
+        "from": "statiq-7126",
+        "to": "bee-bpcl-balugaon",
+        "distanceKm": 79.14989999999999,
+        "providerMinutes": 60.083333333333336
+      },
+      {
+        "from": "statiq-7126",
+        "to": "statiq-2054",
+        "distanceKm": 20.7103,
+        "providerMinutes": 17.78666666666667
+      },
+      {
+        "from": "statiq-7126",
+        "to": "statiq-4164",
+        "distanceKm": 152.2473,
+        "providerMinutes": 107.76333333333334
+      },
+      {
+        "from": "statiq-8337",
+        "to": "statiq-6764",
+        "distanceKm": 93.8592,
+        "providerMinutes": 69.92166666666667
+      },
+      {
+        "from": "statiq-8337",
+        "to": "statiq-8800",
+        "distanceKm": 105.2152,
+        "providerMinutes": 78.61
+      },
+      {
+        "from": "statiq-8800",
+        "to": "statiq-8337",
+        "distanceKm": 106.0752,
+        "providerMinutes": 78.48333333333333
+      },
+      {
+        "from": "statiq-8800",
+        "to": "zeon-ongole-guntur-chennai-hwy",
+        "distanceKm": 66.6347,
+        "providerMinutes": 48.88
+      },
+      {
+        "from": "zeon-kolar-highway-star",
+        "to": "bengaluru-centre",
+        "distanceKm": 77.085,
+        "providerMinutes": 68.49333333333334
+      },
+      {
+        "from": "zeon-kolar-highway-star",
+        "to": "statiq-6764",
+        "distanceKm": 173.523,
+        "providerMinutes": 140.19
+      },
+      {
+        "from": "zeon-ongole-guntur-chennai-hwy",
+        "to": "statiq-12187",
+        "distanceKm": 170.06310000000002,
+        "providerMinutes": 127.6
+      },
+      {
+        "from": "zeon-ongole-guntur-chennai-hwy",
+        "to": "statiq-8800",
+        "distanceKm": 68.8585,
+        "providerMinutes": 51.445
+      }
+    ],
+    "candidatePaths": [
+      {
+        "waypoints": [
+          "bengaluru-centre",
+          "zeon-kolar-highway-star",
+          "statiq-6764",
+          "statiq-8337",
+          "statiq-8800",
+          "zeon-ongole-guntur-chennai-hwy",
+          "statiq-12187",
+          "statiq-10728",
+          "statiq-11094",
+          "statiq-10750",
+          "statiq-12206",
+          "statiq-12217",
+          "statiq-4164",
+          "statiq-7126",
+          "statiq-2054",
+          "bhubaneswar-centre"
+        ],
+        "chargeTargetSoc": 0.65
+      },
+      {
+        "waypoints": [
+          "bengaluru-centre",
+          "zeon-kolar-highway-star",
+          "statiq-6764",
+          "statiq-8337",
+          "statiq-8800",
+          "zeon-ongole-guntur-chennai-hwy",
+          "statiq-12187",
+          "statiq-10728",
+          "statiq-11094",
+          "statiq-10750",
+          "statiq-12206",
+          "statiq-12217",
+          "statiq-4164",
+          "statiq-7126",
+          "statiq-2054",
+          "bhubaneswar-centre"
+        ],
+        "chargeTargetSoc": 0.8
+      },
+      {
+        "waypoints": [
+          "bengaluru-centre",
+          "zeon-kolar-highway-star",
+          "statiq-6764",
+          "statiq-8337",
+          "statiq-8800",
+          "zeon-ongole-guntur-chennai-hwy",
+          "statiq-12187",
+          "statiq-10728",
+          "statiq-11094",
+          "statiq-10750",
+          "statiq-12206",
+          "statiq-12217",
+          "statiq-4164",
+          "statiq-7126",
+          "statiq-2054",
+          "bhubaneswar-centre"
+        ],
+        "chargeTargetSoc": 0.95
+      },
+      {
+        "waypoints": [
+          "bengaluru-centre",
+          "zeon-kolar-highway-star",
+          "statiq-6764",
+          "statiq-8337",
+          "statiq-8800",
+          "zeon-ongole-guntur-chennai-hwy",
+          "statiq-12187",
+          "statiq-10728",
+          "statiq-11094",
+          "statiq-10750",
+          "statiq-12206",
+          "statiq-12217",
+          "bee-bpcl-balugaon",
+          "statiq-7126",
+          "statiq-2054",
+          "bhubaneswar-centre"
+        ],
+        "chargeTargetSoc": 0.65
+      },
+      {
+        "waypoints": [
+          "bengaluru-centre",
+          "zeon-kolar-highway-star",
+          "statiq-6764",
+          "statiq-8337",
+          "statiq-8800",
+          "zeon-ongole-guntur-chennai-hwy",
+          "statiq-12187",
+          "statiq-10728",
+          "statiq-11094",
+          "statiq-10750",
+          "statiq-12206",
+          "statiq-12217",
+          "bee-bpcl-balugaon",
+          "statiq-7126",
+          "statiq-2054",
+          "bhubaneswar-centre"
+        ],
+        "chargeTargetSoc": 0.8
+      },
+      {
+        "waypoints": [
+          "bengaluru-centre",
+          "zeon-kolar-highway-star",
+          "statiq-6764",
+          "statiq-8337",
+          "statiq-8800",
+          "zeon-ongole-guntur-chennai-hwy",
+          "statiq-12187",
+          "statiq-10728",
+          "statiq-11094",
+          "statiq-10750",
+          "statiq-12206",
+          "statiq-12217",
+          "bee-bpcl-balugaon",
+          "statiq-7126",
+          "statiq-2054",
+          "bhubaneswar-centre"
+        ],
+        "chargeTargetSoc": 0.95
+      }
+    ],
+    "scenarioSeeds": {
+      "train": [
+        20261211,
+        20261850
+      ],
+      "validation": [
+        20271211,
+        20271370
+      ],
+      "test": [
+        20281211,
+        20281450
+      ]
+    },
+    "roadSource": "frozen OSRM provider estimates in data/india-reference-evidence.2026-11-28.1.json",
+    "stationSource": "audited corridor charging listings in data/corridor.bengaluru-bhubaneswar.json",
+    "weatherSource": "Open-Meteo 2025 historical reanalysis, averaged across three corridor points",
+    "weatherTimeSplit": {
+      "train": "2025-01 through 2025-08",
+      "validation": "2025-09 through 2025-10",
+      "test": "2025-11 through 2025-12"
+    },
+    "targetSource": "synthetic_simulation",
+    "inputHashes": {
+      "data/india-reference-evidence.2026-11-28.1.json": "489fd5330472d3c0cfa2e602f4c56b3b95f4fbc8898b592c38ab6b245b3080d6",
+      "data/corridor.bengaluru-bhubaneswar.json": "b0cede29876f05b06c07aa879df8acbcb44a59b26e51b91b154c21832bcbea44",
+      "data/india-weather-openmeteo-2025.json": "32cdc7621c970df5c60589b6924e38f631a8028681f4c7a4e87d7f08257c8525"
+    }
+  },
+  "software": {
+    "torch": "2.6.0",
+    "numpy": "2.1.3"
+  },
+  "scope": "Offline frozen Bengaluru-Bhubaneswar corridor only; no live planner integration or measured accuracy."
+}

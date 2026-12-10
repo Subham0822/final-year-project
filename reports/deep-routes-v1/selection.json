@@ -1,0 +1,7 @@
+{
+  "selectedOnValidation": "gru",
+  "validationCrossEntropy": {
+    "lstm": 0.9848227500915527,
+    "gru": 0.9729903340339661
+  }
+}
