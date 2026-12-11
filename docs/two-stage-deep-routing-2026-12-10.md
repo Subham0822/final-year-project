@@ -50,12 +50,15 @@ summary when Gemini is unavailable. Gemini cannot change the selected route.
 The [free tier](https://aistudio.google.com/docs/pricing) has usage limits,
 and Google says free-tier content may be used to improve its products. A live
 request with the first supplied key on 11 December 2026 returned HTTP 403
-`PERMISSION_DENIED`, including for the model-list endpoint. A replacement key
-also returned 403; Google reported that its project is suspended. Live Gemini
-output has therefore not yet been verified. A full Bengaluru → Chennai model
-request still selected a feasible route and correctly used the local summary.
-An active project and key with [Gemini API access](https://aistudio.google.com/docs/api-key)
-are required before claiming a live Gemini explanation.
+`PERMISSION_DENIED`, including for the model-list endpoint. A second key also
+returned 403; Google reported that its project was suspended. A third key
+passed the model-list check and a live Bengaluru → Chennai request: the route
+model returned six feasible plans, and Gemini selected the verified
+`lowest_drive_time` reason for the already chosen plan. The server then
+formatted the grounded summary. The key was used only for this check and was
+not saved in the project files. For future app runs, an active project key must
+be configured in the routing-service environment or local `.env` file; see
+[Google's key guidance](https://aistudio.google.com/docs/api-key).
 
 ## Public input versus generated target
 
