@@ -42,6 +42,15 @@ export const Results = () => {
  {routeExplanation?.routeId && routes.some(r => r.id === routeExplanation.routeId) &&
  <section className="vo-panel" aria-label="Why the recommended route was selected"><h2>Why this route?</h2>
  <p>{routeExplanation.summary}</p>
+ <div className="vo-comparison-scroll" role="region" aria-label="Route estimates used for this comparison" tabIndex={0}>
+ <table><thead><tr><th scope="col">Route</th><th scope="col">Total time</th><th scope="col">Charging cost</th><th scope="col">Wait</th><th scope="col">Driving energy</th><th scope="col">Stops</th></tr></thead>
+ <tbody>{routes.map((candidate, index) => candidate.feasible === true && <tr key={candidate.id}>
+ <th scope="row">Route {index + 1} · {candidate.name}</th>
+ <td>{known(totalWithWait(candidate)) ? minutes(totalWithWait(candidate)) : 'Unknown'}</td>
+ <td>{known(candidate.chargingCost) ? `₹${number(candidate.chargingCost, 2)}` : 'Unknown'}</td>
+ <td>{known(candidate.waitMinutes) ? `${number(candidate.waitMinutes)} min` : 'Unknown'}</td>
+ <td>{known(candidate.energyEstimateKwh?.value) ? `${number(candidate.energyEstimateKwh?.value, 2)} kWh` : 'Unknown'}</td>
+ <td>{candidate.chargingStops.length}</td></tr>)}</tbody></table></div>
  <small>{routeExplanation.source === 'gemini_route_comparison' ? 'Gemini compared the returned routes; the app checked the comparison facts.' : 'Route comparison generated from the returned routes.'}</small></section>}
  {!feasible.length && <section className="vp-error" role="alert"><h2>{routes.every(r => r.feasible === false) ? 'No feasible route' : 'Route feasibility is unknown'}</h2><p>{route.blockingGap?.detail || 'The planner did not return a feasible route for these inputs.'}</p><p>Raise the starting battery or change the trip, then plan again.</p><Link to="/">Change trip settings</Link></section>}
  <div className="vo-view-switch" role="group" aria-label="Results view"><button aria-pressed={view === 'list'} onClick={() => setView('list')}>List</button><button aria-pressed={view === 'map'} onClick={() => setView('map')}>Map</button></div>

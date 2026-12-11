@@ -8,6 +8,7 @@ import json
 import math
 import os
 import re
+from decimal import Decimal
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
@@ -57,41 +58,122 @@ def _route_table(routes):
     } for index, route in enumerate(routes, 1)]
 
 
-def _fallback(routes, selector):
-    chosen = routes[0]
-    label = chosen.get("label") or chosen["id"]
-    if len(routes) == 1:
-        summary = f"The {selector} selected {label}. It is the only battery-feasible plan returned."
-    else:
-        other = routes[1]
-        other_label = other.get("label") or other["id"]
-        differences = []
-        for key in ("total_minutes", "charging_cost_inr", "wait_minutes", "stop_count"):
-            a, b = _metric(chosen, key), _metric(other, key)
-            if isinstance(a, (int, float)) and isinstance(b, (int, float)) and a != b:
-                word = "less" if a < b else "more"
-                differences.append(f"{word} {METRICS[key][1]}")
-        compared = " and ".join(differences[:2]) if differences else "similar visible time, cost and wait estimates"
-        summary = (f"The {selector} selected {label} from {len(routes)} feasible plans. "
-                   f"Compared with {other_label}, it has {compared}.")
-    return {"routeId": chosen["id"], "summary": summary,
-            "source": "verified_local_comparison"}
+def _candidate_claims(routes):
+    claims = []
+    for rank, route in enumerate(routes[1:], 2):
+        for metric in METRICS:
+            selected, other = _metric(routes[0], metric), _metric(route, metric)
+            relation = (_relation(_shown(selected, metric), _shown(other, metric))
+                        if _checked_relation(selected, other) is not None else None)
+            if relation in {"lower", "higher"}:
+                claims.append({"route_rank": rank, "metric": metric, "relation": relation})
+    return claims
 
 
-def _render_comparisons(claims, selector):
-    descriptions = []
+def _choose_comparisons(routes, suggested=(), selection_context=None):
+    """Keep distinct, useful factors and include a real tradeoff when one exists."""
+    mode = (selection_context or {}).get("mode")
+    priority = (["charging_cost_inr", "total_minutes"] if mode == "cheapest"
+                else ["total_minutes", "charging_cost_inr"])
+    priority += ["wait_minutes", "energy_kwh", "drive_minutes", "distance_km", "stop_count"]
+    available = _candidate_claims(routes)
+    picks = []
+    tradeoffs = [claim for claim in available if claim["relation"] == "higher"]
+    tradeoffs.sort(key=lambda claim: (priority.index(claim["metric"]), claim["route_rank"]))
+    tradeoff = next((claim for claim in suggested if claim in tradeoffs), None)
+    tradeoff = tradeoff or next(iter(tradeoffs), None)
+
+    def add(claim):
+        if claim and claim["metric"] not in {item["metric"] for item in picks}:
+            picks.append(claim)
+
+    for nearest_only in (True, False):
+        for metric in priority:
+            if tradeoff and metric == tradeoff["metric"]:
+                continue
+            options = [claim for claim in available if claim["metric"] == metric
+                       and claim["relation"] == "lower"
+                       and (not nearest_only or claim["route_rank"] == 2)]
+            selected = next((claim for claim in suggested if claim in options), None)
+            add(selected or next(iter(options), None))
+            if len(picks) == 2:
+                break
+        if len(picks) == 2:
+            break
+
+    add(tradeoff)
+    if len(picks) < 3:
+        for metric in priority:
+            add(next((claim for claim in available if claim["metric"] == metric
+                      and claim["relation"] == "lower"), None))
+            if len(picks) == 3:
+                break
+    if not picks:
+        add(next(iter(available), None))
+    return picks[:3]
+
+
+def _number(value, decimals=1):
+    formatted = f"{value:,.{decimals}f}"
+    return formatted if decimals == 0 else formatted.rstrip("0").rstrip(".")
+
+
+def _shown(value, metric):
+    decimals = 0 if metric == "stop_count" else 2 if metric in {
+        "charging_cost_inr", "energy_kwh", "distance_km"} else 1
+    return Decimal(_number(value, decimals).replace(",", ""))
+
+
+def _amount(value, metric):
+    if metric == "charging_cost_inr":
+        return f"₹{_number(value, 2)}"
+    if metric == "energy_kwh":
+        return f"{_number(value, 2)} kWh"
+    if metric == "distance_km":
+        return f"{_number(value, 2)} km"
+    if metric == "stop_count":
+        return f"{int(value)} stops"
+    return f"{_number(value)} min"
+
+
+def _render_comparisons(routes, claims, selector):
+    if not claims:
+        return f"The {selector} ranked Route 1 first, but the available route estimates do not show a clear numerical difference."
+    sentences = [f"The {selector} ranked Route 1 first."]
     for claim in claims:
-        metric = claim["metric"]
-        relation = claim["relation"]
-        name = METRICS[metric][1]
-        if metric == "stop_count":
-            phrase = {"lower": "fewer charging stops", "higher": "more charging stops",
-                      "equal": "the same number of charging stops"}[relation]
+        metric, rank, relation = claim["metric"], claim["route_rank"], claim["relation"]
+        selected, other = (_shown(_metric(routes[0], metric), metric),
+                           _shown(_metric(routes[rank - 1], metric), metric))
+        difference = _amount(abs(selected - other), metric)
+        values = f"(Route 1: {_amount(selected, metric)}; Route {rank}: {_amount(other, metric)})"
+        if metric == "charging_cost_inr":
+            benefit = f"Route 1 saves {difference} in charging cost versus Route {rank} {values}."
+            tradeoff = f"Route {rank} saves {difference} in charging cost versus Route 1 {values}."
+        elif metric == "energy_kwh":
+            benefit = f"Route 1 uses {difference} less driving energy than Route {rank} {values}."
+            tradeoff = f"Route {rank} uses {difference} less driving energy than Route 1 {values}."
+        elif metric == "stop_count":
+            benefit = f"Route 1 needs {int(other - selected)} fewer charging stops than Route {rank} {values}."
+            tradeoff = f"Route {rank} needs {int(selected - other)} fewer charging stops than Route 1 {values}."
         else:
-            adjective = {"lower": "lower", "higher": "higher", "equal": "the same"}[relation]
-            phrase = f"{adjective} {name}"
-        descriptions.append(f"{phrase} compared with Route {claim['route_rank']}")
-    return f"The {selector} selected Route 1. It has " + "; ".join(descriptions) + "."
+            subject = {"total_minutes": "total trip time", "drive_minutes": "driving time",
+                       "wait_minutes": "charging wait", "distance_km": "distance"}[metric]
+            benefit = f"Route 1 has {difference} less {subject} than Route {rank} {values}."
+            tradeoff = f"Route {rank} has {difference} less {subject} than Route 1 {values}."
+        sentences.append(benefit if relation == "lower" else "The tradeoff: " + tradeoff)
+    return " ".join(sentences)
+
+
+def _fallback(routes, selector, selection_context=None):
+    chosen = routes[0]
+    if len(routes) == 1:
+        summary = f"The {selector} selected {chosen.get('label') or chosen['id']}. It is the only battery-feasible plan returned."
+        claims = []
+    else:
+        claims = _choose_comparisons(routes, selection_context=selection_context)
+        summary = _render_comparisons(routes, claims, selector)
+    return {"routeId": chosen["id"], "summary": summary, "comparisons": claims,
+            "source": "verified_local_comparison"}
 
 
 def explain(routes, *, api_key=None, model=None, urlopen_fn=urlopen, selector="model",
@@ -99,7 +181,7 @@ def explain(routes, *, api_key=None, model=None, urlopen_fn=urlopen, selector="m
     if not routes:
         return {"routeId": None, "summary": "No feasible route was found.",
                 "source": "verified_local_comparison"}
-    fallback = _fallback(routes, selector)
+    fallback = _fallback(routes, selector, selection_context)
     if len(routes) == 1:
         return fallback
     local_config = dotenv_values(PROJECT_ENV) if PROJECT_ENV.is_file() else {}
@@ -112,7 +194,9 @@ def explain(routes, *, api_key=None, model=None, urlopen_fn=urlopen, selector="m
     checked_facts = {}
     for rank, route in enumerate(routes[1:], 2):
         for metric in METRICS:
-            relation = _checked_relation(_metric(routes[0], metric), _metric(route, metric))
+            selected, other = _metric(routes[0], metric), _metric(route, metric)
+            relation = (_relation(_shown(selected, metric), _shown(other, metric))
+                        if _checked_relation(selected, other) is not None else None)
             if relation is not None:
                 fact_id = f"r{rank}_{metric}_{relation}"
                 checked_facts[fact_id] = {"route_rank": rank, "metric": metric,
@@ -131,6 +215,9 @@ def explain(routes, *, api_key=None, model=None, urlopen_fn=urlopen, selector="m
         "alternatives. Return only their IDs in fact_ids. Relation describes Route 1 relative "
         "to the other route. Prefer an advantage (lower) when one exists. Do not claim to know "
         "the selector's internal causal reason. The selector score is only a rank. "
+        "Choose distinct metrics: do not repeat charging stops or another single factor "
+        "against multiple routes. Prioritize total time, charging cost, wait and energy; "
+        "include a tradeoff if an alternative is better on a meaningful metric. "
         "Do not treat a different charging target alone as an advantage. All these metrics "
         "are better when lower. Use only the supplied checked comparisons. "
         f"Selection context: {json.dumps(selection_context or {}, separators=(',', ':'))}. "
@@ -166,9 +253,12 @@ def explain(routes, *, api_key=None, model=None, urlopen_fn=urlopen, selector="m
             if (isinstance(fact_ids, list) and 1 <= len(fact_ids) <= 3
                     and len(set(fact_ids)) == len(fact_ids)
                     and all(fact_id in checked_facts for fact_id in fact_ids)):
-                claims = [checked_facts[fact_id] for fact_id in fact_ids]
-                return {"routeId": routes[0]["id"], "summary": _render_comparisons(claims, selector),
-                        "comparisons": claims, "source": "gemini_route_comparison"}
+                suggested = [checked_facts[fact_id] for fact_id in fact_ids]
+                claims = _choose_comparisons(routes, suggested, selection_context)
+                source = ("gemini_route_comparison" if any(claim in suggested for claim in claims)
+                          else "verified_local_comparison")
+                return {"routeId": routes[0]["id"], "summary": _render_comparisons(routes, claims, selector),
+                        "comparisons": claims, "source": source}
         except HTTPError as error:
             if error.code in {429, 500, 502, 503, 504}:
                 continue

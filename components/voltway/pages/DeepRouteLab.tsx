@@ -134,8 +134,8 @@ export const DeepRouteLab = () => {
       <h2>All feasible route plans ({result.routes.length})</h2>
       <div className="vr-route-grid">{result.routes.map((route, index) => <article className="vr-route" key={route.id}>
         <h3>Route {index + 1}{route.id === result.bestRoute?.id ? ' · Best route' : ''} · {route.label}</h3>
-        <p>{route.distanceKm} km · {Math.round(route.modeledTotalMinutes)} min total · {route.predictedEnergyKwh} kWh</p>
-        <p>{Math.round(route.predictedDriveMinutes)} min driving · {Math.round(route.modeledWaitMinutes)} min synthetic wait · ₹{Math.round(route.modeledChargingCostInr)} synthetic charging cost</p>
+        <p>{route.distanceKm} km · {route.modeledTotalMinutes} min total · {route.predictedEnergyKwh} kWh</p>
+        <p>{route.predictedDriveMinutes} min driving · {route.modeledWaitMinutes} min synthetic wait · ₹{route.modeledChargingCostInr} synthetic charging cost</p>
         <p>Charge to {route.chargeTargetSoc}% · {route.chargingStops.length} {route.chargingStops.length === 1 ? 'stop' : 'stops'}</p>
         <details><summary>Road path and stops</summary>
           <p>{route.waypoints.join(' → ')}</p>

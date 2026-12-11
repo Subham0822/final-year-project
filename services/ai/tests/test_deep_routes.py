@@ -80,8 +80,9 @@ def test_gemini_explanation_compares_all_routes_and_writes_prose():
     result = explain(routes, api_key="test", model="gemini-3.5-flash-lite", urlopen_fn=open_gemini)
     assert result["routeId"] == "selected"
     assert result["source"] == "gemini_route_comparison"
-    assert "Route 2" in result["summary"] and "higher estimated charging cost" in result["summary"]
-    assert result["comparisons"][0]["metric"] == "total_minutes"
+    assert "Route 2" in result["summary"] and "5 min less total trip time" in result["summary"]
+    assert "tradeoff" in result["summary"].lower() and "₹20" in result["summary"]
+    assert len({claim["metric"] for claim in result["comparisons"]}) == len(result["comparisons"])
     assert requests[0].full_url.endswith("/models/gemini-3.5-flash-lite:generateContent")
     assert requests[0].headers["X-goog-api-key"] == "test"
     sent = json.loads(requests[0].data)
@@ -103,7 +104,7 @@ def test_gemini_explanation_falls_back_on_false_comparison():
     result = explain(routes, api_key="test", model="test", urlopen_fn=lambda *_args, **_kwargs: Response())
     assert result["routeId"] == "selected"
     assert result["source"] == "verified_local_comparison"
-    assert "Compared with Path 2" in result["summary"]
+    assert "5 min less total trip time" in result["summary"]
 
 
 def test_gemini_explanation_retries_a_temporary_google_error():
@@ -127,7 +128,7 @@ def test_gemini_explanation_retries_a_temporary_google_error():
     result = explain(_explanation_routes(), api_key="test", model="test", urlopen_fn=open_gemini)
     assert len(attempts) == 2
     assert result["source"] == "gemini_route_comparison"
-    assert "lower estimated total time" in result["summary"]
+    assert "5 min less total trip time" in result["summary"]
 
 
 def test_regular_planner_routes_reach_gemini_with_entered_trip():
@@ -159,13 +160,52 @@ def test_regular_planner_routes_reach_gemini_with_entered_trip():
                                           api_key="test", urlopen_fn=open_gemini)
     assert explanation["routeId"] == "direct"
     assert explanation["source"] == "gemini_route_comparison"
-    assert "planner selected Route 1" in explanation["summary"]
+    assert "planner ranked Route 1 first" in explanation["summary"]
+    assert "35 min less total trip time" in explanation["summary"]
+    assert "₹200" in explanation["summary"]
     assert all(name in sent[0] for name in ("Kolkata", "Durgapur", "Durgapur charger"))
     assert '"route_rank":1' in sent[0] and '"route_rank":2' in sent[0]
     fallback = explain_planner_response(result, origin_label="Kolkata",
                                         destination_label="Durgapur", mode="balanced", api_key="")
     assert fallback["source"] == "verified_local_comparison"
-    assert "One-stop Route" in fallback["summary"]
+    assert "35 min less total trip time" in fallback["summary"]
+
+
+def test_repeated_stop_suggestions_become_distinct_numeric_comparisons():
+    routes = _explanation_routes()
+
+    class Response:
+        def __enter__(self): return self
+        def __exit__(self, *_): return False
+        def read(self, *_):
+            return json.dumps({"candidates": [{"finishReason": "STOP", "content": {"parts":
+                [{"text": json.dumps({"fact_ids": ["r2_stop_count_lower", "r3_stop_count_lower"]})}]}}]}).encode()
+
+    result = explain(routes, api_key="test", model="test", urlopen_fn=lambda *_args, **_kwargs: Response())
+    assert result["source"] == "verified_local_comparison"
+    assert result["summary"].count("charging stops") <= 1
+    assert "5 min less total trip time" in result["summary"]
+    assert len({claim["metric"] for claim in result["comparisons"]}) == len(result["comparisons"])
+
+
+def test_comparison_starts_with_the_next_ranked_route():
+    routes = _explanation_routes()
+    routes[1]["modeledChargingCostInr"] = routes[0]["modeledChargingCostInr"]
+    routes[1]["modeledWaitMinutes"] = routes[0]["modeledWaitMinutes"]
+    result = explain(routes, api_key="")
+    assert [(claim["route_rank"], claim["metric"]) for claim in result["comparisons"][:2]] == [
+        (2, "total_minutes"), (2, "energy_kwh")]
+    assert "Route 3" in result["summary"]
+
+
+def test_comparison_difference_matches_displayed_values():
+    routes = _explanation_routes()
+    routes[0]["predictedEnergyKwh"] = 29.62
+    routes[1]["predictedEnergyKwh"] = 32.49
+    routes[2]["predictedEnergyKwh"] = 34
+    result = explain(routes, api_key="")
+    assert "2.87 kWh less driving energy" in result["summary"]
+    assert "Route 1: 29.62 kWh; Route 2: 32.49 kWh" in result["summary"]
 
 
 def test_gemini_key_can_load_from_project_env(tmp_path, monkeypatch):
