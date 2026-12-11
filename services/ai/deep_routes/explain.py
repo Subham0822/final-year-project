@@ -329,7 +329,7 @@ def _valid_prose(summary, claims, routes):
         "wait": {"wait_minutes"}, "queue": {"wait_minutes"},
         "stop": {"stop_count"}, "chargers": {"stop_count"},
         "energy": {"energy_kwh"}, "battery use": {"energy_kwh"},
-        "distance": {"distance_km"}, "shorter": {"distance_km"},
+        "distance": {"distance_km"},
         "time": {"total_minutes", "drive_minutes"}, "faster": {"total_minutes", "drive_minutes"},
         "quicker": {"total_minutes", "drive_minutes"},
     }

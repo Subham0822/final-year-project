@@ -176,6 +176,7 @@ def test_gemini_route_summary_rejects_unsupported_traffic_and_false_cost_claims(
     claims = [{"metric": "total_minutes", "relation": "lower", "route_rank": 2},
               {"metric": "charging_cost_inr", "relation": "higher", "route_rank": 2}]
     assert _valid_prose("The selected route is quicker, although it costs more to charge.", claims, routes)
+    assert _valid_prose("The selected route has a shorter overall travel time, although it costs more to charge.", claims, routes)
     assert not _valid_prose("The selected route avoids live traffic and is quicker.", claims, routes)
     assert not _valid_prose("The selected route is quicker and costs less to charge.", claims, routes)
     assert not _valid_prose("The selected route is quicker, with a trade-off in charging cost.",
