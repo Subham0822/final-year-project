@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { flushSync } from 'react-dom';
-import { Route, Station, Vehicle } from '../types';
+import { Route, RouteExplanation, Station, Vehicle } from '../types';
 import { api } from '../lib/api';
 import { hasValidTrip, validateTripRoutes } from '../lib/tripValidation';
 import {
@@ -19,6 +19,7 @@ export interface PlanTripResult {
   routes: Route[];
   selectedRouteId: string;
   recommendationId: string | null;
+  routeExplanation: RouteExplanation | null;
 }
 
 interface TripContextType {
@@ -48,6 +49,7 @@ interface TripContextType {
   /** Resolved from selectedRouteId, routes, or first route — use when selectedRoute is null */
   activeRoute: Route | null;
   recommendationId: string | null;
+  routeExplanation: RouteExplanation | null;
 }
 
 const TripContext = createContext<TripContextType | undefined>(undefined);
@@ -85,6 +87,10 @@ export const TripProvider: React.FC<{ children: React.ReactNode }> = ({ children
   });
   const [selectedRouteId, setSelectedRouteId] = useState<string | null>(() => sessionStorage.getItem('v_selectedRouteId_india_v1'));
   const [recommendationId, setRecommendationId] = useState<string | null>(() => sessionStorage.getItem('v_recommendationId_india_v1'));
+  const [routeExplanation, setRouteExplanation] = useState<RouteExplanation | null>(() => {
+    try { return JSON.parse(sessionStorage.getItem('v_routeExplanation_india_v1') || 'null'); }
+    catch { return null; }
+  });
   const [stations, setStations] = useState<Station[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [loadingMessage, setLoadingMessage] = useState<string | null>(null);
@@ -100,8 +106,9 @@ export const TripProvider: React.FC<{ children: React.ReactNode }> = ({ children
     sessionStorage.setItem('v_routes_india_v1', JSON.stringify(routes));
     sessionStorage.setItem('v_selectedRouteId_india_v1', selectedRouteId || '');
     sessionStorage.setItem('v_recommendationId_india_v1', recommendationId || '');
+    sessionStorage.setItem('v_routeExplanation_india_v1', JSON.stringify(routeExplanation));
     sessionStorage.setItem('v_hasSearched', String(hasSearched));
-  }, [origin, destination, departure, plannedDeparture, vehicle, routes, selectedRouteId, recommendationId, hasSearched]);
+  }, [origin, destination, departure, plannedDeparture, vehicle, routes, selectedRouteId, recommendationId, routeExplanation, hasSearched]);
 
   useEffect(() => {
     api.getStations()
@@ -121,6 +128,7 @@ export const TripProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setIsLoading(true);
     setLoadingMessage(LOADING_MESSAGES.ROUTE);
     setError(null);
+    setRouteExplanation(null);
     try {
       const request = makePlanningRequest(
         getGeocodedLocation(origin), getGeocodedLocation(destination), departure, vehicle, options,
@@ -133,12 +141,14 @@ export const TripProvider: React.FC<{ children: React.ReactNode }> = ({ children
         routes: validated.routes,
         selectedRouteId: validated.selectedRouteId,
         recommendationId: data.recommendationId ?? null,
+        routeExplanation: data.routeExplanation ?? null,
       };
 
       flushSync(() => {
         setRoutes(result.routes);
         setPlannedDeparture(request.departureTime);
         setRecommendationId(result.recommendationId);
+        setRouteExplanation(result.routeExplanation);
         setSelectedRouteId(result.selectedRouteId);
         setHasSearched(true);
       });
@@ -186,7 +196,8 @@ export const TripProvider: React.FC<{ children: React.ReactNode }> = ({ children
       tripReady,
       selectedRoute,
       activeRoute,
-      recommendationId
+      recommendationId,
+      routeExplanation
     }}>
       {children}
     </TripContext.Provider>

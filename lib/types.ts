@@ -478,6 +478,11 @@ export type RouteOption = {
 };
 
 export type RecommendationResponse = {
+  routeExplanation?: {
+    routeId: string | null;
+    summary: string;
+    source: "gemini_route_comparison" | "verified_local_comparison";
+  } | null;
   prediction?: SimulationPrediction;
   frozenRoadScenario?: FrozenRoadScenario;
   recommendationId?: string;

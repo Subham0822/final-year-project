@@ -20,8 +20,8 @@ METRICS = {
     "total_minutes": ("modeledTotalMinutes", "estimated total time", "minutes"),
     "drive_minutes": ("predictedDriveMinutes", "predicted driving time", "minutes"),
     "energy_kwh": ("predictedEnergyKwh", "predicted driving energy", "kWh"),
-    "wait_minutes": ("modeledWaitMinutes", "synthetic charging wait", "minutes"),
-    "charging_cost_inr": ("modeledChargingCostInr", "synthetic charging cost", "INR"),
+    "wait_minutes": ("modeledWaitMinutes", "estimated charging wait", "minutes"),
+    "charging_cost_inr": ("modeledChargingCostInr", "estimated charging cost", "INR"),
     "distance_km": ("distanceKm", "distance", "km"),
     "stop_count": ("chargingStops", "charging stops", "stops"),
 }
@@ -57,11 +57,11 @@ def _route_table(routes):
     } for index, route in enumerate(routes, 1)]
 
 
-def _fallback(routes):
+def _fallback(routes, selector):
     chosen = routes[0]
     label = chosen.get("label") or chosen["id"]
     if len(routes) == 1:
-        summary = f"The route model selected {label}. It is the only battery-feasible plan returned."
+        summary = f"The {selector} selected {label}. It is the only battery-feasible plan returned."
     else:
         other = routes[1]
         other_label = other.get("label") or other["id"]
@@ -72,13 +72,13 @@ def _fallback(routes):
                 word = "less" if a < b else "more"
                 differences.append(f"{word} {METRICS[key][1]}")
         compared = " and ".join(differences[:2]) if differences else "similar visible time, cost and wait estimates"
-        summary = (f"The route model selected {label} from {len(routes)} feasible plans. "
+        summary = (f"The {selector} selected {label} from {len(routes)} feasible plans. "
                    f"Compared with {other_label}, it has {compared}.")
     return {"routeId": chosen["id"], "summary": summary,
             "source": "verified_local_comparison"}
 
 
-def _render_comparisons(claims):
+def _render_comparisons(claims, selector):
     descriptions = []
     for claim in claims:
         metric = claim["metric"]
@@ -91,14 +91,15 @@ def _render_comparisons(claims):
             adjective = {"lower": "lower", "higher": "higher", "equal": "the same"}[relation]
             phrase = f"{adjective} {name}"
         descriptions.append(f"{phrase} compared with Route {claim['route_rank']}")
-    return "The model selected Route 1. It has " + "; ".join(descriptions) + "."
+    return f"The {selector} selected Route 1. It has " + "; ".join(descriptions) + "."
 
 
-def explain(routes, *, api_key=None, model=None, urlopen_fn=urlopen):
+def explain(routes, *, api_key=None, model=None, urlopen_fn=urlopen, selector="model",
+            selection_context=None):
     if not routes:
         return {"routeId": None, "summary": "No feasible route was found.",
                 "source": "verified_local_comparison"}
-    fallback = _fallback(routes)
+    fallback = _fallback(routes, selector)
     if len(routes) == 1:
         return fallback
     local_config = dotenv_values(PROJECT_ENV) if PROJECT_ENV.is_file() else {}
@@ -124,14 +125,15 @@ def explain(routes, *, api_key=None, model=None, urlopen_fn=urlopen):
         "required": ["fact_ids"]}
     prompt = (
         "You explain an EV route selector's already final choice to a driver. "
-        "Route 1 is the trained model's selected plan; routes 2 onward are feasible alternatives. "
+        "Route 1 is the already selected plan; routes 2 onward are feasible alternatives. "
         "Read and compare EVERY route below. Select 1–3 meaningful, checked comparisons "
         "that explain Route 1's visible advantages and any important tradeoff versus named "
         "alternatives. Return only their IDs in fact_ids. Relation describes Route 1 relative "
         "to the other route. Prefer an advantage (lower) when one exists. Do not claim to know "
-        "the learned model's internal causal reason. The selector score is only a rank. "
+        "the selector's internal causal reason. The selector score is only a rank. "
         "Do not treat a different charging target alone as an advantage. All these metrics "
         "are better when lower. Use only the supplied checked comparisons. "
+        f"Selection context: {json.dumps(selection_context or {}, separators=(',', ':'))}. "
         f"Route facts: {json.dumps(route_table, separators=(',', ':'))}. "
         f"Checked facts by ID: {json.dumps(checked_facts, separators=(',', ':'))}"
     )
@@ -165,7 +167,7 @@ def explain(routes, *, api_key=None, model=None, urlopen_fn=urlopen):
                     and len(set(fact_ids)) == len(fact_ids)
                     and all(fact_id in checked_facts for fact_id in fact_ids)):
                 claims = [checked_facts[fact_id] for fact_id in fact_ids]
-                return {"routeId": routes[0]["id"], "summary": _render_comparisons(claims),
+                return {"routeId": routes[0]["id"], "summary": _render_comparisons(claims, selector),
                         "comparisons": claims, "source": "gemini_route_comparison"}
         except HTTPError as error:
             if error.code in {429, 500, 502, 503, 504}:
@@ -174,3 +176,33 @@ def explain(routes, *, api_key=None, model=None, urlopen_fn=urlopen):
         except (OSError, ValueError, KeyError, IndexError, StopIteration, TypeError):
             break
     return fallback
+
+
+def explain_planner_response(result, *, origin_label, destination_label, mode,
+                             api_key=None, urlopen_fn=urlopen):
+    """Compare the displayed feasible plans for the person's entered trip."""
+    options = [result.get("bestRoute"), *(result.get("alternatives") or [])]
+    routes = []
+    for option in options:
+        if not isinstance(option, dict) or option.get("feasible") is not True:
+            continue
+        stops = option.get("stops") or []
+        energy = option.get("energyEstimateKwh") or {}
+        routes.append({
+            "id": option["id"], "label": option.get("label") or option["id"],
+            "waypoints": [origin_label, *[stop.get("station", {}).get("name", "Charging stop")
+                                            for stop in stops], destination_label],
+            "distanceKm": option.get("totalDistanceKm"),
+            "predictedDriveMinutes": option.get("totalDriveMinutes"),
+            "predictedEnergyKwh": energy.get("value"),
+            "modeledWaitMinutes": option.get("totalWaitMinutes"),
+            "modeledChargingCostInr": option.get("totalChargingCost"),
+            "modeledTotalMinutes": option.get("totalTravelMinutes"),
+            "chargingStops": stops, "chargeTargetSoc": None,
+            "selectorScore": option.get("weightedScore"),
+        })
+    if not routes:
+        return None
+    return explain(routes, api_key=api_key, urlopen_fn=urlopen_fn, selector="planner",
+                   selection_context={"mode": mode,
+                                      "preference_weights": (result.get("optimization") or {}).get("preferences")})

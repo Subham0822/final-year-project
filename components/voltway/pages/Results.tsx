@@ -17,7 +17,7 @@ function Metric({ label, value, route, kind }: {
     return <div className="vo-metric"><dt>{label}</dt><dd>{value}</dd>{kind && <SourceChip route={route} kind={kind}/>}</div>;
 }
 export const Results = () => {
-    const { routes, activeRoute, isLoading, error, hasSearched, setSelectedRouteId, recommendationId } = useTrip();
+    const { routes, activeRoute, isLoading, error, hasSearched, setSelectedRouteId, recommendationId, routeExplanation } = useTrip();
     const navigate = useNavigate();
     const [view, setView] = useState<'list' | 'map'>('list');
     const [comparing, setComparing] = useState(false);
@@ -39,6 +39,10 @@ export const Results = () => {
     const timeBand = route.roadProvenance?.etaBasis === 'time_band_assumption_v1' || route.roadLegs?.some(l => l.provenance?.etaBasis === 'time_band_assumption_v1');
     return <div className="vp-options">
  <div className="vo-title"><div><h1>Route Options</h1><p>{route.plan?.origin.label || 'Starting location'} → {route.plan?.destination.label || 'Destination'}</p></div><div className="vo-title-actions">{routes.length > 1 && <button ref={compareButton} className="vp-secondary" aria-expanded={comparing} aria-controls="route-comparison" onClick={() => comparing ? closeComparison() : setComparing(true)}>{comparing ? "Close comparison" : "Compare routes"}</button>}<Link to="/" className="vp-secondary">Edit trip</Link></div></div>
+ {routeExplanation?.routeId && routes.some(r => r.id === routeExplanation.routeId) &&
+ <section className="vo-panel" aria-label="Why the recommended route was selected"><h2>Why this route?</h2>
+ <p>{routeExplanation.summary}</p>
+ <small>{routeExplanation.source === 'gemini_route_comparison' ? 'Gemini compared the returned routes; the app checked the comparison facts.' : 'Route comparison generated from the returned routes.'}</small></section>}
  {!feasible.length && <section className="vp-error" role="alert"><h2>{routes.every(r => r.feasible === false) ? 'No feasible route' : 'Route feasibility is unknown'}</h2><p>{route.blockingGap?.detail || 'The planner did not return a feasible route for these inputs.'}</p><p>Raise the starting battery or change the trip, then plan again.</p><Link to="/">Change trip settings</Link></section>}
  <div className="vo-view-switch" role="group" aria-label="Results view"><button aria-pressed={view === 'list'} onClick={() => setView('list')}>List</button><button aria-pressed={view === 'map'} onClick={() => setView('map')}>Map</button></div>
  {comparing && routes.length > 1 && <section id="route-comparison" className="vo-panel vo-comparison" aria-labelledby="comparison-heading">

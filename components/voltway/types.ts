@@ -90,6 +90,12 @@ export interface Route {
   fallback?: boolean;
 }
 
+export type RouteExplanation = {
+  routeId: string | null;
+  summary: string;
+  source: 'gemini_route_comparison' | 'verified_local_comparison';
+};
+
 export interface Vehicle {
   batteryCapacityKwh: number;
   efficiencyKmPerKwh: number;

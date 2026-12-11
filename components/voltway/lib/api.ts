@@ -1,4 +1,4 @@
-import type { Route, Station, StationForecast, RouteRequest } from "../types";
+import type { Route, RouteExplanation, Station, StationForecast, RouteRequest } from "../types";
 import type { AnalyticsSummary, CatalogProvenance, MeasuredTripInput, MeasuredTripRecord, PlanningAssumptions, RouteFeedbackPayload, SimulationInferenceInput } from "@/lib/types";
 
 const API_BASE = "/api";
@@ -75,6 +75,7 @@ type BackendRouteOption = {
 } & Pick<Route, "energyEstimateKwh" | "waitEstimateMinutes" | "chargingCostEstimateInr" | "costRankingNote">;
 
 type BackendRecommendation = {
+  routeExplanation?: RouteExplanation | null;
   prediction?: Route["prediction"] | {
     basis: "mixed";
     requestedInputs: SimulationInferenceInput;
@@ -181,7 +182,7 @@ function mapRoute(
   };
 }
 
-function mapRecommendation(payload: BackendRecommendation, plan: RouteRequest): { routes: Route[]; recommendationId?: string } {
+function mapRecommendation(payload: BackendRecommendation, plan: RouteRequest): { routes: Route[]; recommendationId?: string; routeExplanation?: RouteExplanation | null } {
   const seen = new Set<string>();
   const options = [payload.bestRoute, ...payload.alternatives].filter((route): route is BackendRouteOption => {
     if (!route || seen.has(route.id)) {
@@ -195,6 +196,7 @@ function mapRecommendation(payload: BackendRecommendation, plan: RouteRequest): 
 
   return {
     recommendationId: payload.recommendationId,
+    routeExplanation: payload.routeExplanation,
     routes: options.map((route) => {
       // The envelope describes only the best route. Either explicit veto wins.
       let feasible = route.feasible;
@@ -231,7 +233,7 @@ export const api = {
     return (entries || []).map(entry => mapStation("station" in entry ? entry.station : entry));
   },
 
-  recommendRoute: async (request: RouteRequest): Promise<{ routes: Route[]; recommendationId?: string }> => {
+  recommendRoute: async (request: RouteRequest): Promise<{ routes: Route[]; recommendationId?: string; routeExplanation?: RouteExplanation | null }> => {
     const res = await fetch(`${API_BASE}/route/recommend`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },

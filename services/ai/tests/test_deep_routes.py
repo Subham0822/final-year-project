@@ -3,7 +3,7 @@ import importlib
 from pathlib import Path
 
 from services.ai.deep_routes.data import ROOT, graph, paths, weather_history
-from services.ai.deep_routes.explain import explain
+from services.ai.deep_routes.explain import explain, explain_planner_response
 from services.ai.deep_routes.infer import recommend
 from services.ai.deep_routes.api import ResearchRouteInput, forecast_weather, run_research
 from services.ai.deep_routes.multi_data import SPLITS, load_corridors, sample
@@ -80,7 +80,7 @@ def test_gemini_explanation_compares_all_routes_and_writes_prose():
     result = explain(routes, api_key="test", model="gemini-3.5-flash-lite", urlopen_fn=open_gemini)
     assert result["routeId"] == "selected"
     assert result["source"] == "gemini_route_comparison"
-    assert "Route 2" in result["summary"] and "higher synthetic charging cost" in result["summary"]
+    assert "Route 2" in result["summary"] and "higher estimated charging cost" in result["summary"]
     assert result["comparisons"][0]["metric"] == "total_minutes"
     assert requests[0].full_url.endswith("/models/gemini-3.5-flash-lite:generateContent")
     assert requests[0].headers["X-goog-api-key"] == "test"
@@ -128,6 +128,44 @@ def test_gemini_explanation_retries_a_temporary_google_error():
     assert len(attempts) == 2
     assert result["source"] == "gemini_route_comparison"
     assert "lower estimated total time" in result["summary"]
+
+
+def test_regular_planner_routes_reach_gemini_with_entered_trip():
+    result = {"bestRoute": {"id": "direct", "label": "Direct Route", "feasible": True,
+              "totalDistanceKm": 190, "totalDriveMinutes": 170, "totalTravelMinutes": 175,
+              "totalWaitMinutes": 0, "totalChargingCost": 0,
+              "energyEstimateKwh": {"value": 29}, "stops": [], "weightedScore": 88},
+              "alternatives": [{"id": "stop", "label": "One-stop Route", "feasible": True,
+              "totalDistanceKm": 200, "totalDriveMinutes": 180, "totalTravelMinutes": 210,
+              "totalWaitMinutes": 5, "totalChargingCost": 200,
+              "energyEstimateKwh": {"value": 31},
+              "stops": [{"station": {"name": "Durgapur charger"}}], "weightedScore": 72}],
+              "optimization": {"preferences": {"time": 0.5, "cost": 0.3}}}
+    sent = []
+
+    class Response:
+        def __enter__(self): return self
+        def __exit__(self, *_): return False
+        def read(self, *_):
+            return json.dumps({"candidates": [{"finishReason": "STOP", "content": {"parts":
+                [{"text": json.dumps({"fact_ids": ["r2_total_minutes_lower"]})}]}}]}).encode()
+
+    def open_gemini(request, **_kwargs):
+        sent.append(json.loads(request.data)["contents"][0]["parts"][0]["text"])
+        return Response()
+
+    explanation = explain_planner_response(result, origin_label="Kolkata",
+                                          destination_label="Durgapur", mode="balanced",
+                                          api_key="test", urlopen_fn=open_gemini)
+    assert explanation["routeId"] == "direct"
+    assert explanation["source"] == "gemini_route_comparison"
+    assert "planner selected Route 1" in explanation["summary"]
+    assert all(name in sent[0] for name in ("Kolkata", "Durgapur", "Durgapur charger"))
+    assert '"route_rank":1' in sent[0] and '"route_rank":2' in sent[0]
+    fallback = explain_planner_response(result, origin_label="Kolkata",
+                                        destination_label="Durgapur", mode="balanced", api_key="")
+    assert fallback["source"] == "verified_local_comparison"
+    assert "One-stop Route" in fallback["summary"]
 
 
 def test_gemini_key_can_load_from_project_env(tmp_path, monkeypatch):
