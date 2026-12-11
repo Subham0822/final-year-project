@@ -213,6 +213,13 @@ def main():
     (args.output / "selection.json").write_text(json.dumps({"selectedOnValidation": chosen,
         "validationObjective": report["selectorValidationObjective"]}, indent=2) + "\n")
     (args.output / "report.json").write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")
+    # Normal planner serving explicitly requires LSTM, regardless of the
+    # separate research LSTM/GRU comparison above. Pin the trained files.
+    (args.output / "runtime-manifest.json").write_text(json.dumps({
+        "version": 1, "selector": "lstm", "labelSource": "synthetic_simulation",
+        "sha256": {name: hashlib.sha256((args.output / name).read_bytes()).hexdigest()
+                   for name in ("candidate-gnn.pt", "selector-lstm.pt")},
+    }, indent=2) + "\n")
     print(json.dumps({"selected": chosen, "gnnTest": edges[SPLITS["test"][0]],
         "selectorTest": {name: report["selectorScores"][name][SPLITS["test"][0]] for name in selectors}}, indent=2))
 

@@ -1,0 +1,35 @@
+{
+  "labelSource": "synthetic_simulation",
+  "measuredTrips": 0,
+  "freshSeedStart": 21161211,
+  "splitByCorridor": {
+    "train": [
+      "bengaluru-chennai",
+      "bengaluru-coimbatore",
+      "chennai-madurai",
+      "kochi-bengaluru",
+      "thiruvananthapuram-coimbatore"
+    ],
+    "validation": [
+      "bengaluru-mangaluru"
+    ],
+    "test": [
+      "chennai-coimbatore"
+    ]
+  },
+  "results": {
+    "chennai-coimbatore": {
+      "scenarios": 240,
+      "feasiblePools": 240,
+      "gnnMaeMinutes": 5.091361483931541,
+      "gnnMaeKwh": 0.5790337558214863,
+      "providerMaeMinutes": 7.290807709693872,
+      "nominalMaeKwh": 1.133862867450528,
+      "lstmTop1Accuracy": 0.9541666666666667,
+      "lstmMeanUtilityRegret": 0.0015709208945433298,
+      "weightedBaselineTop1Accuracy": 0.9541666666666667,
+      "weightedBaselineMeanUtilityRegret": 0.0015709208945433298
+    }
+  },
+  "limits": "One unseen corridor, November-December 2025 public weather; 75 kWh generic vehicle, 200 kW cap; synthetic traffic/energy/queue/tariff outcomes. No measured accuracy, calibrated uncertainty, arbitrary-corridor validation or real vehicle transfer evidence."
+}

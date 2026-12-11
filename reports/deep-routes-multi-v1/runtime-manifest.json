@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "selector": "lstm",
+  "labelSource": "synthetic_simulation",
+  "sha256": {
+    "candidate-gnn.pt": "d1f088aaed146684511ae822e9dc19677e165a213202212131b12036b67ecd3a",
+    "selector-lstm.pt": "65443315f9a07fc24af1b6cfafaa6188c47dd9da3e9591d750ae4a3f27ff15e1"
+  }
+}
