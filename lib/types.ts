@@ -197,6 +197,14 @@ export type NeuralPrediction = {
   outcomeModel: "GNN";
   selectorModel: "LSTM";
   syntheticLabels: true;
+  assumptions?: {
+    ambientC: number;
+    windKmh: number;
+    rain: boolean;
+    payloadKg: number;
+    missingWaitMinutesPerStop: number;
+    missingPriceInrPerKwh: number;
+  };
   requestedInputs?: undefined;
 };
 
