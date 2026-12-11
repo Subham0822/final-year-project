@@ -1,8 +1,10 @@
 """Bridge the Trip Planner's supplied road legs to the model-only runtime."""
+import math
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from .runtime import ModelInputError, load_models, predict_segments, rank_candidates
+from .runtime import (MAX_SEGMENTS, ModelInputError, ModelUnavailableError,
+                      load_models, predict_segments, rank_candidates)
 
 
 class PlannerModels:
@@ -20,20 +22,65 @@ class PlannerModels:
                                equipmentAtRoadEnd="not supplied; zero feature",
                                weatherSource="explicit_generic_scenario_not_forecast")
 
-    def predict_leg(self, start, end, leg):
+    def predict_roads(self, roads):
+        """Predict the supplied bounded directed graph once, preserving road order.
+
+        Each road is (start_point, end_point, provider_leg). Shared coordinate
+        values identify shared nodes, independent of list position or direction.
+        """
+        if not isinstance(roads, list) or not 1 <= len(roads) <= MAX_SEGMENTS:
+            raise ModelInputError(f"Supply 1..{MAX_SEGMENTS} roads")
+
         def node(point):
-            return f'{point["lat"]:.7f},{point["lng"]:.7f}'
-        # Never reuse durationMinutes: it may contain the old ETA multiplier.
-        raw_minutes = leg.get("providerDriveMinutes")
-        if raw_minutes is None:
-            raise ModelInputError("Raw providerDriveMinutes is required for GNN inference")
-        prediction = predict_segments([dict(id="road", start=node(start), end=node(end),
-            distanceKm=leg["distanceKm"], providerMinutes=raw_minutes, ports=0, powerKw=0)],
+            if not isinstance(point, dict):
+                raise ModelInputError("Road endpoints need lat/lng coordinates")
+            coordinates = []
+            for key, limit in (("lat", 90), ("lng", 180)):
+                value = point.get(key)
+                if (isinstance(value, bool) or not isinstance(value, (int, float))
+                        or not math.isfinite(value) or not -limit <= value <= limit):
+                    raise ModelInputError(f"Road endpoint {key} must be a finite valid coordinate")
+                # Canonical float representation also treats integer/float and
+                # signed-zero representations of the same point identically.
+                coordinates.append(float(value) if value else 0.0)
+            return ",".join(repr(value) for value in coordinates)
+
+        segments = []
+        for index, road in enumerate(roads):
+            if not isinstance(road, (tuple, list)) or len(road) != 3:
+                raise ModelInputError("Each road needs start, end and provider leg")
+            start, end, leg = road
+            if not isinstance(leg, dict) or leg.get("providerDriveMinutes") is None:
+                raise ModelInputError("Raw providerDriveMinutes is required for GNN inference")
+            # Never reuse durationMinutes: it may contain the old ETA multiplier.
+            segments.append(dict(id=f"road:{index}", start=node(start), end=node(end),
+                distanceKm=leg.get("distanceKm"), providerMinutes=leg["providerDriveMinutes"],
+                ports=0, powerKw=0))
+        predictions = predict_segments(segments,
             hour=self.departure.hour, weekend=self.departure.weekday() >= 5, rain=False,
-            ambient_c=30, wind_kmh=0, payload_kg=150)[0]
-        return dict(durationMinutes=prediction["predictedDriveMinutes"],
-                    energyKwh=prediction["predictedEnergyKwh"], source="gnn_synthetic",
-                    evidence=prediction["evidence"], assumptions=self.assumptions)
+            ambient_c=30, wind_kmh=0, payload_kg=150)
+        if not isinstance(predictions, list) or len(predictions) != len(segments):
+            raise ModelUnavailableError("GNN returned an incomplete road batch")
+        results = []
+        for segment, prediction in zip(segments, predictions, strict=True):
+            if not isinstance(prediction, dict) or prediction.get("id") != segment["id"]:
+                raise ModelUnavailableError("GNN returned misaligned road predictions")
+            for field in ("predictedDriveMinutes", "predictedEnergyKwh"):
+                value = prediction.get(field)
+                if (isinstance(value, bool) or not isinstance(value, (int, float))
+                        or not math.isfinite(value) or value <= 0):
+                    raise ModelUnavailableError("GNN returned invalid road predictions")
+            if (prediction.get("predictionSource") != "trained_gnn"
+                    or prediction.get("evidence") != "synthetic_training_only"):
+                raise ModelUnavailableError("GNN returned invalid road provenance")
+            results.append(dict(durationMinutes=prediction["predictedDriveMinutes"],
+                energyKwh=prediction["predictedEnergyKwh"], source="gnn_synthetic",
+                evidence=prediction["evidence"], assumptions=self.assumptions))
+        return results
+
+    def predict_leg(self, start, end, leg):
+        """Compatibility for single-road callers; normal planning uses predict_roads."""
+        return self.predict_roads([(start, end, leg)])[0]
 
     def select_routes(self, routes):
         candidates = []
@@ -81,7 +128,7 @@ class PlannerModels:
             outcomeModel="GNN", selectorModel="LSTM", assumptions=self.assumptions,
             limitations=["No measured vehicle energy accuracy or calibrated uncertainty",
                          "Battery usage preference is not a trained LSTM context input",
-                         "Leg-wise inference has no neighboring graph context",
+                         "Graph context is limited to the supplied bounded road graph",
                          "Only one held-out corridor evaluated; arbitrary corridor transfer unverified"])
 
 
