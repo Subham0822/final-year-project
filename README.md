@@ -5,9 +5,9 @@ VoltPath AI is a final-year project prototype for planning intercity EV trips in
 ## What the prototype supports
 
 - A bounded search for direct and multi-stop routes. Feasibility depends on the vehicle, energy reserve on each road leg and compatible catalog coverage.
-- Balanced, fastest and cheapest ranking, with a map and battery and charging estimates.
-- OSRM road routing with optional Mapbox fallback. When road providers are unavailable, the app returns an approximate preview.
-- One Find Routes flow. Seven supported south-India city pairs use a directed-edge GNN to predict road-leg time and energy and an attention LSTM to rank feasible road and charging plans. Bengaluru → Bhubaneswar uses the earlier GNN and GRU release. Other city pairs use the road-provider, battery-physics and rule-based planner. The older automatic regional simulation bundle is disabled by default.
+- A map and battery and charging estimates for the routes found within the search budget.
+- OSRM road routing with optional Mapbox fallback. Normal planning requires verified provider roads; unavailable roads do not become a model recommendation.
+- One Find Routes flow for entered city pairs: a trained directed-edge GNN predicts road-leg time and energy, battery and charging rules reject infeasible candidates, and a trained attention LSTM ranks the feasible routes. The models were tested on synthetic outcomes from a limited set of corridors; accuracy on arbitrary entered pairs has not been established.
 
 ## Data and estimates
 
@@ -15,9 +15,9 @@ VoltPath AI is a final-year project prototype for planning intercity EV trips in
 | --- | --- |
 | Charger location and connector | The data service reads a local JSON catalog. The catalog has 1,853 stations. It combines 1,837 stations retained from the pinned Open Charge Map India export with 16 additional public-listing stations. The 1,872 figure counts fetched OCM records before deduplication and quarantine. |
 | Reported operational status | The catalog carries historical operational flags for 1,802 stations. Those entries reflect the registry snapshot. Current operator status, opening hours and compatible-port occupancy require separate verification. |
-| Price | The catalog includes 958 base rates derived from historical listings and 895 estimated base rates. Normal route estimates require a complete posted quote valid for the modeled session, or a user-provided price assumption. |
-| Available ports, wait and forecast price | Live availability is unknown in normal planning. The regional bundle can produce synthetic scenario estimates, which are labeled as modeled rather than observed. A user wait assumption is labeled separately. |
-| Road distance and time | OSRM and Mapbox can provide road geometry, distance and time. The raw provider ETA is retained separately from the planned duration. Heuristic fallback values are approximate. Historical traffic modeling and simulator scenarios do not observe conditions during the trip. |
+| Price | The catalog includes 958 base rates derived from historical listings and 895 estimated base rates. A valid posted quote or entered price takes priority; otherwise normal planning uses a disclosed ₹20/kWh assumption. |
+| Available ports, wait and forecast price | Live availability is unknown in normal planning. Without a usable wait value, normal planning uses a disclosed 10-minute-per-stop assumption. These are not observed queues or current tariffs. |
+| Road distance and time | OSRM and Mapbox can provide road geometry, distance and raw ETA. The GNN predicts planned driving time and energy on the discovered road graph. It does not receive live traffic observations in the normal flow. |
 | Trip outcomes | The gateway writes recommendations, selections and submitted outcomes to local SQLite. Reported outcomes may support later evaluation when they can be matched to the original predictions. The Compose configuration mounts a named volume for gateway telemetry. |
 
 The active data service uses `data/stations.india.json` or a file configured with `STATION_DATASET_PATH`. The legacy engine in `services/ai/` defaults missing OCM connector information to CCS2. The current charger-data verification covers the platform services, and the legacy engine is unsupported for charger-data validation.
@@ -31,12 +31,13 @@ The active data service uses `data/stations.india.json` or a file configured wit
 
 ## Run the app locally
 
-Install the frontend dependencies from the repository root with `npm ci`. Install the Python dependencies from `services/requirements.txt` and `services/ai/deep_routes/requirements.txt`. Then run `npm run dev:all` from the repository root for the frontend and four services together. The frontend usually serves on port 3000 and the gateway on port 8000. Set the server-side `API_GATEWAY_URL` if your gateway uses another address. The deep route weights and frozen public inputs are included in this repository; no training run is needed to start the app. See the [multi-corridor model release](docs/multi-corridor-deep-routing-2026-12-10.md) for supported directions, data provenance and synthetic-only accuracy. Set `GEMINI_API_KEY` in the local `.env` file or routing-service environment to let Gemini review every feasible plan and choose meaningful route comparisons. The app verifies those comparisons, explains them in plain language, and keeps the model's selection fixed. Without a key or a successful Gemini response, a local route comparison remains available.
+Clone the repository, install Node.js and Python 3.11+ locally, then install the frontend dependencies with `npm ci` and the Python dependencies with `python -m pip install -r services/requirements.txt -r services/ai/deep_routes/requirements.txt` from the repository root. Run `npm run dev:all` to start the frontend and four services together. The frontend usually serves on port 3000 and the gateway on port 8000. Set `API_GATEWAY_URL` if the gateway uses another address. The model checkpoints, station snapshot, frozen public inputs, package lockfile and dependency lists are committed; teammates do not need a separate ZIP or retraining run. Internet access to a road provider is needed for normal live routes. See the [normal neural planner contract](docs/normal-neural-planner-2026-12-11.md) and [model/data audit](docs/model-data-and-demo-audit-2026-12-11.md) for serving scope and synthetic-only evaluation.
+
+Copy `.env.example` to a local `.env` for optional configuration. Each teammate must supply their own `GEMINI_API_KEY` to obtain Gemini-written route explanations; without it, the app uses a local fact-based explanation. `MAPBOX_ACCESS_TOKEN` is optional for the road-provider fallback. Keep `.env` private; it is intentionally ignored by Git. Python/Node packages, local telemetry, build outputs, and any personal API keys are installed or created locally rather than stored on GitHub.
 
 For one-command presentations, use the [saved approximate or live public OSRM demo modes](docs/demo-modes.md).
 
-The current deep GNN/sequence release covers eight named city directions. Trip Planner sends those entered pairs to their matching deep corridor. Other city pairs still use the regular route planner; the deep page does not silently substitute a sample corridor.
-For those other pairs, Route Options sends the returned feasible route facts to Gemini for a short summary of why the selected route leads the alternatives. The summary considers travel time, charging cost, waiting and stops where the returned results support them; it mentions departure-time traffic only when a route provides traffic evidence. The page shows the summary without a comparison table. This explanation does not require training the deep route model on that city pair. If Gemini is unavailable, Route Options shows a fact-based local explanation.
+The normal Trip Planner uses the GNN and LSTM for entered pairs when provider and charger coverage allow it. A separate research endpoint retains frozen named-corridor experiments; it is not the normal route flow. Route Options sends returned feasible route facts to Gemini for a short, checked comparison when a key is configured. Gemini cannot change the model-selected route.
 
 Choose one way to run the backend:
 
