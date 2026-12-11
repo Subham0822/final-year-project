@@ -3,7 +3,7 @@ import importlib
 from pathlib import Path
 
 from services.ai.deep_routes.data import ROOT, graph, paths, weather_history
-from services.ai.deep_routes.explain import explain, explain_planner_response
+from services.ai.deep_routes.explain import explain, explain_planner_response, _valid_prose
 from services.ai.deep_routes.infer import recommend
 from services.ai.deep_routes.api import ResearchRouteInput, forecast_weather, run_research
 from services.ai.deep_routes.multi_data import SPLITS, load_corridors, sample
@@ -149,7 +149,8 @@ def test_regular_planner_routes_reach_gemini_with_entered_trip():
         def __exit__(self, *_): return False
         def read(self, *_):
             return json.dumps({"candidates": [{"finishReason": "STOP", "content": {"parts":
-                [{"text": json.dumps({"fact_ids": ["r2_total_minutes_lower"]})}]}}]}).encode()
+                [{"text": json.dumps({"fact_ids": ["r2_total_minutes_lower", "r2_charging_cost_inr_lower"],
+                                       "summary": "The selected route is quicker and costs less to charge than the alternative."})}]}}]}).encode()
 
     def open_gemini(request, **_kwargs):
         sent.append(json.loads(request.data)["contents"][0]["parts"][0]["text"])
@@ -160,15 +161,36 @@ def test_regular_planner_routes_reach_gemini_with_entered_trip():
                                           api_key="test", urlopen_fn=open_gemini)
     assert explanation["routeId"] == "direct"
     assert explanation["source"] == "gemini_route_comparison"
-    assert "planner ranked Route 1 first" in explanation["summary"]
-    assert "35 min less total trip time" in explanation["summary"]
-    assert "₹200" in explanation["summary"]
+    assert explanation["summary"] == "The selected route is quicker and costs less to charge than the alternative."
     assert all(name in sent[0] for name in ("Kolkata", "Durgapur", "Durgapur charger"))
     assert '"route_rank":1' in sent[0] and '"route_rank":2' in sent[0]
+    assert "Write a natural, plain-English summary" in sent[0]
     fallback = explain_planner_response(result, origin_label="Kolkata",
                                         destination_label="Durgapur", mode="balanced", api_key="")
     assert fallback["source"] == "verified_local_comparison"
     assert "35 min less total trip time" in fallback["summary"]
+
+
+def test_gemini_route_summary_rejects_unsupported_traffic_and_false_cost_claims():
+    routes = _explanation_routes()
+    claims = [{"metric": "total_minutes", "relation": "lower", "route_rank": 2},
+              {"metric": "charging_cost_inr", "relation": "higher", "route_rank": 2}]
+    assert _valid_prose("The selected route is quicker, although it costs more to charge.", claims, routes)
+    assert not _valid_prose("The selected route avoids live traffic and is quicker.", claims, routes)
+    assert not _valid_prose("The selected route is quicker and costs less to charge.", claims, routes)
+    assert not _valid_prose("The selected route is quicker, with a trade-off in charging cost.",
+                            [{"metric": "total_minutes", "relation": "lower", "route_rank": 2}], routes)
+    assert not _valid_prose("The selected route saves total time and driving time.",
+                            [{"metric": "total_minutes", "relation": "lower", "route_rank": 2},
+                             {"metric": "drive_minutes", "relation": "lower", "route_rank": 2}], routes)
+    routes[1]["modeledChargingCostInr"] = routes[0]["modeledChargingCostInr"]
+    routes[1]["modeledWaitMinutes"] = routes[0]["modeledWaitMinutes"]
+    assert not _valid_prose("The selected route is quicker and uses less energy.",
+                            [{"metric": "total_minutes", "relation": "lower", "route_rank": 2},
+                             {"metric": "energy_kwh", "relation": "lower", "route_rank": 2}], routes)
+    assert _valid_prose("The selected route is quicker and needs fewer charging stops.",
+                        [{"metric": "total_minutes", "relation": "lower", "route_rank": 2},
+                         {"metric": "stop_count", "relation": "lower", "route_rank": 2}], routes)
 
 
 def test_repeated_stop_suggestions_become_distinct_numeric_comparisons():

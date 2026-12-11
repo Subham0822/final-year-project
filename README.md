@@ -36,7 +36,7 @@ Install the frontend dependencies from the repository root with `npm ci`. Instal
 For one-command presentations, use the [saved approximate or live public OSRM demo modes](docs/demo-modes.md).
 
 The current deep GNN/sequence release covers eight named city directions. Trip Planner sends those entered pairs to their matching deep corridor. Other city pairs still use the regular route planner; the deep page does not silently substitute a sample corridor.
-For those other pairs, Route Options sends the returned feasible route facts to Gemini for a checked comparison of the selected route with alternatives. The page shows numerical time, cost, wait and energy differences beside a table of every feasible route. This explanation does not require training the deep route model on that city pair. If Gemini is unavailable, Route Options shows the same fact-based local comparison.
+For those other pairs, Route Options sends the returned feasible route facts to Gemini for a short summary of why the selected route leads the alternatives. The summary considers travel time, charging cost, waiting and stops where the returned results support them; it mentions departure-time traffic only when a route provides traffic evidence. The page shows the summary without a comparison table. This explanation does not require training the deep route model on that city pair. If Gemini is unavailable, Route Options shows a fact-based local explanation.
 
 Choose one way to run the backend:
 
