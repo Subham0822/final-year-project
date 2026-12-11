@@ -7,7 +7,7 @@ VoltPath AI is a final-year project prototype for planning intercity EV trips in
 - A bounded search for direct and multi-stop routes. Feasibility depends on the vehicle, energy reserve on each road leg and compatible catalog coverage.
 - Balanced, fastest and cheapest ranking, with a map and battery and charging estimates.
 - OSRM road routing with optional Mapbox fallback. When road providers are unavailable, the app returns an approximate preview.
-- One Find Routes flow that automatically applies the bundled regional models to supported route candidates and labels deterministic fallback for others. The older demo API remains for compatibility; it is not a planning choice in the app.
+- One Find Routes flow. Seven supported south-India city pairs use a directed-edge GNN to predict road-leg time and energy and an attention LSTM to rank feasible road and charging plans. Bengaluru → Bhubaneswar uses the earlier GNN and GRU release. Other city pairs use the road-provider, battery-physics and rule-based planner. The older automatic regional simulation bundle is disabled by default.
 
 ## Data and estimates
 
@@ -31,7 +31,7 @@ The active data service uses `data/stations.india.json` or a file configured wit
 
 ## Run the app locally
 
-Install the frontend dependencies from the repository root with `npm ci`. Install the Python dependencies from `services/requirements.txt`. Then run `npm run dev:all` from the repository root for the frontend and four services together. The frontend usually serves on port 3000 and the gateway on port 8000. Set the server-side `API_GATEWAY_URL` if your gateway uses another address. The checked-in regional bundle loads automatically; no separate bundle path is required.
+Install the frontend dependencies from the repository root with `npm ci`. Install the Python dependencies from `services/requirements.txt` and `services/ai/deep_routes/requirements.txt`. Then run `npm run dev:all` from the repository root for the frontend and four services together. The frontend usually serves on port 3000 and the gateway on port 8000. Set the server-side `API_GATEWAY_URL` if your gateway uses another address. The deep route weights and frozen public inputs are included in this repository; no training run is needed to start the app. See the [multi-corridor model release](docs/multi-corridor-deep-routing-2026-12-10.md) for supported directions, data provenance and synthetic-only accuracy. An OpenAI key is optional; without one, route explanations use a verified local summary.
 
 For one-command presentations, use the [saved approximate or live public OSRM demo modes](docs/demo-modes.md).
 
@@ -102,7 +102,7 @@ rows for the same scenario share a split. The report records each target's
 validation-based predictor choice and a separate final test score. See the [simulation workflow](docs/india-simulation-ml.md)
 for the fields, assumptions and outputs.
 
-The v2 artifacts stay under the chosen output directory; the route planner uses the checked-in v3 regional bundle by default. Its training inputs, coverage limits and synthetic holdout metrics are documented in [the regional model release](docs/india-regional-simulation.md). Synthetic holdout scores do not establish field accuracy. The canceled 20-trip pilot is retained as a [future protocol](docs/ml-validation-plan.md); no participant trips or measured model evaluation have been completed.
+The v2 artifacts stay under the chosen output directory. The checked-in v3 regional bundle is available for explicitly enabled simulation inference; normal planning does not load it automatically. Its training inputs, coverage limits and synthetic holdout metrics are documented in [the regional model release](docs/india-regional-simulation.md). Synthetic holdout scores do not establish field accuracy. The canceled 20-trip pilot is retained as a [future protocol](docs/ml-validation-plan.md); no participant trips or measured model evaluation have been completed.
 
 ## Project layout
 
