@@ -113,6 +113,7 @@ export interface RouteRequest {
   planningMode?: PlanningMode;
   assumedWaitMinutesPerStop?: number | null;
   assumedPriceInrPerKwh?: number | null;
+  syntheticWaitPrice?: boolean;
 }
 
 export interface StationForecast {

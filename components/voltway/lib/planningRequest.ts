@@ -76,6 +76,7 @@ export function makePlanningRequest(
     planningMode: options.mode === "normal" ? "normal" : "demo",
     assumedWaitMinutesPerStop: options.mode === "normal" ? options.assumedWaitMinutesPerStop : null,
     assumedPriceInrPerKwh: options.mode === "normal" ? options.assumedPriceInrPerKwh : null,
+    syntheticWaitPrice: options.mode === "normal",
   };
 
   if (simulation) {

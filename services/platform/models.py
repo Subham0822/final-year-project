@@ -90,6 +90,7 @@ class TripRequest(BaseModel):
     planningMode: Literal["normal", "demo"] = "normal"
     assumedWaitMinutesPerStop: float | None = Field(default=None, ge=0, le=1440, allow_inf_nan=False)
     assumedPriceInrPerKwh: float | None = Field(default=None, ge=0, allow_inf_nan=False)
+    syntheticWaitPrice: bool = False
     simulationScenario: Literal["baseline", "peak_traffic", "high_station_demand", "price_surge"] = "baseline"
     simulationInference: SimulationInferenceInput | None = None
     liveContext: LiveContext | None = None

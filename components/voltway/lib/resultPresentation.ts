@@ -6,6 +6,10 @@ export const indiaTime = (v?: string) => v && Number.isFinite(Date.parse(v)) ? n
 export function driveAndCharge(r: Route): number | undefined {
     return known(r.totalDriveMinutes) && known(r.totalChargingMinutes) ? r.totalDriveMinutes + r.totalChargingMinutes : undefined;
 }
+export function totalWithWait(r: Route): number | undefined {
+    const base = driveAndCharge(r);
+    return known(base) && known(r.waitMinutes) ? base + r.waitMinutes : undefined;
+}
 export function approximate(r: Route) {
     return r.approximateGeometry || r.roadSource === 'heuristic' || r.roadSource === 'frozen_osrm' || r.roadProvenance?.geometryBasis === 'approximate_waypoint_lines' || r.roadLegs?.some(l => l.routeSource === 'heuristic' || l.routeSource === 'frozen_osrm' || l.provenance?.geometryBasis === 'approximate_waypoint_lines');
 }
@@ -64,7 +68,7 @@ export function physicsNotice(r: Route) {
 type Kind = 'road' | 'energy' | 'price' | 'wait';
 export function comparisonMetrics(route: Route): { label: string; value: string; kind?: Kind }[] {
   return [
-    { label: 'Drive + charging (excludes wait)', value: minutes(driveAndCharge(route)), kind: 'road' },
+    { label: known(totalWithWait(route)) ? 'Estimated total (includes wait)' : 'Drive + charging (excludes unknown wait)', value: minutes(totalWithWait(route) ?? driveAndCharge(route)), kind: 'road' },
     { label: 'Distance', value: known(route.distanceKm) ? `${number(route.distanceKm, 2)} km` : 'Unknown', kind: 'road' },
     { label: 'Charging stops', value: String(route.chargingStops.length) },
     { label: 'Lowest arrival charge', value: known(route.minimumArrivalSoc) ? `${number(route.minimumArrivalSoc)}%` : 'Unknown', kind: 'energy' },

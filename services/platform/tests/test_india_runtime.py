@@ -83,6 +83,25 @@ def test_posted_quote_requires_complete_fees_connector_and_session_window():
     assert stop["waitMinutes"] == 0
 
 
+def test_normal_planner_can_show_reproducible_synthetic_wait_and_missing_price():
+    request = _request()
+    request.syntheticWaitPrice = True
+    station = _station()
+    arrival = domain.parse_datetime(request.departureTime)
+    first = routing.charge_for_leg(request, station, 20, 40, None, arrival)
+    second = routing.charge_for_leg(request, station, 20, 40, None, arrival)
+    assert first == second
+    assert first["waitBasis"] == first["costBasis"] == "simulated"
+    assert 0 <= first["waitMinutes"] <= 45
+    assert first["chargingCost"] > 0
+    assert first["availabilityState"] == "unknown"
+
+    request.syntheticWaitPrice = False
+    unknown = routing.charge_for_leg(request, station, 20, 40, None, arrival)
+    assert unknown["waitMinutes"] is None
+    assert unknown["chargingCost"] is None
+
+
 def test_public_osrm_is_unpinned_and_offline_cannot_call_network(monkeypatch):
     monkeypatch.setattr(domain, "OSRM_URL", "https://router.project-osrm.org")
     monkeypatch.setattr(domain, "OSRM_DATA_VERSION", "pretend-version")

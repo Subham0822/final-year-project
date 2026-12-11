@@ -234,6 +234,7 @@ export type TripRequest = {
   planningMode?: PlanningMode;
   assumedWaitMinutesPerStop?: number | null;
   assumedPriceInrPerKwh?: number | null;
+  syntheticWaitPrice?: boolean;
   simulationScenario?: SimulationScenario;
   simulationInference?: SimulationInferenceInput;
   liveContext?: LiveContext;

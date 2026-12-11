@@ -314,6 +314,14 @@ def charge_for_leg(request, station, arrival_soc, required_soc, forecast, arriva
     else:
         wait = request.assumedWaitMinutesPerStop
         wait_basis = "user_assumption" if wait is not None else "unknown"
+        if wait is None and request.syntheticWaitPrice:
+            # A reproducible scenario, not an observed queue or a live forecast.
+            hour = (arrival_time or parse_datetime(request.departureTime)).hour
+            peak = 1 if 8 <= hour <= 10 or 17 <= hour <= 21 else 0
+            ports = max(1, station.get("totalPorts") or 1)
+            station_variation = sum(ord(char) for char in str(station["id"])) % 7
+            wait = min(45, max(0, 5 + 12 * peak + station_variation * 2 - min(ports, 6) * 2))
+            wait_basis = "simulated"
         # The catalog quote must cover the entire modeled charging window.
         start = (arrival_time or parse_datetime(request.departureTime)) + timedelta(minutes=wait or 0)
         quote = posted_tariff(station, connector, start, charging_minutes)
@@ -324,6 +332,10 @@ def charge_for_leg(request, station, arrival_soc, required_soc, forecast, arriva
         elif request.assumedPriceInrPerKwh is not None:
             price_per_kwh = request.assumedPriceInrPerKwh
             cost, cost_basis = billed_energy * price_per_kwh, "user_assumption"
+        elif request.syntheticWaitPrice:
+            # Use a transparent scenario rate only when no valid posted quote exists.
+            price_per_kwh = 16 + min(6, listed_power / 50) + (2 if 17 <= start.hour <= 21 else 0)
+            cost, cost_basis = billed_energy * price_per_kwh, "simulated"
         else:
             cost, cost_basis = None, "unknown"
 

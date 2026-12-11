@@ -7,7 +7,7 @@ import { SourceChip } from '../components/SourceChip';
 import { RouteBatteryChart } from '../components/RouteBatteryChart';
 import { OptionsMap } from '../components/OptionsMap';
 import { DATA_SOURCES } from '../lib/dataSources';
-import { comparisonMetrics, driveAndCharge, known, minutes, number, preference } from '../lib/resultPresentation';
+import { comparisonMetrics, driveAndCharge, known, minutes, number, preference, totalWithWait } from '../lib/resultPresentation';
 function Metric({ label, value, route, kind }: {
     label: string;
     value: React.ReactNode;
@@ -53,7 +53,7 @@ export const Results = () => {
  <article className="vo-panel vo-hero">
  <div className="vo-card-heading"><h2>{route.routeCategory === 'recommended' ? 'Recommended route' : 'Selected route'}</h2><span>Ranked {rank} of {routes.length} · {preference(route)}</span></div>
  {feasible.length > 0 && route.feasible === false && <p className="vp-error">This option is infeasible. {route.blockingGap?.detail}</p>}
- <div className="vo-duration"><span>{minutes(driveAndCharge(route))}</span><p>Drive + charging · excludes wait</p><SourceChip route={route} kind="road"/></div>
+ <div className="vo-duration"><span>{minutes(totalWithWait(route) ?? driveAndCharge(route))}</span><p>{known(totalWithWait(route)) ? 'Estimated total · includes wait' : 'Drive + charging · excludes unknown wait'}</p><SourceChip route={route} kind="road"/></div>
  <dl className="vo-metrics">
  <Metric label="Distance" value={known(route.distanceKm) ? number(route.distanceKm, 2) + ' km' : 'Unknown'} route={route} kind="road"/>
  <Metric label="Charging stops" value={route.chargingStops.length} route={route}/>
@@ -70,7 +70,7 @@ export const Results = () => {
  </article>
  {routes.length > 1 && <section aria-label="Other routes"><h2 className="vo-other-heading">Other routes</h2>{routes.filter(r => r.id !== route.id).map(r => <article className="vo-panel vo-route-row" key={r.id}>
  <div><h3>{r.name}</h3><p className="vo-caption">Ranked {routes.findIndex(x => x.id === r.id) + 1} of {routes.length} · {preference(r)}</p></div>
- <dl><div><dt>Drive + charging</dt><dd>{minutes(driveAndCharge(r))}</dd></div><div><dt>Distance</dt><dd>{known(r.distanceKm) ? number(r.distanceKm, 2) + ' km' : 'Unknown'}</dd></div><div><dt>Stops</dt><dd>{r.chargingStops.length}</dd></div><div><dt>Lowest charge</dt><dd>{known(r.minimumArrivalSoc) ? number(r.minimumArrivalSoc) + '%' : 'Unknown'}</dd></div></dl>
+ <dl><div><dt>Estimated total</dt><dd>{minutes(totalWithWait(r) ?? driveAndCharge(r))}</dd></div><div><dt>Charging cost</dt><dd>{known(r.chargingCost) ? '₹' + number(r.chargingCost, 2) : 'Unknown'}</dd></div><div><dt>Wait</dt><dd>{known(r.waitMinutes) ? number(r.waitMinutes) + ' min' : 'Unknown'}</dd></div><div><dt>Lowest charge</dt><dd>{known(r.minimumArrivalSoc) ? number(r.minimumArrivalSoc) + '%' : 'Unknown'}</dd></div></dl>
  <SourceChip route={r} kind="road"/><SourceChip route={r} kind="energy"/>
  {r.feasible !== true && <p>{r.feasible === false ? 'Infeasible' : 'Feasibility Unknown'}</p>}<button className="vp-secondary" onClick={() => open(r)} aria-label={`Select ${r.name}, ranked ${routes.findIndex(x => x.id === r.id) + 1}`}>Select</button>
  </article>)}</section>}

@@ -292,7 +292,9 @@ def route_recommend(payload: TripRequest):
     if metadata["isSynthetic"] and payload.planningMode != "demo":
         raise HTTPException(status_code=400, detail="Synthetic catalog requires planningMode=demo")
 
-    automatic = payload.planningMode == "normal"
+    # The website's explicit synthetic wait/price scenario uses the ordinary
+    # battery planner; the retired simulation bundle must not replace it.
+    automatic = payload.planningMode == "normal" and not payload.syntheticWaitPrice
     bundle_path = _automatic_bundle_path() if automatic else None
     unavailable = "disabled" if os.getenv("VOLTPATH_ENABLE_SIMULATION_INFERENCE") != "1" else "bundle_unavailable"
     # Model results and transient model fallbacks must never be reused.

@@ -38,6 +38,14 @@ preserve the training and evaluation arrays. `report.json` records input
 hashes and all test metrics. No completed Indian trips were used to fit or
 validate this release. The planned 20-trip pilot was cancelled.
 
+For ordinary planner routes outside the supported deep corridors, the web app
+now requests deterministic synthetic queue and tariff scenarios when no live
+wait or valid posted quote is available. These are presentation estimates, not
+model predictions or measured charger outcomes. The wait uses arrival hour,
+listed plug count and a stable station variation, bounded to 0–45 minutes.
+The fallback tariff uses listed charger power and a peak-hour increment.
+The API labels each field `simulated`; a valid posted quote is preferred.
+
 ## Validation and model choice
 
 Split by whole corridor: five train, Bengaluru → Mangaluru validation,

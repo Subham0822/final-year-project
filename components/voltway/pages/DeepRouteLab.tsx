@@ -105,14 +105,18 @@ export const DeepRouteLab = () => {
     {error && <p role="alert" className="vr-error vr-result">{error}</p>}
     {result && <section className="vr-result" aria-live="polite">
       <h2>{result.bestRoute ? `Selected: ${result.bestRoute.label}` : 'No feasible route'}</h2>
-      {result.explanation && <p>{result.explanation.summary}</p>}
+      {result.explanation && <div className="vr-explanation" aria-label="Why this route was selected">
+        <h3>Why this route?</h3>
+        <p>{result.explanation.summary}</p>
+        <small>{result.explanation.source === 'gemini_selected_verified_reasons' ? 'Gemini chose a verified reason from the route results.' : 'Explanation generated locally from verified route results.'}</small>
+      </div>}
       {result.reason && <p>{result.reason}</p>}
-      <p className="vr-evidence">{result.model || 'GNN + GRU'} · frozen corridor research · synthetic training outcomes · {result.explanation?.source === 'gemini_selected_verified_reasons' ? 'Gemini-assisted explanation' : 'local explanation'}</p>
+      <p className="vr-evidence">{result.model || 'GNN + GRU'} · synthetic training outcomes · {result.explanation?.source === 'gemini_selected_verified_reasons' ? 'Gemini-assisted explanation' : 'local explanation'}</p>
       <h2>All feasible route plans ({result.routes.length})</h2>
       <div className="vr-route-grid">{result.routes.map(route => <article className="vr-route" key={route.id}>
         <h3>{route.id === result.bestRoute?.id ? 'Best route · ' : ''}{route.label}</h3>
         <p>{route.distanceKm} km · {Math.round(route.modeledTotalMinutes)} min total · {route.predictedEnergyKwh} kWh</p>
-        <p>{Math.round(route.predictedDriveMinutes)} min driving · {Math.round(route.modeledWaitMinutes)} min modeled wait · ₹{Math.round(route.modeledChargingCostInr)} modeled charging cost</p>
+        <p>{Math.round(route.predictedDriveMinutes)} min driving · {Math.round(route.modeledWaitMinutes)} min synthetic wait · ₹{Math.round(route.modeledChargingCostInr)} synthetic charging cost</p>
         <p>Charge to {route.chargeTargetSoc}% · {route.chargingStops.length} {route.chargingStops.length === 1 ? 'stop' : 'stops'}</p>
         <details><summary>Road path and stops</summary>
           <p>{route.waypoints.join(' → ')}</p>
