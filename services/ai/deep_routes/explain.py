@@ -1,4 +1,4 @@
-"""Grounded route explanation with optional LLM phrasing and local fallback.
+"""Grounded route explanation with optional Gemini reason selection.
 
 The LLM cannot change the selected route or any numeric fact. If unavailable,
 the same verified reason codes produce a deterministic explanation.
@@ -6,7 +6,14 @@ the same verified reason codes produce a deterministic explanation.
 
 import json
 import os
+import re
+from pathlib import Path
 from urllib.request import Request, urlopen
+
+from dotenv import dotenv_values
+
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
+PROJECT_ENV = Path(__file__).resolve().parents[3] / ".env"
 
 REASONS = {
     "shortest_distance": "It has the shortest distance among the feasible options.",
@@ -42,38 +49,41 @@ def explain(routes, *, api_key=None, model=None, urlopen_fn=urlopen):
                 "reasonCodes": [], "source": "verified_template"}
     reasons = supported_reasons(routes)
     fallback = deterministic(routes, reasons)
-    api_key = api_key or os.getenv("OPENAI_API_KEY")
-    model = model or os.getenv("VOLTPATH_LLM_MODEL")
-    if not api_key or not model:
+    local_config = dotenv_values(PROJECT_ENV) if PROJECT_ENV.is_file() else {}
+    api_key = api_key if api_key is not None else (os.getenv("GEMINI_API_KEY") or local_config.get("GEMINI_API_KEY"))
+    model = model or os.getenv("VOLTPATH_GEMINI_MODEL") or local_config.get("VOLTPATH_GEMINI_MODEL") or DEFAULT_GEMINI_MODEL
+    if not api_key or not re.fullmatch(r"[A-Za-z0-9._-]+", model):
         return fallback
-    # Only reason codes and route IDs leave the application. No detailed route,
-    # location, battery or user data is sent to the language model.
-    schema = {"type": "object", "properties": {
-        "route_id": {"type": "string", "enum": [routes[0]["id"]]},
-        "reason_codes": {"type": "array", "items": {"type": "string", "enum": reasons},
+    # Only supported reason codes leave the application. Route IDs include city
+    # names, so no route ID, location, battery or user value is sent to Gemini.
+    schema = {"type": "OBJECT", "properties": {
+        "reason_codes": {"type": "ARRAY", "items": {"type": "STRING", "enum": reasons},
                          "minItems": 1, "maxItems": 2}},
-        "required": ["route_id", "reason_codes"], "additionalProperties": False}
-    body = {"model": model, "store": False, "max_output_tokens": 120,
-            "instructions": "Select one or two supported reasons for the chosen route. Return JSON only. Do not change the route ID.",
-            "input": json.dumps({"chosen_route_id": routes[0]["id"], "supported_reason_codes": reasons}),
-            "text": {"format": {"type": "json_schema", "name": "route_explanation",
-                                "strict": True, "schema": schema}}}
-    request = Request("https://api.openai.com/v1/responses", data=json.dumps(body).encode(),
-                      headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+        "required": ["reason_codes"]}
+    body = {"contents": [{"role": "user", "parts": [{"text": (
+        "Select one or two supported reasons for the already selected EV route. "
+        "Return only JSON reason_codes. Do not infer any other facts. "
+        f"Supported reason codes: {json.dumps(reasons)}") }]}],
+        "generationConfig": {"responseMimeType": "application/json", "responseSchema": schema,
+                             "maxOutputTokens": 120}}
+    request = Request(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                      data=json.dumps(body).encode(),
+                      headers={"x-goog-api-key": api_key, "Content-Type": "application/json"},
                       method="POST")
     try:
         with urlopen_fn(request, timeout=8) as response:
             payload = json.load(response)
-        text = next(block["text"] for item in payload.get("output", [])
-                    if item.get("type") == "message" for block in item.get("content", [])
-                    if block.get("type") == "output_text")
+        candidate = payload["candidates"][0]
+        if candidate.get("finishReason") != "STOP":
+            return fallback
+        text = next(part["text"] for part in candidate["content"]["parts"] if "text" in part)
         choice = json.loads(text)
         codes = choice["reason_codes"]
-        if (choice["route_id"] != routes[0]["id"] or not 1 <= len(codes) <= 2
-                or any(code not in reasons for code in codes)):
+        if (not isinstance(codes, list) or not 1 <= len(codes) <= 2
+                or len(set(codes)) != len(codes) or any(code not in reasons for code in codes)):
             return fallback
-    except (OSError, ValueError, KeyError, StopIteration, TypeError):
+    except (OSError, ValueError, KeyError, IndexError, StopIteration, TypeError):
         return fallback
     result = deterministic(routes, codes)
-    result["source"] = "llm_selected_verified_reasons"
+    result["source"] = "gemini_selected_verified_reasons"
     return result

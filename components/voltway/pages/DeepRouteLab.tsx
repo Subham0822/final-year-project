@@ -107,7 +107,7 @@ export const DeepRouteLab = () => {
       <h2>{result.bestRoute ? `Selected: ${result.bestRoute.label}` : 'No feasible route'}</h2>
       {result.explanation && <p>{result.explanation.summary}</p>}
       {result.reason && <p>{result.reason}</p>}
-      <p className="vr-evidence">{result.model || 'GNN + GRU'} · frozen corridor research · synthetic training outcomes · {result.explanation?.source === 'verified_template' ? 'local explanation' : 'model explanation'}</p>
+      <p className="vr-evidence">{result.model || 'GNN + GRU'} · frozen corridor research · synthetic training outcomes · {result.explanation?.source === 'gemini_selected_verified_reasons' ? 'Gemini-assisted explanation' : 'local explanation'}</p>
       <h2>All feasible route plans ({result.routes.length})</h2>
       <div className="vr-route-grid">{result.routes.map(route => <article className="vr-route" key={route.id}>
         <h3>{route.id === result.bestRoute?.id ? 'Best route · ' : ''}{route.label}</h3>

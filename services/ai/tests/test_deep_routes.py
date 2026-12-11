@@ -1,4 +1,5 @@
 import json
+import importlib
 from pathlib import Path
 
 from services.ai.deep_routes.data import ROOT, graph, paths, weather_history
@@ -38,11 +39,13 @@ def test_two_stage_inference_lists_feasible_alternatives():
     assert result["explanation"]["routeId"] == result["bestRoute"]["id"]
 
 
-def test_explanation_falls_back_when_llm_changes_selected_route():
+def test_gemini_explanation_uses_only_verified_reasons():
     routes = [{"id": "selected", "distanceKm": 9, "predictedDriveMinutes": 10,
                "predictedEnergyKwh": 2, "chargingStops": []},
               {"id": "other", "distanceKm": 11, "predictedDriveMinutes": 12,
                "predictedEnergyKwh": 3, "chargingStops": [1]}]
+
+    requests = []
 
     class Response:
         def __enter__(self):
@@ -52,12 +55,65 @@ def test_explanation_falls_back_when_llm_changes_selected_route():
             pass
 
         def read(self, *_):
-            return json.dumps({"output": [{"type": "message", "content": [{"type": "output_text",
-                "text": json.dumps({"route_id": "other", "reason_codes": ["shortest_distance"]})}]}]}).encode()
+            return json.dumps({"candidates": [{"finishReason": "STOP", "content": {"parts":
+                [{"text": json.dumps({"reason_codes": ["shortest_distance"]})}]}}]}).encode()
+
+    def open_gemini(request, **_kwargs):
+        requests.append(request)
+        return Response()
+
+    result = explain(routes, api_key="test", model="gemini-3.5-flash-lite", urlopen_fn=open_gemini)
+    assert result["routeId"] == "selected"
+    assert result["source"] == "gemini_selected_verified_reasons"
+    assert result["reasonCodes"] == ["shortest_distance"]
+    assert "shortest distance" in result["summary"]
+    assert requests[0].full_url.endswith("/models/gemini-3.5-flash-lite:generateContent")
+    assert requests[0].headers["X-goog-api-key"] == "test"
+    assert '"selected"' not in requests[0].data.decode()
+
+
+def test_gemini_explanation_falls_back_on_unsupported_reason():
+    routes = [{"id": "selected", "distanceKm": 9, "predictedDriveMinutes": 10,
+               "predictedEnergyKwh": 2, "chargingStops": []},
+              {"id": "other", "distanceKm": 11, "predictedDriveMinutes": 12,
+               "predictedEnergyKwh": 3, "chargingStops": [1]}]
+
+    class Response:
+        def __enter__(self): return self
+        def __exit__(self, *_): return False
+        def read(self, *_):
+            return json.dumps({"candidates": [{"finishReason": "STOP", "content": {"parts":
+                [{"text": json.dumps({"reason_codes": ["lowest_cost"]})}]}}]}).encode()
 
     result = explain(routes, api_key="test", model="test", urlopen_fn=lambda *_args, **_kwargs: Response())
     assert result["routeId"] == "selected"
     assert result["source"] == "verified_template"
+
+
+def test_gemini_key_can_load_from_project_env(tmp_path, monkeypatch):
+    module = importlib.import_module("services.ai.deep_routes.explain")
+    project_env = tmp_path / ".env"
+    project_env.write_text("GEMINI_API_KEY=local-test-key\n")
+    monkeypatch.setattr(module, "PROJECT_ENV", project_env)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    routes = [{"id": "selected", "distanceKm": 9, "predictedDriveMinutes": 10,
+               "predictedEnergyKwh": 2, "chargingStops": []}]
+
+    class Response:
+        def __enter__(self): return self
+        def __exit__(self, *_): return False
+        def read(self, *_):
+            return json.dumps({"candidates": [{"finishReason": "STOP", "content": {"parts":
+                [{"text": json.dumps({"reason_codes": ["shortest_distance"]})}]}}]}).encode()
+
+    seen = []
+    def open_gemini(request, **_kwargs):
+        seen.append(request.headers["X-goog-api-key"])
+        return Response()
+
+    result = module.explain(routes, urlopen_fn=open_gemini)
+    assert seen == ["local-test-key"]
+    assert result["source"] == "gemini_selected_verified_reasons"
 
 
 def test_scoped_research_api_and_input_validation():

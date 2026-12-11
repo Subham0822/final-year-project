@@ -40,12 +40,16 @@ endpoint; the image has not been built in this change.
 The GNN estimates edge outcomes and guides the
 search; it does not invent a road graph or generate arbitrary roads.
 
-The explanation stage can ask an LLM to choose among verified factual reason
-codes if `OPENAI_API_KEY` and `VOLTPATH_LLM_MODEL` are supplied to the process.
-It never sends the person's locations or battery status to the LLM, and it
-falls back to a verified local summary. An LLM cannot change the selected
-route. The user declined an API key, so the lab uses the verified local
-explanation; no live LLM request was made in this run.
+The explanation stage can ask Gemini to choose among verified factual reason
+codes if `GEMINI_API_KEY` is supplied to the routing process. The default
+model is `gemini-3.5-flash-lite`, configurable through
+`VOLTPATH_GEMINI_MODEL`. Only the supported reason codes leave the app; no
+route ID, location, battery status or trip values are sent. The server formats
+the final sentence from verified facts and falls back to the same local
+summary when Gemini is unavailable. Gemini cannot change the selected route.
+The [free tier](https://aistudio.google.com/docs/pricing) has usage limits,
+and Google says free-tier content may be used to improve its products. No live
+Gemini request was made in this release.
 
 ## Public input versus generated target
 

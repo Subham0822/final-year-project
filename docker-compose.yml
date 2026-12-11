@@ -60,6 +60,8 @@ services:
       OSRM_DATA_VERSION: ${OSRM_DATA_VERSION:-}
       MAPBOX_ACCESS_TOKEN: ${MAPBOX_ACCESS_TOKEN:-}
       MAPBOX_TIMEOUT_SECONDS: ${MAPBOX_TIMEOUT_SECONDS:-5.0}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      VOLTPATH_GEMINI_MODEL: ${VOLTPATH_GEMINI_MODEL:-gemini-3.5-flash-lite}
     depends_on:
       - data-service
       - forecasting-service
