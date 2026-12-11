@@ -18,6 +18,11 @@ FALLBACK_EXPLANATION = (
 MAX_ROAD_CHECKS = 36
 MAX_STOPS = 18
 MAX_EXPANSIONS = 128
+# Match the selector's input bound; stop search before evaluating further routes,
+# never truncate or pre-rank feasible candidates handed to the LSTM.
+MAX_MODEL_CANDIDATES = 64
+MAX_GRAPH_STATIONS = 8
+MAX_GRAPH_NEIGHBORS = 3
 CHARGING_TIME_FACTOR = 1.12
 
 
@@ -505,6 +510,61 @@ def estimated_hops(stations, destination, range_km):
     return hops
 
 
+def candidate_road_graph(origin, destination, catalog, resolve_road, hour, deadline):
+    """Discover a bounded directed provider graph without energy/SOC predictions.
+
+    Breadth-first discovery leaves road-check budget for downstream chargers.
+    Geographic neighbor pruning is a search bound, never a feasibility test.
+    """
+    def node(point):
+        return (point["lat"], point["lng"])
+
+    roads, adjacency = {}, {}
+    frontier = [origin]
+    discovered = {node(origin)}
+    limited = False
+    # Spread a large catalog across the whole corridor; nearest-only discovery
+    # otherwise spends the entire provider budget in the departure city.
+    pool = catalog
+    if len(catalog) > MAX_GRAPH_STATIONS:
+        selected = {}
+        for index in range(MAX_GRAPH_STATIONS):
+            fraction = index / MAX_GRAPH_STATIONS
+            anchor = {key: origin[key] + fraction * (destination[key] - origin[key]) for key in ("lat", "lng")}
+            station = min(catalog, key=lambda s: (
+                haversine_distance_km(anchor, s["coordinates"]), s["id"]))
+            selected[station["id"]] = station
+        pool = list(selected.values())
+        limited = True
+    neighbor_limit = MAX_GRAPH_NEIGHBORS if len(pool) > MAX_GRAPH_NEIGHBORS + 1 else MAX_GRAPH_NEIGHBORS + 1
+    for point in frontier:
+        remaining = haversine_distance_km(point, destination)
+        neighbors = [s for s in pool if node(s["coordinates"]) not in {node(point), node(destination), node(origin)}]
+        neighbors.sort(key=lambda s: (
+            haversine_distance_km(point, s["coordinates"]) + 3 * max(
+                0, haversine_distance_km(s["coordinates"], destination) - remaining), s["id"]))
+        limited |= len(neighbors) > neighbor_limit
+        targets = [None, *neighbors[:neighbor_limit]]
+        adjacency[node(point)] = []
+        for target in targets:
+            if len(roads) >= MAX_ROAD_CHECKS or monotonic() >= deadline:
+                return roads, adjacency, True
+            end = target["coordinates"] if target else destination
+            if node(point) == node(end):
+                continue
+            key = (*node(point), *node(end))
+            if key not in roads:
+                roads[key] = resolve_road(point, end, hour)
+            leg = roads[key]
+            if leg is None or leg["source"] not in ROAD_PROVIDERS:
+                continue
+            adjacency[node(point)].append(target)
+            if target and node(end) not in discovered:
+                discovered.add(node(end))
+                frontier.append(end)
+    return roads, adjacency, limited
+
+
 def recommend_route(
     request: TripRequest, stations: list[dict], forecast_resolver: Callable | None = None,
     *, evaluate_simulation: Callable | None = None, road_resolver: Callable | None = None,
@@ -524,27 +584,48 @@ def recommend_route(
     nearest = math.inf
     gap = {}
     resolve_road = road_resolver or route_segment
+    adjacency = {}
 
     def road(a, b):
         key = (a["lat"], a["lng"], b["lat"], b["lng"])
+        if models is not None:
+            return roads.get(key)
         if key not in roads:
-            leg = resolve_road(a, b, departure.hour)
-            if models is not None and leg is not None and leg["source"] in ROAD_PROVIDERS:
-                prediction = models.predict_leg(a, b, leg)
+            roads[key] = resolve_road(a, b, departure.hour)
+        return roads[key]
+
+    if models is not None:
+        roads, adjacency, limited = candidate_road_graph(
+            origin, destination, catalog, resolve_road, departure.hour, deadline)
+        keys = [key for key, leg in roads.items() if leg is not None and leg["source"] in ROAD_PROVIDERS]
+        if keys:
+            predictions = models.predict_roads([
+                ({"lat": key[0], "lng": key[1]}, {"lat": key[2], "lng": key[3]}, roads[key])
+                for key in keys])
+            if not isinstance(predictions, list) or len(predictions) != len(keys):
+                raise ValueError("GNN returned invalid road graph outcomes")
+            for key, prediction in zip(keys, predictions, strict=True):
+                leg = roads[key]
+                if not isinstance(prediction, dict):
+                    raise ValueError("GNN returned invalid road outcomes")
                 minutes, energy = prediction["durationMinutes"], prediction["energyKwh"]
                 if prediction.get("source") != "gnn_synthetic" or any(
                     type(value) not in (int, float) or not math.isfinite(value) or value <= 0
                     for value in (minutes, energy)
                 ):
                     raise ValueError("GNN returned invalid road outcomes")
-                leg = dict(leg, durationMinutes=minutes, modelEnergyKwh=energy,
+                roads[key] = dict(leg, durationMinutes=minutes, modelEnergyKwh=energy,
                            energySource=prediction["source"], modelPrediction=prediction)
-            roads[key] = leg
-        return roads[key]
 
     # A frozen preview can contain several legs. Only resolved edges may enter the search.
-    direct = reference_preview or road(origin, destination) or heuristic_segment(origin, destination, departure.hour)
-    hops = estimated_hops(catalog, destination, usable_range_km(request, 100 - request.reserveSoc))
+    if models is not None:
+        direct = road(origin, destination)
+        if direct is None or direct["source"] not in ROAD_PROVIDERS:
+            direct = dict(distanceKm=haversine_distance_km(origin, destination), source="unavailable")
+        hops = {}
+    else:
+        direct = reference_preview or road(origin, destination) or heuristic_segment(origin, destination, departure.hour)
+        hops = estimated_hops(catalog, destination, usable_range_km(request, 100 - request.reserveSoc))
 
     def record_gap(point, target, code, detail):
         nonlocal nearest, gap
@@ -556,12 +637,12 @@ def recommend_route(
     def explore(point, station, arrival_soc, elapsed, forecast, stops, legs):
         nonlocal expansions, limited
         expansions += 1
-        usable = usable_range_km(request, (100 if station else arrival_soc) - request.reserveSoc)
+        usable = usable_range_km(request, (100 if station else arrival_soc) - request.reserveSoc) if models is None else 0
         visited = {s["station"]["id"] for s in stops}
         if station:
             visited.add(station["id"])
         choices = []
-        for item in catalog:
+        for item in (catalog if models is None else []):
             if item["id"] in visited or len(visited) >= MAX_STOPS:
                 continue
             coords = item["coordinates"]
@@ -574,11 +655,19 @@ def recommend_route(
         targets = [None] if (road_resolver is not None or not station
                              or haversine_distance_km(point, destination) <= usable) else []
         targets.extend(item for _, _, item in choices)
+        if models is not None:
+            targets = [target for target in adjacency.get((point["lat"], point["lng"]), [])
+                       if target is None or (target["id"] not in visited and len(visited) < MAX_STOPS)]
         record_gap(point, destination, "coverage_gap", "No reachable compatible charger chain was verified from this point.")
+        if models is not None and not adjacency.get((point["lat"], point["lng"])):
+            record_gap(point, destination, "provider_unavailable", "Road provider could not verify outgoing candidate roads.")
         for target in targets:
             if models is None and len(candidates) >= 4:
                 return
-            if len(roads) >= MAX_ROAD_CHECKS or expansions >= MAX_EXPANSIONS or monotonic() >= deadline:
+            if models is not None and len(candidates) >= MAX_MODEL_CANDIDATES:
+                limited = True
+                return
+            if (models is None and len(roads) >= MAX_ROAD_CHECKS) or expansions >= MAX_EXPANSIONS or monotonic() >= deadline:
                 limited = True
                 return
             end = target["coordinates"] if target else destination
@@ -688,7 +777,7 @@ def recommend_route(
                 if None not in raw_minutes:
                     candidate["providerDriveMinutes"] = sum(raw_minutes)
                 candidates.append(candidate)
-                if station:
+                if station and models is None:
                     return  # Extending this successful branch adds a redundant stop.
 
     explore(origin, None, request.startingSoc, 0, None, [], [])
@@ -701,6 +790,10 @@ def recommend_route(
             "planningMode": request.planningMode, "routeSource": direct["source"],
             "prediction": {"basis": "gnn_lstm", "status": "no_feasible_candidates",
                            "syntheticLabels": True},
+            "candidateSearch": {"limitReached": limited, "roadChecks": len(roads),
+                                "expansions": expansions, "returned": 0,
+                                "candidateLimit": MAX_MODEL_CANDIDATES,
+                                "stationPoolLimit": MAX_GRAPH_STATIONS},
         }
     if not candidates:
         if limited:
@@ -732,7 +825,9 @@ def recommend_route(
     if models is not None:
         result["optimization"]["strategy"] = "gnn-lstm"
         result["candidateSearch"] = {"limitReached": limited, "roadChecks": len(roads),
-                                     "expansions": expansions, "returned": len(candidates)}
+                                     "expansions": expansions, "returned": len(candidates),
+                                     "candidateLimit": MAX_MODEL_CANDIDATES,
+                                     "stationPoolLimit": MAX_GRAPH_STATIONS}
     if prediction is not None:
         result["prediction"] = prediction
     if not result["feasible"]:

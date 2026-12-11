@@ -130,9 +130,9 @@ def test_offline_bengaluru_bhubaneswar_with_explicit_demo(monkeypatch):
     )
     from services.platform.tests.test_neural_planner import Models
     model = Models()
-    model.predict_leg = lambda start, end, leg: dict(
+    model.predict_roads = lambda roads: [dict(
         durationMinutes=leg["durationMinutes"] * 1.05,
-        energyKwh=leg["distanceKm"] * .15, source="gnn_synthetic")
+        energyKwh=leg["distanceKm"] * .15, source="gnn_synthetic") for start, end, leg in roads]
     monkeypatch.setattr(service, "planner_models", lambda _: model)
     with offline_osrm():
         result = service.route_recommend(request)
