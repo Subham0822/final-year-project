@@ -57,6 +57,47 @@ def test_gnn_outcomes_are_used_before_reserve_without_physics(monkeypatch):
     assert result["prediction"]["selectorModel"] == "LSTM"
 
 
+def test_slow_road_discovery_keeps_verified_neural_route(monkeypatch):
+    original_discovery = routing.candidate_road_graph
+    graph_complete = False
+
+    def discover(*args):
+        nonlocal graph_complete
+        graph = original_discovery(*args)
+        graph_complete = True
+        return graph
+
+    monkeypatch.setattr(routing, "candidate_road_graph", discover)
+    monkeypatch.setattr(routing, "monotonic", lambda: 100 if graph_complete else 0)
+    result = routing.recommend_route(trip(), [], road_resolver=road, models=Models())
+    assert result["feasible"] and len(result["routes"]) == 1
+    assert result["bestRoute"]["energyEstimateKwh"]["source"] == "gnn_synthetic"
+
+
+def test_long_trip_verifies_forward_charger_chain_before_deadline(monkeypatch):
+    from services.platform.tests.test_ev_offline_regression import _station
+    stations = [_station(f"corridor-{i}", lat=12 + i, lng=77.6) for i in range(1, 8)]
+    stations += [_station(f"distractor-{i}", lat=30 + i, lng=90) for i in range(2)]
+    checked = []
+
+    def provider(start, end, hour):
+        checked.append((start, end))
+        return road(start, end, hour)
+
+    class ChainModels(Models):
+        def predict_roads(self, roads):
+            return [dict(durationMinutes=43,
+                         energyKwh=18 if end["lat"] - start["lat"] <= 1.1 else 100,
+                         source="gnn_synthetic") for start, end, _ in roads]
+
+    monkeypatch.setattr(routing, "monotonic", lambda: 100 if len(checked) >= 8 else 0)
+    result = routing.recommend_route(
+        trip(origin={"lat": 12, "lng": 77.6}, destination={"lat": 20, "lng": 77.6}),
+        stations, road_resolver=provider, models=ChainModels())
+    assert len(checked) == 8
+    assert result["feasible"] and len(result["bestRoute"]["stops"]) >= 2
+
+
 def test_gnn_infeasible_has_no_old_preview_and_no_selector():
     model = Models(100)
     result = routing.recommend_route(trip(), [], road_resolver=road, models=model)

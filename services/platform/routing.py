@@ -536,6 +536,28 @@ def candidate_road_graph(origin, destination, catalog, resolve_road, hour, deadl
             selected[station["id"]] = station
         pool = list(selected.values())
         limited = True
+        # Verify one forward corridor before spending provider time on detours.
+        # A long trip otherwise exhausts the deadline at its first few nodes.
+        spine = [station for station in pool if
+                 haversine_distance_km(station["coordinates"], origin) > 5 and
+                 haversine_distance_km(station["coordinates"], destination) > 5]
+        point = origin
+        connected = True
+        for target in [*spine, None]:
+            if len(roads) >= MAX_ROAD_CHECKS or monotonic() >= deadline:
+                return roads, adjacency, True
+            end = target["coordinates"] if target else destination
+            key = (*node(point), *node(end))
+            roads[key] = resolve_road(point, end, hour)
+            leg = roads[key]
+            if leg is not None and leg["source"] in ROAD_PROVIDERS:
+                adjacency.setdefault(node(point), []).append(target)
+                if connected and target and node(end) not in discovered:
+                    discovered.add(node(end))
+                    frontier.append(end)
+            else:
+                connected = False
+            point = end
     neighbor_limit = MAX_GRAPH_NEIGHBORS if len(pool) > MAX_GRAPH_NEIGHBORS + 1 else MAX_GRAPH_NEIGHBORS + 1
     for point in frontier:
         remaining = haversine_distance_km(point, destination)
@@ -545,7 +567,7 @@ def candidate_road_graph(origin, destination, catalog, resolve_road, hour, deadl
                 0, haversine_distance_km(s["coordinates"], destination) - remaining), s["id"]))
         limited |= len(neighbors) > neighbor_limit
         targets = [None, *neighbors[:neighbor_limit]]
-        adjacency[node(point)] = []
+        adjacency.setdefault(node(point), [])
         for target in targets:
             if len(roads) >= MAX_ROAD_CHECKS or monotonic() >= deadline:
                 return roads, adjacency, True
@@ -558,7 +580,8 @@ def candidate_road_graph(origin, destination, catalog, resolve_road, hour, deadl
             leg = roads[key]
             if leg is None or leg["source"] not in ROAD_PROVIDERS:
                 continue
-            adjacency[node(point)].append(target)
+            if target not in adjacency[node(point)]:
+                adjacency[node(point)].append(target)
             if target and node(end) not in discovered:
                 discovered.add(node(end))
                 frontier.append(end)
@@ -667,7 +690,10 @@ def recommend_route(
             if models is not None and len(candidates) >= MAX_MODEL_CANDIDATES:
                 limited = True
                 return
-            if (models is None and len(roads) >= MAX_ROAD_CHECKS) or expansions >= MAX_EXPANSIONS or monotonic() >= deadline:
+            # Neural planning resolves every provider road before exploration.
+            # Once the graph is frozen, this search makes no network calls, so
+            # a slow provider must not discard already verified routes.
+            if (models is None and len(roads) >= MAX_ROAD_CHECKS) or expansions >= MAX_EXPANSIONS or (models is None and monotonic() >= deadline):
                 limited = True
                 return
             end = target["coordinates"] if target else destination

@@ -55,15 +55,25 @@ interface TripContextType {
 
 const TripContext = createContext<TripContextType | undefined>(undefined);
 
+function sessionValue(key: string): string | null {
+  try { return sessionStorage.getItem(key); }
+  catch { return null; }
+}
+
+function saveSessionValue(key: string, value: string): void {
+  try { sessionStorage.setItem(key, value); }
+  catch { /* Storage may be full or disabled; trip state remains in memory. */ }
+}
+
 export const TripProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [origin, setOriginState] = useState<string>(() =>
-    sessionStorage.getItem('v_origin') || ''
+    sessionValue('v_origin') || ''
   );
   const [destination, setDestinationState] = useState<string>(() =>
-    sessionStorage.getItem('v_destination') || ''
+    sessionValue('v_destination') || ''
   );
-  const [departure, setDeparture] = useState(() => sessionStorage.getItem('v_departure') || currentIndiaDateTime());
-  const [plannedDeparture, setPlannedDeparture] = useState(() => sessionStorage.getItem('v_plannedDeparture'));
+  const [departure, setDeparture] = useState(() => sessionValue('v_departure') || currentIndiaDateTime());
+  const [plannedDeparture, setPlannedDeparture] = useState<string | null>(null);
 
   const setOrigin = useCallback((next: string) => {
     setOriginState(next);
@@ -74,7 +84,7 @@ export const TripProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setDestinationState((current) => (next === origin ? current : next));
   }, [origin]);
   const [vehicle, setVehicle] = useState<AppVehicle>(() => {
-    const saved = sessionStorage.getItem('v_vehicle');
+    const saved = sessionValue('v_vehicle');
     let currentSoC = 90;
     try {
       const stored = saved ? JSON.parse(saved) : null;
@@ -82,34 +92,33 @@ export const TripProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } catch { /* Ignore stale or invalid session data. */ }
     return { ...GENERIC_VEHICLE, currentSoC };
   });
-  const [routes, setRoutes] = useState<Route[]>(() => {
-    const saved = sessionStorage.getItem('v_routes_gnn_lstm_v1');
-    return saved ? JSON.parse(saved) : [];
-  });
-  const [selectedRouteId, setSelectedRouteId] = useState<string | null>(() => sessionStorage.getItem('v_selectedRouteId_gnn_lstm_v1'));
-  const [recommendationId, setRecommendationId] = useState<string | null>(() => sessionStorage.getItem('v_recommendationId_gnn_lstm_v1'));
-  const [routeExplanation, setRouteExplanation] = useState<RouteExplanation | null>(() => {
-    try { return JSON.parse(sessionStorage.getItem('v_routeExplanation_gnn_lstm_v1') || 'null'); }
-    catch { return null; }
-  });
+  const [routes, setRoutes] = useState<Route[]>([]);
+  const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
+  const [recommendationId, setRecommendationId] = useState<string | null>(null);
+  const [routeExplanation, setRouteExplanation] = useState<RouteExplanation | null>(null);
   const [stations, setStations] = useState<Station[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [loadingMessage, setLoadingMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [hasSearched, setHasSearched] = useState(() => sessionStorage.getItem('v_hasSearched') === 'true');
+  const [hasSearched, setHasSearched] = useState(false);
 
   useEffect(() => {
-    sessionStorage.setItem('v_origin', origin);
-    sessionStorage.setItem('v_destination', destination);
-    sessionStorage.setItem('v_departure', departure);
-    sessionStorage.setItem('v_plannedDeparture', plannedDeparture || '');
-    sessionStorage.setItem('v_vehicle', JSON.stringify(vehicle));
-    sessionStorage.setItem('v_routes_gnn_lstm_v1', JSON.stringify(routes));
-    sessionStorage.setItem('v_selectedRouteId_gnn_lstm_v1', selectedRouteId || '');
-    sessionStorage.setItem('v_recommendationId_gnn_lstm_v1', recommendationId || '');
-    sessionStorage.setItem('v_routeExplanation_gnn_lstm_v1', JSON.stringify(routeExplanation));
-    sessionStorage.setItem('v_hasSearched', String(hasSearched));
-  }, [origin, destination, departure, plannedDeparture, vehicle, routes, selectedRouteId, recommendationId, routeExplanation, hasSearched]);
+    // Older builds stored full road geometries and explanations here. Discard
+    // them once so they cannot keep the site's storage quota exhausted.
+    for (const key of ['v_routes_gnn_lstm_v1', 'v_selectedRouteId_gnn_lstm_v1',
+      'v_recommendationId_gnn_lstm_v1', 'v_routeExplanation_gnn_lstm_v1',
+      'v_plannedDeparture', 'v_hasSearched']) {
+      try { sessionStorage.removeItem(key); }
+      catch { /* Browsers may disable storage entirely. */ }
+    }
+  }, []);
+
+  useEffect(() => {
+    saveSessionValue('v_origin', origin);
+    saveSessionValue('v_destination', destination);
+    saveSessionValue('v_departure', departure);
+    saveSessionValue('v_vehicle', JSON.stringify(vehicle));
+  }, [origin, destination, departure, vehicle]);
 
   useEffect(() => {
     api.getStations()
