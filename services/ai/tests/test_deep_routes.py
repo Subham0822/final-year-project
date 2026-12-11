@@ -39,11 +39,26 @@ def test_two_stage_inference_lists_feasible_alternatives():
     assert result["explanation"]["routeId"] == result["bestRoute"]["id"]
 
 
-def test_gemini_explanation_uses_only_verified_reasons():
-    routes = [{"id": "selected", "distanceKm": 9, "predictedDriveMinutes": 10,
-               "predictedEnergyKwh": 2, "chargingStops": []},
-              {"id": "other", "distanceKm": 11, "predictedDriveMinutes": 12,
-               "predictedEnergyKwh": 3, "chargingStops": [1]}]
+def _explanation_routes():
+    return [{"id": "selected", "label": "Path 1", "waypoints": ["A", "B"],
+             "distanceKm": 9, "predictedDriveMinutes": 10, "predictedEnergyKwh": 2,
+             "modeledWaitMinutes": 4, "modeledChargingCostInr": 80,
+             "modeledTotalMinutes": 20, "chargingStops": [], "chargeTargetSoc": 80,
+             "selectorScore": 0.9},
+            {"id": "other", "label": "Path 2", "waypoints": ["A", "C", "B"],
+             "distanceKm": 11, "predictedDriveMinutes": 12, "predictedEnergyKwh": 3,
+             "modeledWaitMinutes": 2, "modeledChargingCostInr": 60,
+             "modeledTotalMinutes": 25, "chargingStops": [1], "chargeTargetSoc": 65,
+             "selectorScore": 0.5},
+            {"id": "third", "label": "Path 3", "waypoints": ["A", "D", "B"],
+             "distanceKm": 13, "predictedDriveMinutes": 14, "predictedEnergyKwh": 4,
+             "modeledWaitMinutes": 6, "modeledChargingCostInr": 90,
+             "modeledTotalMinutes": 30, "chargingStops": [1, 2], "chargeTargetSoc": 95,
+             "selectorScore": 0.2}]
+
+
+def test_gemini_explanation_compares_all_routes_and_writes_prose():
+    routes = _explanation_routes()
 
     requests = []
 
@@ -56,7 +71,7 @@ def test_gemini_explanation_uses_only_verified_reasons():
 
         def read(self, *_):
             return json.dumps({"candidates": [{"finishReason": "STOP", "content": {"parts":
-                [{"text": json.dumps({"reason_codes": ["shortest_distance"]})}]}}]}).encode()
+                [{"text": json.dumps({"fact_ids": ["r2_total_minutes_lower", "r2_charging_cost_inr_higher"]})}]}}]}).encode()
 
     def open_gemini(request, **_kwargs):
         requests.append(request)
@@ -64,30 +79,55 @@ def test_gemini_explanation_uses_only_verified_reasons():
 
     result = explain(routes, api_key="test", model="gemini-3.5-flash-lite", urlopen_fn=open_gemini)
     assert result["routeId"] == "selected"
-    assert result["source"] == "gemini_selected_verified_reasons"
-    assert result["reasonCodes"] == ["shortest_distance"]
-    assert "shortest distance" in result["summary"]
+    assert result["source"] == "gemini_route_comparison"
+    assert "Route 2" in result["summary"] and "higher synthetic charging cost" in result["summary"]
+    assert result["comparisons"][0]["metric"] == "total_minutes"
     assert requests[0].full_url.endswith("/models/gemini-3.5-flash-lite:generateContent")
     assert requests[0].headers["X-goog-api-key"] == "test"
-    assert '"selected"' not in requests[0].data.decode()
+    sent = json.loads(requests[0].data)
+    prompt = sent["contents"][0]["parts"][0]["text"]
+    assert all(f'"route_rank":{rank}' in prompt for rank in (1, 2, 3))
+    assert '"charging_cost_inr":80' in prompt and '"charging_cost_inr":60' in prompt
 
 
-def test_gemini_explanation_falls_back_on_unsupported_reason():
-    routes = [{"id": "selected", "distanceKm": 9, "predictedDriveMinutes": 10,
-               "predictedEnergyKwh": 2, "chargingStops": []},
-              {"id": "other", "distanceKm": 11, "predictedDriveMinutes": 12,
-               "predictedEnergyKwh": 3, "chargingStops": [1]}]
+def test_gemini_explanation_falls_back_on_false_comparison():
+    routes = _explanation_routes()
 
     class Response:
         def __enter__(self): return self
         def __exit__(self, *_): return False
         def read(self, *_):
             return json.dumps({"candidates": [{"finishReason": "STOP", "content": {"parts":
-                [{"text": json.dumps({"reason_codes": ["lowest_cost"]})}]}}]}).encode()
+                [{"text": json.dumps({"fact_ids": ["r2_charging_cost_inr_lower"]})}]}}]}).encode()
 
     result = explain(routes, api_key="test", model="test", urlopen_fn=lambda *_args, **_kwargs: Response())
     assert result["routeId"] == "selected"
-    assert result["source"] == "verified_template"
+    assert result["source"] == "verified_local_comparison"
+    assert "Compared with Path 2" in result["summary"]
+
+
+def test_gemini_explanation_retries_a_temporary_google_error():
+    from urllib.error import HTTPError
+
+    attempts = []
+
+    class Response:
+        def __enter__(self): return self
+        def __exit__(self, *_): return False
+        def read(self, *_):
+            return json.dumps({"candidates": [{"finishReason": "STOP", "content": {"parts":
+                [{"text": json.dumps({"fact_ids": ["r2_total_minutes_lower"]})}]}}]}).encode()
+
+    def open_gemini(request, **_kwargs):
+        attempts.append(request)
+        if len(attempts) == 1:
+            raise HTTPError(request.full_url, 503, "Service Unavailable", {}, None)
+        return Response()
+
+    result = explain(_explanation_routes(), api_key="test", model="test", urlopen_fn=open_gemini)
+    assert len(attempts) == 2
+    assert result["source"] == "gemini_route_comparison"
+    assert "lower estimated total time" in result["summary"]
 
 
 def test_gemini_key_can_load_from_project_env(tmp_path, monkeypatch):
@@ -96,15 +136,14 @@ def test_gemini_key_can_load_from_project_env(tmp_path, monkeypatch):
     project_env.write_text("GEMINI_API_KEY=local-test-key\n")
     monkeypatch.setattr(module, "PROJECT_ENV", project_env)
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
-    routes = [{"id": "selected", "distanceKm": 9, "predictedDriveMinutes": 10,
-               "predictedEnergyKwh": 2, "chargingStops": []}]
+    routes = _explanation_routes()
 
     class Response:
         def __enter__(self): return self
         def __exit__(self, *_): return False
         def read(self, *_):
             return json.dumps({"candidates": [{"finishReason": "STOP", "content": {"parts":
-                [{"text": json.dumps({"reason_codes": ["shortest_distance"]})}]}}]}).encode()
+                [{"text": json.dumps({"fact_ids": ["r2_total_minutes_lower", "r2_charging_cost_inr_higher"]})}]}}]}).encode()
 
     seen = []
     def open_gemini(request, **_kwargs):
@@ -113,7 +152,7 @@ def test_gemini_key_can_load_from_project_env(tmp_path, monkeypatch):
 
     result = module.explain(routes, urlopen_fn=open_gemini)
     assert seen == ["local-test-key"]
-    assert result["source"] == "gemini_selected_verified_reasons"
+    assert result["source"] == "gemini_route_comparison"
 
 
 def test_scoped_research_api_and_input_validation():

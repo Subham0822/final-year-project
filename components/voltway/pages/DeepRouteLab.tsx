@@ -108,13 +108,13 @@ export const DeepRouteLab = () => {
       {result.explanation && <div className="vr-explanation" aria-label="Why this route was selected">
         <h3>Why this route?</h3>
         <p>{result.explanation.summary}</p>
-        <small>{result.explanation.source === 'gemini_selected_verified_reasons' ? 'Gemini chose a verified reason from the route results.' : 'Explanation generated locally from verified route results.'}</small>
+        <small>{result.explanation.source === 'gemini_route_comparison' ? 'Gemini reviewed all feasible plans; the app checked each comparison against the route data.' : 'Route comparison generated locally from the feasible plans.'}</small>
       </div>}
       {result.reason && <p>{result.reason}</p>}
-      <p className="vr-evidence">{result.model || 'GNN + GRU'} · synthetic training outcomes · {result.explanation?.source === 'gemini_selected_verified_reasons' ? 'Gemini-assisted explanation' : 'local explanation'}</p>
+      <p className="vr-evidence">{result.model || 'GNN + GRU'} · synthetic training outcomes · {result.explanation?.source === 'gemini_route_comparison' ? 'Gemini route comparison' : 'local route comparison'}</p>
       <h2>All feasible route plans ({result.routes.length})</h2>
-      <div className="vr-route-grid">{result.routes.map(route => <article className="vr-route" key={route.id}>
-        <h3>{route.id === result.bestRoute?.id ? 'Best route · ' : ''}{route.label}</h3>
+      <div className="vr-route-grid">{result.routes.map((route, index) => <article className="vr-route" key={route.id}>
+        <h3>Route {index + 1}{route.id === result.bestRoute?.id ? ' · Best route' : ''} · {route.label}</h3>
         <p>{route.distanceKm} km · {Math.round(route.modeledTotalMinutes)} min total · {route.predictedEnergyKwh} kWh</p>
         <p>{Math.round(route.predictedDriveMinutes)} min driving · {Math.round(route.modeledWaitMinutes)} min synthetic wait · ₹{Math.round(route.modeledChargingCostInr)} synthetic charging cost</p>
         <p>Charge to {route.chargeTargetSoc}% · {route.chargingStops.length} {route.chargingStops.length === 1 ? 'stop' : 'stops'}</p>

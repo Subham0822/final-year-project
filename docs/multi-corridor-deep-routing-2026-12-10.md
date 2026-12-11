@@ -7,8 +7,10 @@ starting charge to the new multi-corridor GNN and attention LSTM. Its previous
 Bengaluru → Bhubaneswar research route still uses the original one-corridor
 GNN and GRU. The deep route page shows every feasible road/charging plan,
 the selected plan, expected time, energy, modeled wait/cost and a grounded
-explanation. With `GEMINI_API_KEY`, Gemini chooses from verified reason codes;
-otherwise a local summary is used. It obtains a departure-hour Open-Meteo forecast when one
+explanation. With `GEMINI_API_KEY`, Gemini receives every feasible plan's route
+metrics and chooses comparisons that explain the selected plan's visible advantages and tradeoffs.
+The selected plan stays fixed and comparison claims are checked against the
+numbers before the app displays them in plain language; otherwise a local comparison is used. It obtains a departure-hour Open-Meteo forecast when one
 is available. The old automatic linear simulation bundle is off by default;
 other city pairs still use the road-provider/battery-physics planner.
 

@@ -40,13 +40,15 @@ endpoint; the image has not been built in this change.
 The GNN estimates edge outcomes and guides the
 search; it does not invent a road graph or generate arbitrary roads.
 
-The explanation stage can ask Gemini to choose among verified factual reason
-codes if `GEMINI_API_KEY` is supplied to the routing process. The default
-model is `gemini-3.5-flash-lite`, configurable through
-`VOLTPATH_GEMINI_MODEL`. Only the supported reason codes leave the app; no
-route ID, location, battery status or trip values are sent. The server formats
-the final sentence from verified facts and falls back to the same local
-summary when Gemini is unavailable. Gemini cannot change the selected route.
+The explanation stage sends all feasible plans' displayed route metrics,
+ranked route labels, waypoints and charging targets to Gemini when
+`GEMINI_API_KEY` is supplied to the routing process. The default model is
+`gemini-3.5-flash-lite`, configurable through `VOLTPATH_GEMINI_MODEL`.
+Gemini chooses up to three comparisons of the selected plan with alternatives
+from checked numeric facts. The server verifies the returned fact IDs and
+formats the chosen comparisons in plain language. A local comparison appears
+when Gemini is unavailable or returns an invalid response. The LLM cannot
+change the selected route. Route facts are sent to Google for this feature.
 The [free tier](https://aistudio.google.com/docs/pricing) has usage limits,
 and Google says free-tier content may be used to improve its products. A live
 request with the first supplied key on 11 December 2026 returned HTTP 403
@@ -54,8 +56,8 @@ request with the first supplied key on 11 December 2026 returned HTTP 403
 returned 403; Google reported that its project was suspended. A third key
 passed the model-list check and a live Bengaluru → Chennai request: the route
 model returned six feasible plans, and Gemini selected the verified
-`lowest_drive_time` reason for the already chosen plan. The server then
-formatted the grounded summary. The key was used only for this check and was
+`lowest_drive_time` reason under the earlier reason-code implementation.
+The key was used only for that check and was
 not saved in the project files. For future app runs, an active project key must
 be configured in the routing-service environment or local `.env` file; see
 [Google's key guidance](https://aistudio.google.com/docs/api-key).
@@ -132,8 +134,8 @@ modifies the live route service or UI.
 - Obtain real trip/charger outcomes where possible, or keep synthetic labels
   explicit. Compare route regret and battery reserve misses against the live
   ranking rule before replacing it.
-- Configure an LLM model and API key for actual LLM-generated explanations;
-  validate its outputs in the app and use the local explanation on failures.
+- Expand the route-comparison explanation to normal planner routes once those
+  routes share the same verified metric contract.
 
 Research basis: [DCRNN](https://research.google/pubs/diffusion-convolutional-recurrent-neural-network-data-driven-traffic-forecasting/)
 demonstrates graph/recurrent modeling of directed road traffic, while an
