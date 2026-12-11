@@ -11,10 +11,13 @@ old stored recommendations.
 
 The routing service calls `services.ai.deep_routes.planner.planner_models(request)`:
 
-- `predict_leg(start, end, provider_leg)` returns `durationMinutes`, `energyKwh`,
-  `source=gnn_synthetic`. It runs before battery/charging feasibility. Provider
-  geometry and raw ETA stay separate. Energy uncertainty uses the existing
-  explicit spread (minimum 10%), with no physics prediction floor.
+- `predict_roads(roads)` receives the bounded directed provider road graph and
+  returns one GNN time/energy outcome per road in input order, with
+  `source=gnn_synthetic`. Shared endpoint coordinates form graph nodes, so
+  connected roads provide neighboring context in a single model call. Graph
+  inference runs before battery/charging feasibility. Provider geometry and
+  raw ETA stay separate. Energy uncertainty uses the existing explicit spread
+  (minimum 10%), with no physics prediction floor.
 - `select_routes(candidates)` returns `(LSTM_ordered_candidates, metadata)`.
   Candidates include ordered `roadLegs` and `stops`. Every feasible candidate
   must appear exactly once; finalization preserves this order in all modes.
@@ -39,16 +42,19 @@ values remain `user_assumption`; a valid posted tariff takes priority. Charging
 cost includes billing losses/posted fees; the adapter supplies an effective
 per-pack-kWh price to the LSTM so its cost feature includes those charges.
 
-The adapter uses a generic weather scenario: 28 °C, 10 km/h wind, no rain,
+The adapter uses a generic weather scenario: 30 °C, 0 km/h wind, no rain,
 150 kg payload. It reports this as an assumption, not a forecast. The model
 uses synthetic training outcomes for a generic 75 kWh vehicle. Serving on
 arbitrary roads is not measured-trip accuracy evidence. Online prediction
-operates one provider leg at a time without neighboring graph context. The
-LSTM consumes time/wait/cost preferences; battery usage is not a trained
-selector-context input. The GNN architecture itself retains its trained
-residual provider-time/nominal-energy structure; it is not an inference fallback.
+uses neighboring context only within the discovered, bounded provider graph;
+roads outside it cannot contribute context. The LSTM consumes time/wait/cost
+preferences; battery usage is not a trained selector-context input. The GNN
+architecture retains its trained residual provider-time/nominal-energy
+structure; it is not an inference fallback.
 
-Search is bounded by 36 road checks, 128 expansions, 18 stops and 26 seconds.
+Search is bounded by eight corridor stations, 36 road checks, 128 expansions,
+64 evaluated feasible candidates and 26 seconds. A candidate can contain at
+most 18 charging stops.
 All feasible candidates found within that search are returned (no four-route
 truncation); `candidateSearch` reports limits. This is not an enumeration of
 every possible road/charging policy. Runtime input limits still apply, including
