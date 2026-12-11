@@ -33,7 +33,9 @@ class ResearchRouteInput(BaseModel, extra="forbid"):
 
 
 def run_research(payload: ResearchRouteInput, directory: Path = DEFAULT_ARTIFACTS):
-    if payload.corridorId is not None:
+    if payload.corridorId is None:
+        raise ValueError("Choose a supported trip in Trip Planner before running the deep route model")
+    if payload.corridorId != "bengaluru-bhubaneswar":
         from .multi_infer import recommend as recommend_multi
 
         return recommend_multi(payload.corridorId, hour=payload.hour, weekend=payload.weekend,
@@ -60,8 +62,10 @@ def forecast_weather(departure_time: str, *, corridor_id: str | None = None, url
     current = (now or datetime.now(INDIA_TIME)).astimezone(INDIA_TIME)
     if not current - timedelta(hours=1) <= when <= current + timedelta(days=15):
         raise ValueError("Departure is outside the 15-day weather forecast window")
+    if corridor_id is None:
+        raise ValueError("Choose a supported trip in Trip Planner before requesting route weather")
     points = WEATHER_POINTS
-    if corridor_id is not None:
+    if corridor_id != "bengaluru-bhubaneswar":
         roads = json.loads((Path(__file__).resolve().parents[3] / "data/multi-corridors-osrm-v1.json").read_text())["corridors"]
         if corridor_id not in roads:
             raise ValueError("Unsupported deep route corridor")

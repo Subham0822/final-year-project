@@ -162,7 +162,9 @@ def test_scoped_research_api_and_input_validation():
         ResearchRouteInput(hour=18, timeWeight=0, waitWeight=0, costWeight=0)
     with pytest.raises(ValidationError):
         ResearchRouteInput(hour=18, startingSoc=50)
-    result = run_research(ResearchRouteInput(hour=18))
+    with pytest.raises(ValueError, match="Choose a supported trip"):
+        run_research(ResearchRouteInput(hour=18))
+    result = run_research(ResearchRouteInput(corridorId="bengaluru-bhubaneswar", hour=18))
     assert result["scope"] == "frozen_bengaluru_bhubaneswar_research"
     assert result["bestRoute"] == result["routes"][0]
 
@@ -177,7 +179,8 @@ def test_forecast_weather_uses_departure_hour_in_india_time():
                 "wind_speed_10m": [wind]}} for temperature, rain, wind in
                 ((26, 0, 8), (30, 0.3, 10), (28, 0, 12))]).encode()
 
-    result = forecast_weather("2026-12-11T00:30:00Z", urlopen_fn=lambda *_args, **_kw: Response(),
+    result = forecast_weather("2026-12-11T00:30:00Z", corridor_id="bengaluru-bhubaneswar",
+                              urlopen_fn=lambda *_args, **_kw: Response(),
                               now=datetime(2026, 12, 10, 0, 0, tzinfo=timezone.utc))
     assert result["hour"] == 6
     assert result["rain"] is True

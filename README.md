@@ -35,6 +35,8 @@ Install the frontend dependencies from the repository root with `npm ci`. Instal
 
 For one-command presentations, use the [saved approximate or live public OSRM demo modes](docs/demo-modes.md).
 
+The current deep GNN/sequence release covers eight named city directions. Trip Planner sends those entered pairs to their matching deep corridor. Other city pairs still use the regular route planner; the deep page does not silently substitute a sample corridor.
+
 Choose one way to run the backend:
 
 ### Docker Compose

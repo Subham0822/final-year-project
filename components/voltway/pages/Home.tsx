@@ -30,7 +30,7 @@ export const Home = () => {
         setRoutes([]);
         setSelectedRouteId(null);
         navigate(`/deep-routes?${new URLSearchParams({departureTime:trip.departureTime,startingSoc:String(trip.startingSoc),
-          ...(deepCorridor.id === 'bengaluru-bhubaneswar' ? {} : {corridorId:deepCorridor.id})})}`);
+          corridorId:deepCorridor.id})}`);
         return;
       }
       const result=await planTrip(planningOptions(false,'',''));

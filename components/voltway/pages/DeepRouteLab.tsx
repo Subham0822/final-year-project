@@ -1,6 +1,9 @@
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import '../research.css';
-import { DEEP_CORRIDORS } from '../lib/deepCorridors';
+import { DEEP_CORRIDORS, deepCorridorFor } from '../lib/deepCorridors';
+import { useTrip } from '../context/TripContext';
+import { getGeocodedLocation } from '../lib/cities';
 
 type Candidate = {
   id: string; label: string; waypoints: string[]; distanceKm: number; predictedDriveMinutes: number;
@@ -21,7 +24,11 @@ const defaults = {
 };
 
 export const DeepRouteLab = () => {
-  const corridorId = new URLSearchParams(window.location.search).get('corridorId') || undefined;
+  const { origin, destination } = useTrip();
+  const start = getGeocodedLocation(origin);
+  const end = getGeocodedLocation(destination);
+  const corridorId = new URLSearchParams(window.location.search).get('corridorId')
+    || (start && end ? deepCorridorFor(start, end)?.id : undefined);
   const corridor = DEEP_CORRIDORS.find(item => item.id === corridorId);
   const [input, setInput] = useState(defaults);
   const [result, setResult] = useState<ResearchResult | null>(null);
@@ -51,6 +58,7 @@ export const DeepRouteLab = () => {
   };
 
   useEffect(() => {
+    if (!corridor) return;
     const query = new URLSearchParams(window.location.search);
     const departureTime = query.get('departureTime');
     if (!departureTime) return;
@@ -73,6 +81,17 @@ export const DeepRouteLab = () => {
     return () => { cancelled = true; };
   }, []);
 
+  if (!corridor) return <div className="vp-research vp-deep-lab">
+    <header className="vr-heading"><h1>Deep route lab</h1></header>
+    <section className="vr-card">
+      <h2>{origin && destination ? `${origin} → ${destination}` : 'Choose a trip first'}</h2>
+      <p>{origin && destination
+        ? 'The deep route model has no trained corridor for this trip. Choose a supported trip on Trip Planner to see its deep route comparison.'
+        : 'Enter your origin and destination on Trip Planner to see the available route results.'}</p>
+      <Link to="/">Open Trip Planner</Link>
+    </section>
+  </div>;
+
   const run = (event: React.FormEvent) => {
     event.preventDefault();
     setWeatherBasis('Entered weather conditions');
@@ -82,7 +101,7 @@ export const DeepRouteLab = () => {
   return <div className="vp-research vp-deep-lab">
     <header className="vr-heading"><p className="vr-eyebrow">TWO STAGE AI RESEARCH</p>
       <h1>Deep route lab</h1>
-      <p>{corridor?.label || 'Bengaluru → Bhubaneswar'}. The GNN predicts road leg time and energy; {corridorId ? 'an LSTM' : 'a GRU'} selects from battery feasible route and charging plans.</p>
+      <p>{corridor.label}. The GNN predicts road leg time and energy; {corridorId === 'bengaluru-bhubaneswar' ? 'a GRU' : 'an LSTM'} selects from battery feasible route and charging plans.</p>
       <p>{weatherBasis}</p>
     </header>
     <form className="vr-card" onSubmit={run}>
