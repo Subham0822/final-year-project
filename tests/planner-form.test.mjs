@@ -3,8 +3,12 @@ import {test} from 'node:test';
 import {GENERIC_VEHICLE,validatePlanner,plannerFailure,planningOptions} from '../components/voltway/lib/plannerForm.ts';
 import {makePlanningRequest} from '../components/voltway/lib/planningRequest.ts';
 import {sourceLabel} from '../components/voltway/lib/api.ts';
+import {currentIndiaDateTime} from '../components/voltway/lib/indiaDateTime.ts';
 const a={lat:23.2599,lng:77.4126},b={lat:26.9124,lng:75.7873};
 const v={...GENERIC_VEHICLE,currentSoC:90};
+test('departure field formats current India time across the date boundary',()=>{
+ assert.equal(currentIndiaDateTime(new Date('2026-12-11T20:00:00Z')),'2026-12-12T01:30');
+});
 test('missing cities and identical coordinates explain recovery',()=>{
  assert.match(validatePlanner(null,b,v,'',''),/Choose a starting location/);
  assert.match(validatePlanner(a,{...a},v,'',''),/Choose a different destination/);

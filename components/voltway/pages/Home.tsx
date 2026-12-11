@@ -5,6 +5,7 @@ import { useTrip } from '../context/TripContext';
 import { CitySearchInput } from '../components/CitySearchInput';
 import { getGeocodedLocation, CITY_LABELS } from '../lib/cities';
 import { validatePlanner, plannerFailure, planningOptions } from '../lib/plannerForm';
+import { currentIndiaDateTime } from '../lib/indiaDateTime';
 
 export const Home = () => {
   const navigate=useNavigate();
@@ -38,7 +39,7 @@ export const Home = () => {
             <div><label htmlFor="trip-destination">Destination</label><CitySearchInput id="trip-destination" label="Destination" value={destination} onChange={setDestination} disabled={isLoading} placeholder="Search destination…" /></div>
           </div>
           <div className="vp-two-cols">
-            <div><label htmlFor="trip-departure">Departure (India time)</label><input id="trip-departure" type="datetime-local" value={departure} onChange={e=>setDeparture(e.target.value)} aria-describedby="departure-hint"/><p className="vp-caption" id="departure-hint">Leave blank to use the current time.</p></div>
+            <div><label htmlFor="trip-departure">Departure (India time)</label><input id="trip-departure" type="datetime-local" value={departure} onChange={e=>setDeparture(e.target.value)} onBlur={() => { if (!departure) setDeparture(currentIndiaDateTime()); }} aria-describedby="departure-hint"/><p className="vp-caption" id="departure-hint">Current India time is filled in automatically. You can change it.</p></div>
             <div><label htmlFor="trip-charge">Battery level <output htmlFor="trip-charge">{vehicle.currentSoC}%</output></label><div className="vp-range" style={{'--charge':`${Math.max(0,Math.min(100,(vehicle.currentSoC-5)/95*100))}%`} as React.CSSProperties}><span className="vp-range-fill"/><input id="trip-charge" type="range" min="5" max="100" value={vehicle.currentSoC} onChange={e=>setVehicle({...vehicle,currentSoC:Number(e.target.value)})}/></div><div className="vp-range-labels"><span>5%</span><span>100%</span></div></div>
           </div>
         </fieldset>

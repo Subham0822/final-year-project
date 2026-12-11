@@ -10,6 +10,7 @@ import { createSingleFlight } from '../lib/singleFlight';
 import { LOADING_MESSAGES } from '../lib/loadingMessages';
 import { makePlanningRequest, type PlanningOptions } from '../lib/planningRequest';
 import { GENERIC_VEHICLE } from '../lib/plannerForm';
+import { currentIndiaDateTime } from '../lib/indiaDateTime';
 
 interface AppVehicle extends Vehicle {
   currentSoC: number;
@@ -61,7 +62,7 @@ export const TripProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [destination, setDestinationState] = useState<string>(() =>
     sessionStorage.getItem('v_destination') || ''
   );
-  const [departure, setDeparture] = useState(() => sessionStorage.getItem('v_departure') || '');
+  const [departure, setDeparture] = useState(() => sessionStorage.getItem('v_departure') || currentIndiaDateTime());
   const [plannedDeparture, setPlannedDeparture] = useState(() => sessionStorage.getItem('v_plannedDeparture'));
 
   const setOrigin = useCallback((next: string) => {
