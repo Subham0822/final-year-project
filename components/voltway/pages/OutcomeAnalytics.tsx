@@ -1,4 +1,3 @@
-import { Link } from 'react-router-dom';
 import multi from '../../../reports/deep-routes-multi-v1/report.json';
 import original from '../../../reports/deep-routes-v1/report.json';
 
@@ -27,7 +26,7 @@ export function OutcomeAnalytics() {
         <span><strong>{percent(gru.top1Accuracy)}</strong> GRU comparison</span>
         <span><strong>{percent(rule.top1Accuracy)}</strong> simple scoring rule</span>
       </div>
-      <p>The LSTM is the route selector used for the seven supported South India city pairs. It tied the simple rule on this test; it did not outperform it. The GRU made more wrong choices on the unseen corridor.</p>
+      <p>The LSTM was evaluated on seven supported South India city pairs. It tied the simple rule on this test; it did not outperform it. The GRU made more wrong choices on the unseen corridor.</p>
       <p className="vp-evidence-note">“Correct” means matching the best of up to six generated charging plans according to the simulator’s time, wait and cost score. It does not mean a completed trip proved the choice best.</p>
     </section>
 
@@ -50,7 +49,7 @@ export function OutcomeAnalytics() {
       <p>Road routes and charger locations came from public sources. Driving outcomes, charger queues, charging prices and the “best route” labels were generated for training and evaluation. Charger wait and price shown in the app are synthetic estimates when a real value is unavailable.</p>
       <p><strong>Measured trip accuracy: not available yet.</strong> No completed Indian EV trip was used to calculate these percentages. The planned driver pilot was cancelled.</p>
       <p>The older Bengaluru → Bhubaneswar route uses a separate GNN + GRU model. Its GRU chose the simulated best plan in {percent(original.stage2.scores.gru.test.top1Accuracy)} of its own {original.stage2.scores.gru.test.candidatePools} test scenarios. That test is different and should not be combined with the South India result.</p>
-      <div className="vp-evidence-links"><Link to="/deep-routes?corridorId=chennai-coimbatore">See route predictions and the explanation →</Link><a href="/evidence/deep-route-model-results.md" download>Download detailed model results</a></div>
+      <div className="vp-evidence-links"><a href="/evidence/deep-route-model-results.md" download>Download detailed model results</a></div>
     </section>
   </section>;
 }

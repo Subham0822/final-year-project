@@ -25,7 +25,6 @@ from services.platform.telemetry import (
     training_dataset,
 )
 from services.ai.deep_routes.api import ResearchRouteInput
-from services.ai.deep_routes.explain import explain_planner_response
 
 ROUTING_SERVICE_URL = os.getenv("ROUTING_SERVICE_URL", "http://127.0.0.1:8003")
 DATA_SERVICE_URL = os.getenv("DATA_SERVICE_URL", "http://127.0.0.1:8001")
@@ -111,9 +110,6 @@ def route_recommend(payload: TripRequest):
     )
     if payload.planningMode == "demo":
         return api_success(result)
-    result["routeExplanation"] = explain_planner_response(
-        result, origin_label=payload.origin.label, destination_label=payload.destination.label,
-        mode=payload.mode)
     recommendation_id = log_recommendation(payload.model_dump(mode="json"), result)
     return api_success({**result, "recommendationId": recommendation_id})
 

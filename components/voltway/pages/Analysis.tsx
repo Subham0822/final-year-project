@@ -1,8 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useTrip } from '../context/TripContext';
-import { SourceChip } from '../components/SourceChip';
-import { indiaTime, number } from '../lib/resultPresentation';
+import { number } from '../lib/resultPresentation';
 import { batteryInsight, energyInsight } from '../lib/tripInsights';
 
 function Value({ label, children }: { label: string; children: ReactNode }) {
@@ -25,7 +24,7 @@ export const Analysis = () => {
     <div className={`vi-status ${route.feasible === false ? 'vi-infeasible' : ''}`} role="status"><strong>{battery.status}</strong>{route.feasible === false && <p>{route.blockingGap?.detail || 'This route does not meet the battery reserve.'}</p>}</div>
 
     <div className="vi-grid">
-      <section className="vo-panel vi-battery" aria-labelledby="vi-battery-title"><div className="vi-card-heading"><h2 id="vi-battery-title">Battery above your reserve</h2><SourceChip route={route} kind="energy"/></div>
+      <section className="vo-panel vi-battery" aria-labelledby="vi-battery-title"><div className="vi-card-heading"><h2 id="vi-battery-title">Battery above your reserve</h2></div>
         <dl className="vi-values"><Value label="Lowest modeled arrival charge">{percent(battery.lowest)}</Value><Value label="Reserve (your setting)">{percent(battery.reserve)}</Value><Value label="Margin above reserve">{battery.margin === null ? 'Unknown' : `${number(battery.margin, 2)} percentage points`}</Value></dl>
         <p className="vi-explanation">Margin is the lowest returned arrival charge minus your reserve. It describes the spare charge at the tightest arrival, including charging stops and the destination.</p>
         {battery.margin !== null && battery.margin < 0 && <p className="vi-caution">The displayed lowest arrival charge is below your reserve. Review the route before travelling.</p>}
@@ -35,16 +34,15 @@ export const Analysis = () => {
       <aside className="vo-panel vi-guard" aria-labelledby="vi-guard-title"><h2 id="vi-guard-title">How the battery check works</h2><ol><li>For each driving leg, the planner uses the upper energy bound to calculate battery use.</li><li>It accounts for charging between legs, then checks arrival charge against your reserve.</li><li>The planner’s feasibility decision still applies. A positive margin cannot override an infeasible result.</li></ol><p className="vi-missing">{energy.allLegUpperBounds ? 'Upper energy bounds are present for all returned driving legs.' : 'Per-leg upper-bound details: Unknown or incomplete in this saved response. They cannot be reconstructed from the route total.'}</p><p>The reserve is a charge threshold; the energy range below is a consumption interval. They are different quantities.</p></aside>
     </div>
 
-    <section className="vo-panel vi-energy" aria-labelledby="vi-energy-title"><div className="vi-card-heading"><div><h2 id="vi-energy-title">Energy use is a range</h2><p>Returned driving-energy estimate for the whole route</p></div><SourceChip route={route} kind="energy"/></div>
+    <section className="vo-panel vi-energy" aria-labelledby="vi-energy-title"><div className="vi-card-heading"><div><h2 id="vi-energy-title">Energy use is a range</h2><p>Returned driving-energy estimate for the whole route</p></div></div>
       <dl className="vi-values"><Value label="Lower bound">{kwh(energy.low)}</Value><Value label="Central estimate">{kwh(energy.point)}</Value><Value label="Upper bound">{kwh(energy.high)}</Value></dl>
       {energy.consistent && energy.marker !== null && <div className="vi-range" aria-hidden="true" style={{'--vi-point':`${energy.marker}%`} as CSSProperties}><span className="vi-range-point"/></div>}
       {energy.consistent && energy.marker === null && <p className="vi-missing">The returned bounds are equal. This does not mean the energy use is certain.</p>}
       {energy.missing.length > 0 && <p className="vi-missing">Energy range incomplete: {energy.missing.join(', ')} Unknown. The page does not invent a range.</p>}
       {!energy.consistent && energy.missing.length === 0 && <p className="vi-caution">The returned bounds do not bracket the central estimate. The range graphic is unavailable; review this response before using it.</p>}
       <p className="vi-explanation">The range shows the planner’s lower and upper driving-energy estimates.</p>
-      <details className="vi-disclosure"><summary>Energy source</summary><SourceChip route={route} kind="energy"/><p>Estimate timestamp (India time): {indiaTime(route.energyEstimateKwh?.as_of ?? undefined)}</p></details>
     </section>
 
-    <section className="vi-bottom" aria-label="More trip details"><div className="vo-panel"><h2>Road source</h2><SourceChip route={route} kind="road"/><Link className="vi-text-link" to="/outcomes">See model evidence →</Link></div><div className="vo-panel"><h2>Route options</h2><Link className="vi-text-link" to="/results">Compare returned routes →</Link></div></section>
+    <section className="vi-bottom" aria-label="More trip details"><div className="vo-panel"><h2>Model evidence</h2><Link className="vi-text-link" to="/outcomes">See model evidence →</Link></div><div className="vo-panel"><h2>Route options</h2><Link className="vi-text-link" to="/results">Compare returned routes →</Link></div></section>
   </section>;
 };
