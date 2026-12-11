@@ -2,9 +2,9 @@
 .vp-shell {
   --ink:#142638; --muted:#506171; --line:#d8e2e8; --teal:#0f766e;
   --vp-gradient:linear-gradient(115deg,#086a65 0%,#285585 65%,#58418b 100%);
-  background:radial-gradient(ellipse at 90% 5%,#d9d2f3 0,transparent 48%),
-    radial-gradient(ellipse at 8% 32%,#ccebe2 0,transparent 52%),
-    linear-gradient(140deg,#e7f5ef 0%,#e8f0f7 48%,#eee8f8 100%);
+  background:radial-gradient(ellipse at 90% 5%,#cfc1ee 0,transparent 50%),
+    radial-gradient(ellipse at 8% 32%,#bfe5db 0,transparent 55%),
+    linear-gradient(140deg,#d5f0e5 0%,#d6e7f3 48%,#e5daf4 100%);
   font-size:16px; line-height:24px;
 }
 .vp-sidebar {
@@ -15,7 +15,7 @@
 .vp-brand>svg {color:#9be6ce;}
 .vp-sidebar nav a {font-weight:500;border:1px solid transparent;border-radius:10px;}
 .vp-sidebar nav a.active {background:linear-gradient(110deg,#176d68,#344f7d);border-color:#ffffff33;box-shadow:0 6px 18px #00000018;}
-.vp-header {background:#ffffffed;font-weight:600;letter-spacing:.01em;}
+.vp-header {background:linear-gradient(105deg,#ddf1e9f2,#dfeaf5f2 55%,#e9e1f5f2);font-weight:600;letter-spacing:.01em;}
 .vp-header::after {content:'';width:48px;height:4px;border-radius:4px;background:linear-gradient(90deg,#168176,#63509a,#d99b4d);}
 .vp-page-heading {max-width:800px;}
 .vp-shell :is(.vp-planner,.vp-options) h1 {font-size:clamp(30px,3.2vw,44px);line-height:1.12;letter-spacing:-.04em;max-width:24ch;margin-bottom:14px;text-wrap:balance;}
@@ -54,9 +54,9 @@
 .vi-energy {border-top:3px solid #8076a6;}
 .vi-guard {background:#f8f9fc;}
 .vi-range {background:linear-gradient(90deg,#d9eae7,#dcd6ef);}
-.vp-evidence .vp-panel,.vi-page .vo-panel {background:linear-gradient(135deg,#ffffffed 0%,#f3faf9ee 58%,#f2f0faee 100%);}
-.vp-evidence .vp-panel:nth-of-type(2) {background:linear-gradient(135deg,#ffffffef,#edf3fbee);}
-.vi-page .vi-guard {background:linear-gradient(135deg,#f0f8f6,#f0eff9);}
+.vp-evidence .vp-panel,.vi-page .vo-panel {background:linear-gradient(130deg,#e3f4ee 0%,#e4edf8 58%,#eee5f7 100%);border-color:#b8d6db;}
+.vp-evidence .vp-panel:nth-of-type(2),.vi-page .vi-energy {background:linear-gradient(135deg,#e5eff9,#e8e6f7 68%,#e1f1ed);}
+.vi-page .vi-guard {background:linear-gradient(135deg,#dbefe8,#e7e4f5);}
 .vp-evidence-disclosure .vp-evidence-scroll {margin-top:14px;background:#ffffffd9;}
 .vo-skeleton {background:linear-gradient(110deg,#dfe9e8 25%,#f4f5fb 45%,#dfe9e8 65%);background-size:240% 100%;}
 @media (prefers-reduced-motion:no-preference) {
