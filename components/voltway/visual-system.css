@@ -2,8 +2,9 @@
 .vp-shell {
   --ink:#142638; --muted:#506171; --line:#d8e2e8; --teal:#0f766e;
   --vp-gradient:linear-gradient(115deg,#086a65 0%,#285585 65%,#58418b 100%);
-  background:radial-gradient(ellipse at 95% 0%,#e8e5f5 0,transparent 48%),
-    radial-gradient(ellipse at 20% 35%,#e6f3ef 0,transparent 55%),#f6f7fa;
+  background:radial-gradient(ellipse at 90% 5%,#d9d2f3 0,transparent 48%),
+    radial-gradient(ellipse at 8% 32%,#ccebe2 0,transparent 52%),
+    linear-gradient(140deg,#e7f5ef 0%,#e8f0f7 48%,#eee8f8 100%);
   font-size:16px; line-height:24px;
 }
 .vp-sidebar {
@@ -53,6 +54,10 @@
 .vi-energy {border-top:3px solid #8076a6;}
 .vi-guard {background:#f8f9fc;}
 .vi-range {background:linear-gradient(90deg,#d9eae7,#dcd6ef);}
+.vp-evidence .vp-panel,.vi-page .vo-panel {background:linear-gradient(135deg,#ffffffed 0%,#f3faf9ee 58%,#f2f0faee 100%);}
+.vp-evidence .vp-panel:nth-of-type(2) {background:linear-gradient(135deg,#ffffffef,#edf3fbee);}
+.vi-page .vi-guard {background:linear-gradient(135deg,#f0f8f6,#f0eff9);}
+.vp-evidence-disclosure .vp-evidence-scroll {margin-top:14px;background:#ffffffd9;}
 .vo-skeleton {background:linear-gradient(110deg,#dfe9e8 25%,#f4f5fb 45%,#dfe9e8 65%);background-size:240% 100%;}
 @media (prefers-reduced-motion:no-preference) {
   .vo-route-row {animation:vp-card-enter 320ms ease-out both;}
