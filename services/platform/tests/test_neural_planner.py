@@ -90,12 +90,40 @@ def test_long_trip_verifies_forward_charger_chain_before_deadline(monkeypatch):
                          energyKwh=18 if end["lat"] - start["lat"] <= 1.1 else 100,
                          source="gnn_synthetic") for start, end, _ in roads]
 
-    monkeypatch.setattr(routing, "monotonic", lambda: 100 if len(checked) >= 8 else 0)
+    # The direct road is checked first to locate the real corridor.
+    monkeypatch.setattr(routing, "monotonic", lambda: 100 if len(checked) >= 9 else 0)
     result = routing.recommend_route(
         trip(origin={"lat": 12, "lng": 77.6}, destination={"lat": 20, "lng": 77.6}),
         stations, road_resolver=provider, models=ChainModels())
-    assert len(checked) == 8
+    assert len(checked) == 9
     assert result["feasible"] and len(result["bestRoute"]["stops"]) >= 2
+
+
+def test_long_charger_desert_uses_verified_detour_chain():
+    from services.platform.domain import haversine_distance_km
+    from services.platform.repository import list_stations
+
+    origin = {"lat": 30.7333, "lng": 76.7794}
+    destination = {"lat": 20.2961, "lng": 85.8245}
+
+    def provider(start, end, hour):
+        distance = haversine_distance_km(start, end) * 1.15
+        return dict(source="osrm", distanceKm=distance, durationMinutes=distance,
+                    providerDriveMinutes=distance, geometry=[start, end])
+
+    class DistanceModels(Models):
+        def predict_roads(self, roads):
+            return [dict(durationMinutes=leg["distanceKm"],
+                         energyKwh=leg["distanceKm"] / 6.5,
+                         source="gnn_synthetic") for _, _, leg in roads]
+
+    result = routing.recommend_route(
+        trip(origin=origin, destination=destination), list_stations("CCS2"),
+        road_resolver=provider, models=DistanceModels())
+    assert result["feasible"]
+    assert len(result["bestRoute"]["stops"]) >= 2
+    assert all(leg["energyEstimateKwh"]["source"] == "gnn_synthetic"
+               for leg in result["bestRoute"]["roadLegs"])
 
 
 def test_gnn_infeasible_has_no_old_preview_and_no_selector():

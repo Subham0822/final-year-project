@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+from collections import deque
 from time import monotonic
 from datetime import UTC, datetime, timedelta
 from typing import Any, Callable
@@ -519,6 +520,34 @@ def candidate_road_graph(origin, destination, catalog, resolve_road, hour, deadl
     def node(point):
         return (point["lat"], point["lng"])
 
+    def geographic_bridge_chain():
+        """Find a bounded charger detour when the direct corridor has a gap.
+
+        Air distance only proposes a provider road chain; GNN energy and the
+        existing reserve/connector checks still decide whether it is usable.
+        """
+        points = [origin, *[station["coordinates"] for station in catalog], destination]
+        goal = len(points) - 1
+        parents = {0: None}
+        queue = deque([0])
+        while queue and len(parents) < len(points):
+            current = queue.popleft()
+            if current == goal:
+                break
+            for index in range(1, len(points)):
+                if index not in parents and haversine_distance_km(points[current], points[index]) <= 250:
+                    parents[index] = current
+                    queue.append(index)
+        if goal not in parents:
+            return None
+        chain = []
+        current = parents[goal]
+        while current not in (None, 0):
+            chain.append(catalog[current - 1])
+            current = parents[current]
+        chain.reverse()
+        return chain if len(chain) <= MAX_GRAPH_STATIONS else None
+
     roads, adjacency = {}, {}
     frontier = [origin]
     discovered = {node(origin)}
@@ -527,14 +556,47 @@ def candidate_road_graph(origin, destination, catalog, resolve_road, hour, deadl
     # otherwise spends the entire provider budget in the departure city.
     pool = catalog
     if len(catalog) > MAX_GRAPH_STATIONS:
+        # The direct provider geometry describes the road corridor. A straight
+        # line can cross a charger desert while the actual road bends through
+        # cities with usable stations.
+        direct_key = (*node(origin), *node(destination))
+        direct = resolve_road(origin, destination, hour)
+        roads[direct_key] = direct
+        if direct is not None and direct["source"] in ROAD_PROVIDERS:
+            adjacency.setdefault(node(origin), []).append(None)
+        geometry = (direct or {}).get("geometry") or [origin, destination]
+        if len(geometry) < 2:
+            geometry = [origin, destination]
+        distances = [0.0]
+        for start, end in zip(geometry, geometry[1:]):
+            distances.append(distances[-1] + haversine_distance_km(start, end))
+
+        def corridor_anchor(fraction):
+            target_distance = distances[-1] * fraction
+            index = next((i for i, distance in enumerate(distances)
+                          if distance >= target_distance), len(geometry) - 1)
+            if index == 0:
+                return geometry[0]
+            span = distances[index] - distances[index - 1]
+            portion = (target_distance - distances[index - 1]) / span if span else 0
+            return {key: geometry[index - 1][key] + portion *
+                    (geometry[index][key] - geometry[index - 1][key])
+                    for key in ("lat", "lng")}
+
         selected = {}
         for index in range(MAX_GRAPH_STATIONS):
             fraction = index / MAX_GRAPH_STATIONS
-            anchor = {key: origin[key] + fraction * (destination[key] - origin[key]) for key in ("lat", "lng")}
+            anchor = corridor_anchor(fraction)
             station = min(catalog, key=lambda s: (
                 haversine_distance_km(anchor, s["coordinates"]), s["id"]))
             selected[station["id"]] = station
         pool = list(selected.values())
+        corridor_points = [origin, *[station["coordinates"] for station in pool], destination]
+        if any(haversine_distance_km(start, end) > 300
+               for start, end in zip(corridor_points, corridor_points[1:])):
+            bridge = geographic_bridge_chain()
+            if bridge:
+                pool = bridge
         limited = True
         # Verify one forward corridor before spending provider time on detours.
         # A long trip otherwise exhausts the deadline at its first few nodes.
@@ -544,10 +606,12 @@ def candidate_road_graph(origin, destination, catalog, resolve_road, hour, deadl
         point = origin
         connected = True
         for target in [*spine, None]:
+            key = (*node(point), *node(target["coordinates"] if target else destination))
+            if key in roads:
+                continue
             if len(roads) >= MAX_ROAD_CHECKS or monotonic() >= deadline:
                 return roads, adjacency, True
             end = target["coordinates"] if target else destination
-            key = (*node(point), *node(end))
             roads[key] = resolve_road(point, end, hour)
             leg = roads[key]
             if leg is not None and leg["source"] in ROAD_PROVIDERS:
