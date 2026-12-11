@@ -3,6 +3,7 @@ import copy
 import json
 
 import pytest
+import torch
 
 from services.ai.deep_routes import runtime
 
@@ -187,3 +188,47 @@ def test_actual_planner_uses_adapter_without_legacy_energy_or_ranking(monkeypatc
     assert result["prediction"]["basis"] == "gnn_lstm"
     assert result["bestRoute"]["weightedScore"] is None
     assert result["bestRoute"]["finalSoc"] >= 15
+
+
+def test_normal_multi_edge_candidate_uses_one_connected_real_gnn_batch(monkeypatch):
+    from services.ai.deep_routes import planner
+    from services.platform import routing
+    from services.platform.models import TripRequest
+    from services.platform.tests.test_ev_offline_regression import _station
+
+    origin = dict(lat=12, lng=77)
+    middle = dict(lat=12.25, lng=77.25)
+    destination = dict(lat=12.5, lng=77.5)
+    request = TripRequest(origin=origin, destination=destination,
+        departureTime="2026-12-11T12:30:00Z", startingSoc=90, reserveSoc=15,
+        vehicle=dict(batteryCapacityKwh=75, efficiencyKmPerKwh=6.5,
+                     maxChargingPowerKw=150, connectorType="CCS2"))
+    station = _station("middle", **middle)
+    monkeypatch.setattr(routing, "physics_energy", lambda *_: pytest.fail("Legacy physics used"))
+    gnn, _ = runtime.load_models(runtime.ARTIFACTS)
+    adjacencies = []
+    original_forward = gnn.forward
+    def forward(features, adjacency):
+        adjacencies.append(adjacency.clone())
+        return original_forward(features, adjacency)
+    monkeypatch.setattr(gnn, "forward", forward)
+    batches = []
+    original_predict = planner.predict_segments
+    def predict(segments, **context):
+        batches.append(segments)
+        return original_predict(segments, **context)
+    monkeypatch.setattr(planner, "predict_segments", predict)
+    def road(start, end, hour):
+        distance = 40 if start == middle or end == middle else 80
+        return dict(source="osrm", distanceKm=distance, durationMinutes=999,
+                    providerDriveMinutes=distance, geometry=[start, end])
+
+    result = routing.recommend_route(request, [station], road_resolver=road,
+                                     models=planner.planner_models(request))
+    assert len(batches) == len(adjacencies) == 1
+    assert len(batches[0]) >= 3
+    assert torch.count_nonzero(adjacencies[0]) > 0
+    assert any(len(route["roadLegs"]) > 1 for route in result["routes"])
+    assert all(leg["energyEstimateKwh"]["source"] == "gnn_synthetic"
+               for route in result["routes"] for leg in route["roadLegs"])
+    assert result["prediction"]["basis"] == "gnn_lstm"
