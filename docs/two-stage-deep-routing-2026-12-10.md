@@ -48,8 +48,12 @@ route ID, location, battery status or trip values are sent. The server formats
 the final sentence from verified facts and falls back to the same local
 summary when Gemini is unavailable. Gemini cannot change the selected route.
 The [free tier](https://aistudio.google.com/docs/pricing) has usage limits,
-and Google says free-tier content may be used to improve its products. No live
-Gemini request was made in this release.
+and Google says free-tier content may be used to improve its products. A live
+request with the supplied key on 11 December 2026 returned HTTP 403
+`PERMISSION_DENIED`, including for the model-list endpoint, so live Gemini
+output has not yet been verified. The app correctly used the local summary.
+Check that the key has [Gemini API access](https://aistudio.google.com/docs/api-key)
+before claiming a live Gemini explanation.
 
 ## Public input versus generated target
 
