@@ -22,6 +22,24 @@ class EdgeGNN(nn.Module):
         return self.out(hidden)
 
 
+class ResidualEdgeGNN(nn.Module):
+    """Graph correction to provider ETA and nominal pack energy baselines."""
+
+    def __init__(self, input_size: int):
+        super().__init__()
+        self.network = EdgeGNN(input_size)
+        final = self.network.out[-1]
+        nn.init.zeros_(final.weight)
+        nn.init.zeros_(final.bias)
+
+    def forward(self, edge_features: torch.Tensor, adjacency: torch.Tensor) -> torch.Tensor:
+        # Input 1 is provider minutes / 180; input 0 is distance km / 200.
+        baseline = torch.stack((edge_features[..., 1],
+                                edge_features[..., 0] * (200 * .15 / 35)), dim=-1)
+        correction = torch.tanh(self.network(edge_features, adjacency)) * edge_features.new_tensor([.25, .12])
+        return (baseline + correction).clamp(min=0)
+
+
 class RouteLSTM(nn.Module):
     """Score a path from its ordered legs plus the user's preference vector."""
 
@@ -49,14 +67,43 @@ class RouteLSTM(nn.Module):
         pooled = torch.sum(encoded * attention[:, :, None], dim=1)
         # Known predicted time and energy totals remain explicit; attention
         # retains the short detour segment amid otherwise shared road legs.
-        totals = torch.stack((flat[:, :, 0].sum(dim=1), flat[:, :, 1].sum(dim=1)), dim=-1)
+        totals = self._totals(flat)
         repeated = context[:, None, :].expand(-1, choices, -1).reshape(batch * choices, -1)
         return self.score(torch.cat((hidden[-1], pooled, totals, repeated), dim=-1)).reshape(batch, choices)
+
+    def _totals(self, flat: torch.Tensor) -> torch.Tensor:
+        return torch.stack((flat[:, :, 0].sum(dim=1), flat[:, :, 1].sum(dim=1)), dim=-1)
 
 
 class RouteGRU(RouteLSTM):
     """Same route attention and scoring head with a GRU sequence encoder."""
 
+    def __init__(self, input_size: int, context_size: int = 3, hidden: int = 64):
+        super().__init__(input_size, context_size, hidden)
+        self.lstm = nn.GRU(input_size, hidden, num_layers=2, batch_first=True,
+                           dropout=0.15)
+
+
+class RouteLSTMv2(RouteLSTM):
+    """Route sequence with explicit predicted wait, charge-time and cost totals."""
+
+    def __init__(self, input_size: int, context_size: int = 3, hidden: int = 64):
+        super().__init__(input_size, context_size, hidden)
+        self.score = nn.Sequential(nn.Linear(hidden * 2 + context_size + 6, 64), nn.ReLU(),
+                                   nn.Linear(64, 1))
+
+    def _totals(self, flat: torch.Tensor) -> torch.Tensor:
+        return torch.stack((
+            flat[:, :, 0].sum(dim=1),
+            flat[:, :, 1].sum(dim=1),
+            flat[:, :, 8].sum(dim=1),
+            (flat[:, :, 9] * flat[:, :, 11]).sum(dim=1) * (30 * 75 / 500),
+            flat[:, :, 12].sum(dim=1),
+            flat[:, :, 10].sum(dim=1) / 10,
+        ), dim=-1)
+
+
+class RouteGRUv2(RouteLSTMv2):
     def __init__(self, input_size: int, context_size: int = 3, hidden: int = 64):
         super().__init__(input_size, context_size, hidden)
         self.lstm = nn.GRU(input_size, hidden, num_layers=2, batch_first=True,

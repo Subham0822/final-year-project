@@ -75,14 +75,15 @@ export async function requestRecommendation(payload: TripRequest): Promise<Recom
 }
 
 export async function requestDeepRouteResearch(payload: {
-  hour: number; rain: boolean; ambientC: number; windKmh: number;
+  corridorId?: string; hour: number; weekend?: boolean; rain: boolean; ambientC: number; windKmh: number;
   startingSoc: number; timeWeight: number; waitWeight: number; costWeight: number;
 }) {
   return requestJson('/research/deep-routes', { method: 'POST', body: JSON.stringify(payload) });
 }
 
-export async function requestDeepRouteWeather(departureTime: string) {
-  return requestJson(`/research/deep-routes/weather?${new URLSearchParams({ departureTime })}`);
+export async function requestDeepRouteWeather(departureTime: string, corridorId?: string) {
+  return requestJson(`/research/deep-routes/weather?${new URLSearchParams({ departureTime,
+    ...(corridorId ? { corridorId } : {}) })}`);
 }
 
 export async function requestNearbyStations(lat: number, lng: number, radiusKm: number) {

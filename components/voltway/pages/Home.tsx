@@ -6,6 +6,7 @@ import { CitySearchInput } from '../components/CitySearchInput';
 import { getGeocodedLocation, CITY_LABELS } from '../lib/cities';
 import { validatePlanner, plannerFailure, planningOptions } from '../lib/plannerForm';
 import { makePlanningRequest } from '../lib/planningRequest';
+import { deepCorridorFor } from '../lib/deepCorridors';
 
 export const Home = () => {
   const navigate=useNavigate();
@@ -22,13 +23,14 @@ export const Home = () => {
     try{
       const start=getGeocodedLocation(origin);
       const end=getGeocodedLocation(destination);
-      if (start && end && Math.abs(start.lat-12.9716)<0.0001 && Math.abs(start.lng-77.5946)<0.0001 &&
-          Math.abs(end.lat-20.2961)<0.0001 && Math.abs(end.lng-85.8245)<0.0001) {
+      const deepCorridor = start && end ? deepCorridorFor(start,end) : undefined;
+      if (deepCorridor) {
         if (vehicle.currentSoC < 65) throw new Error('The deep route model supports a starting battery of 65–100% on this corridor.');
         const trip=makePlanningRequest(start,end,departure,vehicle,planningOptions(false,'',''));
         setRoutes([]);
         setSelectedRouteId(null);
-        navigate(`/deep-routes?${new URLSearchParams({departureTime:trip.departureTime,startingSoc:String(trip.startingSoc)})}`);
+        navigate(`/deep-routes?${new URLSearchParams({departureTime:trip.departureTime,startingSoc:String(trip.startingSoc),
+          ...(deepCorridor.id === 'bengaluru-bhubaneswar' ? {} : {corridorId:deepCorridor.id})})}`);
         return;
       }
       const result=await planTrip(planningOptions(false,'',''));

@@ -124,10 +124,13 @@ def research_deep_routes(payload: ResearchRouteInput):
 
 
 @app.get("/research/deep-routes/weather")
-def research_deep_route_weather(departureTime: str):
+def research_deep_route_weather(departureTime: str, corridorId: str | None = None):
+    query = {"departureTime": departureTime}
+    if corridorId is not None:
+        query["corridorId"] = corridorId
     result = call_service(
         "routing-service",
-        f"{ROUTING_SERVICE_URL}/research/deep-routes/weather?{urlencode({'departureTime': departureTime})}",
+        f"{ROUTING_SERVICE_URL}/research/deep-routes/weather?{urlencode(query)}",
         timeout=7,
     )
     return api_success(result)

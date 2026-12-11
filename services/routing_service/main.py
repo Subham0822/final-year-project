@@ -85,9 +85,9 @@ def research_deep_routes(payload: ResearchRouteInput):
 
 
 @app.get("/research/deep-routes/weather")
-def research_deep_route_weather(departureTime: str):
+def research_deep_route_weather(departureTime: str, corridorId: str | None = None):
     try:
-        return forecast_weather(departureTime)
+        return forecast_weather(departureTime, corridor_id=corridorId)
     except (ValueError, KeyError, IndexError, TypeError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except OSError as exc:

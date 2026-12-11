@@ -1,0 +1,7 @@
+{
+  "selectedOnValidation": "lstm",
+  "validationObjective": {
+    "lstm": 0.2827768623828888,
+    "gru": 0.2809861898422241
+  }
+}

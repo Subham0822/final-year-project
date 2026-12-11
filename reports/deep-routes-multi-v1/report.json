@@ -1,0 +1,414 @@
+{
+  "splitByCorridor": {
+    "train": [
+      "bengaluru-chennai",
+      "bengaluru-coimbatore",
+      "chennai-madurai",
+      "kochi-bengaluru",
+      "thiruvananthapuram-coimbatore"
+    ],
+    "validation": [
+      "bengaluru-mangaluru"
+    ],
+    "test": [
+      "chennai-coimbatore"
+    ]
+  },
+  "scenarioCounts": {
+    "train": 300,
+    "validation": 200,
+    "test": 240
+  },
+  "edgeScores": {
+    "bengaluru-chennai": {
+      "gnnMaeMinutes": 5.6278,
+      "gnnMaeKwh": 0.6558,
+      "providerMaeMinutes": 8.4509,
+      "nominalMaeKwh": 1.7124
+    },
+    "bengaluru-coimbatore": {
+      "gnnMaeMinutes": 4.474,
+      "gnnMaeKwh": 0.4177,
+      "providerMaeMinutes": 6.2955,
+      "nominalMaeKwh": 0.7823
+    },
+    "chennai-madurai": {
+      "gnnMaeMinutes": 5.262,
+      "gnnMaeKwh": 0.5107,
+      "providerMaeMinutes": 7.2269,
+      "nominalMaeKwh": 1.3983
+    },
+    "kochi-bengaluru": {
+      "gnnMaeMinutes": 5.827,
+      "gnnMaeKwh": 0.5471,
+      "providerMaeMinutes": 9.2313,
+      "nominalMaeKwh": 0.6173
+    },
+    "thiruvananthapuram-coimbatore": {
+      "gnnMaeMinutes": 5.2136,
+      "gnnMaeKwh": 0.4612,
+      "providerMaeMinutes": 8.6937,
+      "nominalMaeKwh": 0.6303
+    },
+    "bengaluru-mangaluru": {
+      "gnnMaeMinutes": 4.5022,
+      "gnnMaeKwh": 0.5178,
+      "providerMaeMinutes": 7.3013,
+      "nominalMaeKwh": 1.0675
+    },
+    "chennai-coimbatore": {
+      "gnnMaeMinutes": 5.0588,
+      "gnnMaeKwh": 0.5807,
+      "providerMaeMinutes": 6.7538,
+      "nominalMaeKwh": 1.1433
+    }
+  },
+  "gnnBestEpoch": 25,
+  "selectorValidationObjective": {
+    "lstm": 0.2827768623828888,
+    "gru": 0.2809861898422241
+  },
+  "selectorBestEpoch": {
+    "lstm": 18,
+    "gru": 39
+  },
+  "selectedOnValidation": "lstm",
+  "selectionCriterion": "lowest validation mean utility regret; accuracy tie-break",
+  "selectorScores": {
+    "lstm": {
+      "bengaluru-chennai": {
+        "pools": 300,
+        "top1Accuracy": 0.93,
+        "meanUtilityRegret": 0.00163,
+        "selectionCounts": [
+          7,
+          0,
+          0,
+          293,
+          0,
+          0
+        ],
+        "oracleCounts": [
+          28,
+          0,
+          0,
+          272,
+          0,
+          0
+        ]
+      },
+      "bengaluru-coimbatore": {
+        "pools": 300,
+        "top1Accuracy": 0.96,
+        "meanUtilityRegret": 0.00825,
+        "selectionCounts": [
+          0,
+          0,
+          0,
+          300,
+          0,
+          0
+        ],
+        "oracleCounts": [
+          12,
+          0,
+          0,
+          288,
+          0,
+          0
+        ]
+      },
+      "chennai-madurai": {
+        "pools": 300,
+        "top1Accuracy": 0.76,
+        "meanUtilityRegret": 0.00383,
+        "selectionCounts": [
+          0,
+          0,
+          0,
+          19,
+          235,
+          46
+        ],
+        "oracleCounts": [
+          11,
+          49,
+          12,
+          14,
+          178,
+          36
+        ]
+      },
+      "kochi-bengaluru": {
+        "pools": 300,
+        "top1Accuracy": 0.9767,
+        "meanUtilityRegret": 0.00133,
+        "selectionCounts": [
+          0,
+          0,
+          0,
+          65,
+          3,
+          232
+        ],
+        "oracleCounts": [
+          0,
+          0,
+          6,
+          64,
+          3,
+          227
+        ]
+      },
+      "thiruvananthapuram-coimbatore": {
+        "pools": 300,
+        "top1Accuracy": 0.95,
+        "meanUtilityRegret": 0.00439,
+        "selectionCounts": [
+          0,
+          0,
+          0,
+          234,
+          66,
+          0
+        ],
+        "oracleCounts": [
+          8,
+          7,
+          0,
+          220,
+          65,
+          0
+        ]
+      },
+      "bengaluru-mangaluru": {
+        "pools": 200,
+        "top1Accuracy": 0.965,
+        "meanUtilityRegret": 0.00233,
+        "selectionCounts": [
+          16,
+          0,
+          0,
+          184,
+          0,
+          0
+        ],
+        "oracleCounts": [
+          18,
+          1,
+          2,
+          179,
+          0,
+          0
+        ]
+      },
+      "chennai-coimbatore": {
+        "pools": 240,
+        "top1Accuracy": 0.9292,
+        "meanUtilityRegret": 0.00137,
+        "selectionCounts": [
+          0,
+          0,
+          0,
+          18,
+          0,
+          222
+        ],
+        "oracleCounts": [
+          0,
+          1,
+          0,
+          33,
+          0,
+          206
+        ]
+      }
+    },
+    "gru": {
+      "bengaluru-chennai": {
+        "pools": 300,
+        "top1Accuracy": 0.92,
+        "meanUtilityRegret": 0.00163,
+        "selectionCounts": [
+          4,
+          3,
+          0,
+          293,
+          0,
+          0
+        ],
+        "oracleCounts": [
+          28,
+          0,
+          0,
+          272,
+          0,
+          0
+        ]
+      },
+      "bengaluru-coimbatore": {
+        "pools": 300,
+        "top1Accuracy": 0.94,
+        "meanUtilityRegret": 0.00825,
+        "selectionCounts": [
+          0,
+          0,
+          0,
+          294,
+          6,
+          0
+        ],
+        "oracleCounts": [
+          12,
+          0,
+          0,
+          288,
+          0,
+          0
+        ]
+      },
+      "chennai-madurai": {
+        "pools": 300,
+        "top1Accuracy": 0.76,
+        "meanUtilityRegret": 0.00383,
+        "selectionCounts": [
+          0,
+          0,
+          0,
+          19,
+          235,
+          46
+        ],
+        "oracleCounts": [
+          11,
+          49,
+          12,
+          14,
+          178,
+          36
+        ]
+      },
+      "kochi-bengaluru": {
+        "pools": 300,
+        "top1Accuracy": 0.9767,
+        "meanUtilityRegret": 0.0014,
+        "selectionCounts": [
+          0,
+          0,
+          2,
+          63,
+          3,
+          232
+        ],
+        "oracleCounts": [
+          0,
+          0,
+          6,
+          64,
+          3,
+          227
+        ]
+      },
+      "thiruvananthapuram-coimbatore": {
+        "pools": 300,
+        "top1Accuracy": 0.95,
+        "meanUtilityRegret": 0.00439,
+        "selectionCounts": [
+          0,
+          0,
+          0,
+          234,
+          66,
+          0
+        ],
+        "oracleCounts": [
+          8,
+          7,
+          0,
+          220,
+          65,
+          0
+        ]
+      },
+      "bengaluru-mangaluru": {
+        "pools": 200,
+        "top1Accuracy": 0.935,
+        "meanUtilityRegret": 0.00637,
+        "selectionCounts": [
+          10,
+          0,
+          0,
+          190,
+          0,
+          0
+        ],
+        "oracleCounts": [
+          18,
+          1,
+          2,
+          179,
+          0,
+          0
+        ]
+      },
+      "chennai-coimbatore": {
+        "pools": 240,
+        "top1Accuracy": 0.5125,
+        "meanUtilityRegret": 0.04426,
+        "selectionCounts": [
+          0,
+          0,
+          0,
+          146,
+          0,
+          94
+        ],
+        "oracleCounts": [
+          0,
+          1,
+          0,
+          33,
+          0,
+          206
+        ]
+      }
+    }
+  },
+  "expectedUtilityBaseline": {
+    "bengaluru-chennai": {
+      "top1Accuracy": 0.9967,
+      "meanUtilityRegret": 1e-05
+    },
+    "bengaluru-coimbatore": {
+      "top1Accuracy": 0.9967,
+      "meanUtilityRegret": 0.0
+    },
+    "chennai-madurai": {
+      "top1Accuracy": 0.7967,
+      "meanUtilityRegret": 0.00242
+    },
+    "kochi-bengaluru": {
+      "top1Accuracy": 0.9733,
+      "meanUtilityRegret": 0.00133
+    },
+    "thiruvananthapuram-coimbatore": {
+      "top1Accuracy": 0.9667,
+      "meanUtilityRegret": 0.00103
+    },
+    "bengaluru-mangaluru": {
+      "top1Accuracy": 0.965,
+      "meanUtilityRegret": 0.0016
+    },
+    "chennai-coimbatore": {
+      "top1Accuracy": 0.9292,
+      "meanUtilityRegret": 0.00137
+    }
+  },
+  "labelSource": "synthetic_simulation",
+  "sourceFiles": {
+    "data/multi-corridors-osrm-v1.json": "d7536065feb633efc992b52a134e5709405d86ce3bcd76e6250e8950c918ae3a",
+    "data/multi-corridors-weather-2025-v1.json.gz": "f3280db8d01aaab915e31e77fd5c74588cba6e10f053afb5d9331d007b4c92b2",
+    "data/stations.india.json": "9050773737c852f3322fd0b9d0c3040a1c0360c41ad199617d2953c4b01fea0b"
+  },
+  "scope": "Seven frozen corridors; test corridor held out entirely; no measured trips"
+}

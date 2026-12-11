@@ -1,5 +1,9 @@
 # Two-stage deep EV routing experiment
 
+The later seven-corridor release and unseen-corridor benchmark are documented
+in `docs/multi-corridor-deep-routing-2026-12-10.md`. This page preserves the
+original one-corridor benchmark and its GRU selector.
+
 ## Model names and what is built
 
 1. **Candidate generation: Directed Edge Message-Passing GNN.** The model

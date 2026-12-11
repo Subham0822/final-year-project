@@ -5,6 +5,8 @@ from services.ai.deep_routes.data import ROOT, graph, paths, weather_history
 from services.ai.deep_routes.explain import explain
 from services.ai.deep_routes.infer import recommend
 from services.ai.deep_routes.api import ResearchRouteInput, forecast_weather, run_research
+from services.ai.deep_routes.multi_data import SPLITS, load_corridors, sample
+from services.ai.deep_routes.data import route_observation
 from datetime import datetime, timezone
 from pydantic import ValidationError
 import pytest
@@ -86,3 +88,61 @@ def test_forecast_weather_uses_departure_hour_in_india_time():
     assert result["rain"] is True
     assert result["ambientC"] == 28
     assert result["windKmh"] == 10
+
+
+def test_multi_corridor_forecast_uses_its_own_points():
+    requested = []
+
+    class Response:
+        def __enter__(self): return self
+        def __exit__(self, *_): return False
+        def read(self, *_):
+            return json.dumps([{"hourly": {"time": ["2026-12-11T06:00"],
+                "temperature_2m": [28], "rain": [0], "wind_speed_10m": [10]}}
+                for _ in range(3)]).encode()
+
+    def open_weather(url, **_kwargs):
+        requested.append(url)
+        return Response()
+
+    result = forecast_weather("2026-12-11T00:30:00Z", corridor_id="chennai-madurai",
+                              urlopen_fn=open_weather,
+                              now=datetime(2026, 12, 10, 0, 0, tzinfo=timezone.utc))
+    assert result["hour"] == 6
+    assert "13.0827" in requested[0] and "9.9252" in requested[0]
+
+
+def test_multi_corridor_release_uses_disjoint_roads_and_lists_candidates():
+    corridors = load_corridors()
+    assert len(corridors) == 7
+    assert set(SPLITS["train"]).isdisjoint(SPLITS["validation"])
+    assert set(SPLITS["train"]).isdisjoint(SPLITS["test"])
+    assert set(SPLITS["validation"]).isdisjoint(SPLITS["test"])
+    report = json.loads((ROOT / "reports/deep-routes-multi-v1/report.json").read_text())
+    assert report["selectedOnValidation"] == "lstm"
+    assert report["labelSource"] == "synthetic_simulation"
+    assert report["edgeScores"]["chennai-coimbatore"]["gnnMaeMinutes"] < report["edgeScores"]["chennai-coimbatore"]["providerMaeMinutes"]
+    assert report["edgeScores"]["chennai-coimbatore"]["gnnMaeKwh"] < report["edgeScores"]["chennai-coimbatore"]["nominalMaeKwh"]
+    for corridor_id in corridors:
+        result = run_research(ResearchRouteInput(corridorId=corridor_id, hour=18, startingSoc=80))
+        assert result["scope"] == "frozen_multi_corridor_research"
+        assert result["model"].endswith("LSTM")
+        assert result["bestRoute"] == result["routes"][0]
+        assert len(result["routes"]) >= 2
+        assert all(route["waitCostBasis"] == "synthetic_assumptions" for route in result["routes"])
+
+
+def test_unknown_corridor_rejected_without_model_prediction():
+    with pytest.raises(ValueError, match="Unsupported deep route corridor"):
+        run_research(ResearchRouteInput(corridorId="unknown-corridor", hour=18))
+
+
+def test_multi_corridor_charging_respects_generic_vehicle_power():
+    corridor = load_corridors()["bengaluru-chennai"]
+    context, _, outcomes = sample(corridor, 20261211, "train")
+    context["starting_soc"] = 65
+    slow = route_observation(corridor.paths[0], corridor.edges, corridor.equipment,
+                             context, outcomes, outcomes, 0, .8, vehicle_charge_kw=60)
+    generic = route_observation(corridor.paths[0], corridor.edges, corridor.equipment,
+                                context, outcomes, outcomes, 0, .8, vehicle_charge_kw=200)
+    assert generic[0][:, 12].sum() < slow[0][:, 12].sum()

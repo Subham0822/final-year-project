@@ -191,7 +191,7 @@ def safe_path(path, edges, energy, equipment, starting_soc, capacity=75.0, reser
 
 
 def route_observation(path, edges, equipment, context, predicted, actual, scenario_seed,
-                      target_soc=0.85):
+                      target_soc=0.85, vehicle_charge_kw=60):
     """Point-in-time features and a separate synthetic realized utility target."""
     from math import cos, pi, sin
     stops = safe_path(path, edges, predicted[:, 1], equipment, context["starting_soc"],
@@ -211,7 +211,7 @@ def route_observation(path, edges, equipment, context, predicted, actual, scenar
                       sin(2 * pi * context["hour"] / 24), cos(2 * pi * context["hour"] / 24),
                       float(context["rain"]), expected_wait / 90, expected_price / 30,
                       float(station is not None), station[1] / 75 if station else 0,
-                      (station[1] / min(60, station[2]) * 60 * 1.15) / 120 if station else 0,
+                      (station[1] / min(vehicle_charge_kw, station[2]) * 60 * 1.15) / 120 if station else 0,
                       target_soc])
         actual_drive += float(actual[index, 0])
         if station:
@@ -220,7 +220,7 @@ def route_observation(path, edges, equipment, context, predicted, actual, scenar
             # queue/tariff shock across competing candidate plans.
             site_seed = sum((i + 1) * ord(char) for i, char in enumerate(edge.start))
             site_rng = Random(scenario_seed + site_seed)
-            charge_minutes += added / min(60, station_power) * 60 * 1.15
+            charge_minutes += added / min(vehicle_charge_kw, station_power) * 60 * 1.15
             actual_wait += max(0, expected_wait * site_rng.uniform(0.35, 2.5) + site_rng.gauss(0, 7))
             actual_cost += added * (expected_price + site_rng.uniform(-4, 4))
     weight = context["preferences"] / context["preferences"].sum()
