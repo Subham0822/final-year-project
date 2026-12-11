@@ -59,6 +59,13 @@ export function SimulationResult({ route }: { route: Route }) {
   const { prediction, plan, frozenRoadScenario } = route;
   if (!prediction && !plan?.simulationInference && !frozenRoadScenario) return null;
 
+  if (prediction?.basis === "gnn_lstm") {
+    return <section className="space-y-1 rounded-lg border border-slate-200 p-3 text-xs">
+      <h3 className="font-bold">GNN predictions · LSTM route selection</h3>
+      <p>Weather inputs are planning assumptions: 28 °C, no rain, 10 km/h wind, 150 kg payload. Missing queue and rate inputs use 10 minutes per stop and ₹20/kWh; posted tariffs take priority.</p>
+      <p>Time and energy come from models trained on synthetic outcomes. Battery reserve and connector checks remain required. Predictions are not measured trip results.</p>
+    </section>;
+  }
   if (!prediction || prediction.basis === "deterministic_demo") {
     const unavailable = frozenRoadScenario?.status === "unavailable" ? frozenRoadScenario : null;
     const reason = unavailable?.reason ?? prediction?.reason;

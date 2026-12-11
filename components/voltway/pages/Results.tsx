@@ -1,3 +1,4 @@
+import { SimulationResult } from "../components/SimulationResult";
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTrip } from '../context/TripContext';
@@ -49,6 +50,7 @@ export const Results = () => {
  </dl>
  {routeExplanation?.routeId === route.id && routeExplanation.summary &&
  <section className="vo-explanation" aria-label="Why this route"><h3>Why this route?</h3><p>{routeExplanation.summary}</p></section>}
+ <SimulationResult route={route}/>
  <RouteBatteryChart route={route}/>
  <div className="vo-energy"><span>Energy: {known(route.energyEstimateKwh?.value) ? number(route.energyEstimateKwh?.value) + ' kWh' : 'Unknown'}{known(route.energyEstimateKwh?.low) && known(route.energyEstimateKwh?.high) ? ` (range ${number(route.energyEstimateKwh?.low)}–${number(route.energyEstimateKwh?.high)} kWh)` : ''}</span></div>
  <details className="vo-estimated"><summary>How this was estimated</summary><dl><div><dt>Provider’s estimate</dt><dd>{known(route.providerDriveMinutes) ? number(route.providerDriveMinutes) + ' min' : 'Unknown'}</dd></div><div><dt>Planned driving time</dt><dd>{known(route.totalDriveMinutes) ? number(route.totalDriveMinutes) + ' min' : 'Unknown'}</dd></div></dl>

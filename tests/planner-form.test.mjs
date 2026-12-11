@@ -50,7 +50,7 @@ test('energy provenance uses every leg, never the first-leg aggregate',()=>{
 test('API mapping exposes mixed leg provenance without changing returned energy values',async t=>{
  const {api}=await import('../components/voltway/lib/api.ts');
  t.mock.method(globalThis,'fetch',()=>Response.json({success:true,data:{bestRoute:{id:'r',label:'Route',geometry:[a,b],totalDistanceKm:590,totalTravelMinutes:589,totalChargingCost:null,stops:[],energyEstimateKwh:{value:90.7,low:81.7,high:99.8,source:'physics',as_of:null},roadLegs:[{routeSource:'osrm',energyEstimateKwh:{source:'physics'}},{routeSource:'heuristic',energyEstimateKwh:{source:'ridge_simulated'}}]},alternatives:[]}}));
- const {routes}=await api.recommendRoute(makePlanningRequest(a,b,'',v,planningOptions(false,'','')));
+ const {routes}=await api.recommendRoute(makePlanningRequest(a,b,'',v,planningOptions(true,'','')));
  assert.equal(routes[0].sourceDescriptions.energy.label,'mixed');
  assert.equal(routes[0].sourceDescriptions.road.label,'mixed');
  assert.equal(routes[0].energyEstimateKwh.value,90.7);

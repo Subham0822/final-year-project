@@ -1,3 +1,4 @@
+from fastapi import HTTPException
 import asyncio
 from concurrent.futures import Future
 from copy import deepcopy
@@ -243,15 +244,15 @@ def test_disabled_normal_inference_does_not_load_or_leak_estimates(service, monk
     monkeypatch.setenv("VOLTPATH_SIMULATION_FROZEN_ROADS", "1")
     service.cache.get_json.return_value = None
     payload = request_payload() | {"planningMode": "normal", "simulationInference": None}
-    response = execute(payload)
-    assert response["prediction"]["reason"] == "disabled"
-    assert response["prediction"]["fallbackBasis"] == "deterministic_planner"
-    assert "frozenRoadScenario" not in response
-    assert response["bestRoute"]["totalChargingCost"] is None
-    assert response["bestRoute"]["totalWaitMinutes"] is None
-    assert "expectedArrivalAt" not in response["bestRoute"]
+    def unavailable(_):
+        raise ImportError("GNN checkpoint unavailable")
+    monkeypatch.setattr(routing_service, "planner_models", unavailable)
+    with pytest.raises(HTTPException) as caught:
+        execute(payload)
+    assert caught.value.status_code == 503
+    assert "GNN/LSTM" in caught.value.detail
     service.load.assert_not_called()
-    service.cache.get_json.assert_called_once()
+    service.cache.get_json.assert_not_called()
 
 
 def test_bundle_loader_contract_cache_and_timeout(monkeypatch):

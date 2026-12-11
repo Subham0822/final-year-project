@@ -15,11 +15,12 @@ export function approximate(r: Route) {
 }
 export function preference(r: Route) {
     const mode = r.plan?.mode;
+    if (r.prediction?.basis === 'gnn_lstm') return `LSTM selection · ${mode ?? 'balanced'} preference`;
     return mode === 'cheapest' ? (known(r.chargingCost) ? 'cheapest' : 'cheapest requested; costs unknown') : mode === 'fastest' ? 'fastest' : mode === 'balanced' ? 'balanced' : 'preference unknown';
 }
 export function provenance(r: Route, kind: 'road' | 'energy' | 'price' | 'wait') {
     if (kind === 'road' || kind === 'energy') {
-        const labels: Record<string, string> = kind === 'road' ? { osrm: 'OSRM', mapbox: 'Mapbox', heuristic: 'approximate', frozen_osrm: 'approximate (saved OSRM geometry)', mixed: 'mixed' } : { physics: 'physics', physics_fallback: 'physics (fallback)', ridge_simulated: 'simulated', hybrid_simulated: 'simulated (experimental hybrid)' };
+        const labels: Record<string, string> = kind === 'road' ? { osrm: 'OSRM', mapbox: 'Mapbox', heuristic: 'approximate', frozen_osrm: 'approximate (saved OSRM geometry)', mixed: 'mixed' } : { gnn_synthetic: 'GNN (synthetic training)', physics: 'physics', physics_fallback: 'physics (fallback)', ridge_simulated: 'simulated', hybrid_simulated: 'simulated (experimental hybrid)' };
         const sources = r.roadLegs?.map(l => kind === 'road' ? l.routeSource ?? l.provenance?.source : l.energyEstimateKwh?.source) ?? [];
         if (!sources.length && kind === 'road')
             sources.push(r.roadSource ?? r.roadProvenance?.source);
@@ -27,7 +28,7 @@ export function provenance(r: Route, kind: 'road' | 'energy' | 'price' | 'wait')
         const s = { label: new Set(names).size > 1 ? 'mixed' : names[0] ?? 'unknown', tooltip: names.map((name, i) => `Leg ${i + 1}: ${name}${sources[i] === 'physics_fallback' ? '; the trained model was not used here' : ''}`).join('. ') || 'Source was not returned by the API.' };
         return { ...s, tooltip: s.tooltip + (kind === 'road' && approximate(r) ? '. Geometry joins approximate waypoints; distances and times are indicative.' : '') };
     }
-    const labels: Record<string, string> = { user_assumption: 'assumed', unknown: 'unknown', simulated: 'simulated', no_charging: 'none needed', ...(kind === 'price' ? { posted_quote: 'published' } : {}) };
+    const labels: Record<string, string> = { planner_assumption: 'planning assumption', user_assumption: 'assumed', unknown: 'unknown', simulated: 'simulated', no_charging: 'none needed', ...(kind === 'price' ? { posted_quote: 'published' } : {}) };
     const sources = r.chargingStops.map(s => kind === 'price' ? s.costBasis : s.waitBasis);
     const estimate = kind === 'price' ? r.chargingCostEstimateInr : r.waitEstimateMinutes;
     if (!sources.length)

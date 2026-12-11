@@ -48,7 +48,7 @@ export function OutcomeAnalytics() {
       <h2 id="scope-title">What these numbers cover</h2>
       <p>Road routes and charger locations came from public sources. Driving outcomes, charger queues, charging prices and the “best route” labels were generated for training and evaluation. Charger wait and price shown in the app are synthetic estimates when a real value is unavailable.</p>
       <p><strong>Measured trip accuracy: not available yet.</strong> No completed Indian EV trip was used to calculate these percentages. The planned driver pilot was cancelled.</p>
-      <p>The older Bengaluru → Bhubaneswar route uses a separate GNN + GRU model. Its GRU chose the simulated best plan in {percent(original.stage2.scores.gru.test.top1Accuracy)} of its own {original.stage2.scores.gru.test.candidatePools} test scenarios. That test is different and should not be combined with the South India result.</p>
+      <p>The archived Bengaluru → Bhubaneswar experiment used a separate GNN + GRU model. Normal Trip Planner routes now require GNN + LSTM inference. Its GRU chose the simulated best plan in {percent(original.stage2.scores.gru.test.top1Accuracy)} of its own {original.stage2.scores.gru.test.candidatePools} test scenarios. That test is different and should not be combined with the South India result.</p>
       <div className="vp-evidence-links"><a href="/evidence/deep-route-model-results.md" download>Download detailed model results</a></div>
     </section>
   </section>;

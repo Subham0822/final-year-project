@@ -83,13 +83,13 @@ export const TripProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return { ...GENERIC_VEHICLE, currentSoC };
   });
   const [routes, setRoutes] = useState<Route[]>(() => {
-    const saved = sessionStorage.getItem('v_routes_india_v1');
+    const saved = sessionStorage.getItem('v_routes_gnn_lstm_v1');
     return saved ? JSON.parse(saved) : [];
   });
-  const [selectedRouteId, setSelectedRouteId] = useState<string | null>(() => sessionStorage.getItem('v_selectedRouteId_india_v1'));
-  const [recommendationId, setRecommendationId] = useState<string | null>(() => sessionStorage.getItem('v_recommendationId_india_v1'));
+  const [selectedRouteId, setSelectedRouteId] = useState<string | null>(() => sessionStorage.getItem('v_selectedRouteId_gnn_lstm_v1'));
+  const [recommendationId, setRecommendationId] = useState<string | null>(() => sessionStorage.getItem('v_recommendationId_gnn_lstm_v1'));
   const [routeExplanation, setRouteExplanation] = useState<RouteExplanation | null>(() => {
-    try { return JSON.parse(sessionStorage.getItem('v_routeExplanation_india_v2') || 'null'); }
+    try { return JSON.parse(sessionStorage.getItem('v_routeExplanation_gnn_lstm_v1') || 'null'); }
     catch { return null; }
   });
   const [stations, setStations] = useState<Station[]>([]);
@@ -104,10 +104,10 @@ export const TripProvider: React.FC<{ children: React.ReactNode }> = ({ children
     sessionStorage.setItem('v_departure', departure);
     sessionStorage.setItem('v_plannedDeparture', plannedDeparture || '');
     sessionStorage.setItem('v_vehicle', JSON.stringify(vehicle));
-    sessionStorage.setItem('v_routes_india_v1', JSON.stringify(routes));
-    sessionStorage.setItem('v_selectedRouteId_india_v1', selectedRouteId || '');
-    sessionStorage.setItem('v_recommendationId_india_v1', recommendationId || '');
-    sessionStorage.setItem('v_routeExplanation_india_v2', JSON.stringify(routeExplanation));
+    sessionStorage.setItem('v_routes_gnn_lstm_v1', JSON.stringify(routes));
+    sessionStorage.setItem('v_selectedRouteId_gnn_lstm_v1', selectedRouteId || '');
+    sessionStorage.setItem('v_recommendationId_gnn_lstm_v1', recommendationId || '');
+    sessionStorage.setItem('v_routeExplanation_gnn_lstm_v1', JSON.stringify(routeExplanation));
     sessionStorage.setItem('v_hasSearched', String(hasSearched));
   }, [origin, destination, departure, plannedDeparture, vehicle, routes, selectedRouteId, recommendationId, routeExplanation, hasSearched]);
 

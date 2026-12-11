@@ -128,6 +128,12 @@ def test_offline_bengaluru_bhubaneswar_with_explicit_demo(monkeypatch):
         vehicle={"batteryCapacityKwh": 75, "efficiencyKmPerKwh": 6.5,
                  "maxChargingPowerKw": 200, "connectorType": "CCS2"},
     )
+    from services.platform.tests.test_neural_planner import Models
+    model = Models()
+    model.predict_leg = lambda start, end, leg: dict(
+        durationMinutes=leg["durationMinutes"] * 1.05,
+        energyKwh=leg["distanceKm"] * .15, source="gnn_synthetic")
+    monkeypatch.setattr(service, "planner_models", lambda _: model)
     with offline_osrm():
         result = service.route_recommend(request)
         demo = service.route_recommend(request.model_copy(update={"planningMode": "demo"}))
@@ -144,9 +150,10 @@ def test_offline_bengaluru_bhubaneswar_with_explicit_demo(monkeypatch):
     assert route["finalSoc"] == pytest.approx(arrivals[-1], abs=0.01)
     assert route["roadProvenance"]["source"] == "osrm"
     assert route["providerDriveMinutes"] == sum(leg["providerDriveMinutes"] for leg in route["roadLegs"])
-    assert route["totalChargingCost"] is None
-    assert route["totalWaitMinutes"] is None
-    assert route["totalTravelMinutes"] is None
+    assert route["totalChargingCost"] > 0
+    assert route["totalWaitMinutes"] == 10 * len(route["stops"])
+    assert route["totalTravelMinutes"] > 0
+    assert result["assumptions"]["modelPlanningDefaults"]["assumedWaitMinutesPerStop"] == 10
     assert result["liveSnapshot"]["isSimulated"] is False
     assert result["catalogProvenance"]["isSynthetic"] is False
     assert demo["feasible"] is True

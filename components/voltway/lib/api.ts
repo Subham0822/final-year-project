@@ -88,6 +88,8 @@ type BackendRecommendation = {
   assumptions?: PlanningAssumptions;
   feasible?: boolean;
   blockingGap?: Route["blockingGap"];
+  reason?: string;
+  routes?: BackendRouteOption[];
   bestRoute: BackendRouteOption | null;
   alternatives: BackendRouteOption[];
   fallback?: boolean;
@@ -183,8 +185,14 @@ function mapRoute(
 }
 
 function mapRecommendation(payload: BackendRecommendation, plan: RouteRequest): { routes: Route[]; recommendationId?: string; routeExplanation?: RouteExplanation | null } {
+  if (plan.planningMode === "normal" && payload.prediction?.basis !== "gnn_lstm") {
+    throw new Error("GNN/LSTM model results are unavailable. No route recommendation was accepted.");
+  }
+  if (!payload.bestRoute && payload.feasible === false) {
+    throw new Error(payload.reason || "No GNN-predicted route meets the battery reserve and connector requirements.");
+  }
   const seen = new Set<string>();
-  const options = [payload.bestRoute, ...payload.alternatives].filter((route): route is BackendRouteOption => {
+  const options = [payload.bestRoute, ...(payload.routes ?? payload.alternatives)].filter((route): route is BackendRouteOption => {
     if (!route || seen.has(route.id)) {
       return false;
     }
@@ -288,7 +296,7 @@ export const api = {
 
 type Leg = {routeSource?:string;provenance?:{source?:string};energyEstimateKwh?:{source:string}};
 const road:Record<string,string>={osrm:'OSRM',mapbox:'Mapbox',heuristic:'approximate',frozen_osrm:'approximate (saved OSRM geometry)',mixed:'mixed'};
-const energy:Record<string,string>={physics:'physics',physics_fallback:'physics (fallback)',ridge_simulated:'simulated',hybrid_simulated:'simulated (experimental hybrid)'};
+const energy:Record<string,string>={gnn_synthetic:'GNN (synthetic training)',physics:'physics',physics_fallback:'physics (fallback)',ridge_simulated:'simulated',hybrid_simulated:'simulated (experimental hybrid)'};
 export function sourceLabel(kind:'road'|'energy',legs:Leg[]|undefined,routeSource?:string) {
   const labels=kind==='road'?road:energy;
   const sources=legs?.map(l=>kind==='road'?l.routeSource??l.provenance?.source:l.energyEstimateKwh?.source)??[];

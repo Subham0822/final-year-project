@@ -27,7 +27,7 @@ export const Home = () => {
     finally{submitting.current=false;}
   };
   return <div className="vp-planner">
-    <div className="vp-page-heading"><h1>Plan your EV trip</h1><p>Choose your route, departure time and starting battery.</p></div>
+    <div className="vp-page-heading"><h1>Plan your EV trip</h1><p>Choose your route, departure time and starting battery. GNN predicts road outcomes; LSTM selects among feasible plans.</p></div>
     <div className="vp-planner-grid">
       <form className="vp-panel vp-form" noValidate onSubmit={e=>{e.preventDefault();void submit();}}>
         <h2>Trip details</h2>
@@ -46,7 +46,7 @@ export const Home = () => {
         {error&&!isLoading&&<div className="vp-error" role="alert" ref={errorRef} tabIndex={-1}>{error}</div>}
         <div className="vp-actions"><button type="submit" className="vp-primary" disabled={isLoading||!CITY_LABELS.length}>{isLoading?<><LoaderCircle className="vp-spinner" size={18} aria-hidden="true"/>Finding routes…</>:<>Find Routes <ArrowRight size={18} aria-hidden="true"/></>}</button></div>
         <div className="vp-plan-status">
-          <p role="status" aria-live="polite" aria-atomic="true">{isLoading?'Finding routes and charging options. Please wait.':''}</p>
+          <p role="status" aria-live="polite" aria-atomic="true">{isLoading?'Running GNN predictions and LSTM route selection. Please wait.':''}</p>
         </div>
       </form>
       <aside className="vp-panel vp-overview"><h2>Trip Overview</h2><dl><div><dt>Route</dt><dd>{origin||'Choose starting city'}<span className="vp-route-arrow">→</span>{destination||'Choose destination'}</dd></div><div><dt>Starting battery</dt><dd>{vehicle.currentSoC}%</dd></div></dl></aside>

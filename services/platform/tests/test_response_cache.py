@@ -58,7 +58,7 @@ def test_key_identity():
 
 
 @pytest.mark.parametrize("fallback_source", ["mapbox", "heuristic", "mixed"])
-def test_fallback_expires_immediately_and_primary_cache_preserves_scope(monkeypatch, fallback_source):
+def test_demo_fallback_expires_immediately_and_primary_cache_preserves_scope(monkeypatch, fallback_source):
     monkeypatch.setenv("VOLTPATH_ENABLE_SIMULATION_INFERENCE", "0")
     memory = _MemoryCache()
     sources = iter([fallback_source, "osrm", "osrm"])
@@ -68,11 +68,11 @@ def test_fallback_expires_immediately_and_primary_cache_preserves_scope(monkeypa
     monkeypatch.setattr(routing_service, "build_forecast_resolver", lambda *args: None)
     monkeypatch.setattr(routing_service, "get_osrm_diagnostics",
                         lambda: {"mapbox_attempts": 0, "errors": 0, "timeouts": 0})
-    request = _payload()
+    request = _payload().model_copy(update={"planningMode": "demo"})
 
     assert routing_service.route_recommend(request)["routeSource"] == fallback_source
     assert not memory.store
     assert routing_service.route_recommend(request)["_diagnostics"]["from_cache"] is False
     assert routing_service.route_recommend(request)["_diagnostics"]["from_cache"] is True
-    assert routing_service.route_recommend(request.model_copy(update={"planningMode": "demo"}))["_diagnostics"]["from_cache"] is False
+    assert routing_service.route_recommend(request.model_copy(update={"simulationScenario": "price_surge"}))["_diagnostics"]["from_cache"] is False
     assert memory.ttls == [routing_service.ROUTE_TTL_SECONDS] * 2

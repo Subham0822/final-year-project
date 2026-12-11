@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import json
 import urllib.error
 from urllib.parse import urlencode
 
@@ -84,7 +85,15 @@ def call_service(
         return fetch_json(url, method=method, payload=payload, timeout=timeout)
     except urllib.error.HTTPError as error:
         status = error.code if error.code in {400, 404, 503} else 502
-        raise HTTPException(status_code=status, detail=f"{service_name} returned {error.code}") from error
+        detail = f"{service_name} returned {error.code}"
+        if status in {400, 503}:
+            try:
+                body = json.loads(error.read(8192))
+                if isinstance(body.get("detail"), str):
+                    detail = body["detail"]
+            except (ValueError, OSError, AttributeError):
+                pass
+        raise HTTPException(status_code=status, detail=detail) from error
     except (urllib.error.URLError, TimeoutError, ValueError) as error:
         raise HTTPException(status_code=503, detail=f"{service_name} is unavailable") from error
 

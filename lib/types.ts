@@ -105,7 +105,7 @@ export type LiveContext = {
 };
 
 export type PlanningMode = "normal" | "demo";
-export type CostBasis = "unknown" | "no_charging" | "posted_quote" | "user_assumption" | "simulated";
+export type CostBasis = "unknown" | "no_charging" | "posted_quote" | "planner_assumption" | "user_assumption" | "simulated";
 export type WaitBasis = Exclude<CostBasis, "posted_quote">;
 export type TimeBasis = "drive_and_charge_excludes_unknown_wait" | "planned_with_wait" | "preview_drive_only";
 
@@ -114,7 +114,7 @@ export type RoadProvenance = {
   profile?: string;
   dataVersion: string | null;
   versionStatus: "pinned" | "unpinned" | "operator_declared";
-  etaBasis?: "provider_estimate" | "time_band_assumption_v1";
+  etaBasis?: "provider_estimate" | "time_band_assumption_v1" | "gnn_synthetic";
   geometryBasis?: "approximate_waypoint_lines" | null;
 } | {
   source: "frozen_osrm";
@@ -192,7 +192,15 @@ export type SimulationInferenceInput = {
   hvacKw: number;
 };
 
-export type SimulationPrediction = {
+export type NeuralPrediction = {
+  basis: "gnn_lstm";
+  outcomeModel: "GNN";
+  selectorModel: "LSTM";
+  syntheticLabels: true;
+  requestedInputs?: undefined;
+};
+
+export type SimulationPrediction = NeuralPrediction | {
   schemaVersion: 1;
   simulationOnly: true;
   requestedInputs: SimulationInferenceInput;
@@ -500,7 +508,7 @@ export type RecommendationResponse = {
   catalogProvenance: CatalogProvenance;
   assumptions: PlanningAssumptions;
   optimization: {
-    strategy: "pareto-dynamic-weighted";
+    strategy: "pareto-dynamic-weighted" | "gnn-lstm";
     preferences: OptimizationPreferences;
     frontierSize: number;
     tradeoffChart: RouteTradeoffPoint[];

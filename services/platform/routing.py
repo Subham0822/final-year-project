@@ -77,7 +77,7 @@ def route_variant(stops: list[dict[str, Any]]) -> str:
 
 
 def route_objectives(route: dict[str, Any], request: TripRequest) -> dict[str, float | None]:
-    drive_energy_kwh = route.get("drivingEnergyKwh", physics_energy(request, route["totalDistanceKm"]))
+    drive_energy_kwh = route["drivingEnergyKwh"] if "drivingEnergyKwh" in route else physics_energy(request, route["totalDistanceKm"])
     battery_usage_kwh = round(drive_energy_kwh, 2)
     battery_usage_percent = round(min(100, (battery_usage_kwh / request.vehicle.batteryCapacityKwh) * 100), 1)
     return {
@@ -126,7 +126,7 @@ def tradeoff_chart(routes: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return points
 
 
-def finalize_routes(routes: list[dict[str, Any]], request: TripRequest) -> list[dict[str, Any]]:
+def finalize_routes(routes: list[dict[str, Any]], request: TripRequest, *, model_order: bool = False) -> list[dict[str, Any]]:
     feasible_routes = [route for route in routes if route.get("feasible", True)]
     comparison_pool = feasible_routes or routes
     for route in routes:
@@ -156,7 +156,9 @@ def finalize_routes(routes: list[dict[str, Any]], request: TripRequest) -> list[
         for key in ("timeMinutes", "cost", "batteryUsageKwh", "waitTimeMinutes")
     }
     comparable = {key: values for key, values in columns.items() if None not in values}
-    if request.mode == "cheapest":
+    if model_order:
+        pass  # Preserve the LSTM ordering; objective summaries do not rank routes.
+    elif request.mode == "cheapest":
         routes.sort(key=lambda route: (route["totalChargingCost"] is None,
                                        route["totalChargingCost"] or 0, route["plannedMinutes"]))
     elif request.mode == "fastest":
@@ -186,7 +188,7 @@ def finalize_routes(routes: list[dict[str, Any]], request: TripRequest) -> list[
             elif route is cheapest:
                 route["routeCategory"] = "cheapest"
         route["routeVariant"] = route_variant(route["stops"])
-        route["weightedScore"] = route["score"]
+        route["weightedScore"] = None if model_order else route["score"]
         cost = route["totalChargingCost"]
         wait = route["totalWaitMinutes"]
         time_basis = "drive and charge" if wait is None else "planned travel"
@@ -194,7 +196,7 @@ def finalize_routes(routes: list[dict[str, Any]], request: TripRequest) -> list[
             f"{route['plannedMinutes']} min {time_basis}, "
             f"{'charging cost unknown' if cost is None else f'INR {round(cost)} estimated charging cost'}."
         )
-        if request.mode == "cheapest" and route.get("feasible", True) and cost is None:
+        if not model_order and request.mode == "cheapest" and route.get("feasible", True) and cost is None:
             route["costRankingNote"] = (
                 "Charging cost is unknown. Routes with a known cost rank first."
                 if known_costs else
@@ -388,7 +390,8 @@ def build_success_response(
     pareto_routes = [route for route in final_candidates if route["isParetoOptimal"]]
     response: dict[str, Any] = {
         "bestRoute": final_candidates[0],
-        "alternatives": final_candidates[1:4],
+        "alternatives": final_candidates[1:],
+        "routes": final_candidates,
         "paretoRoutes": pareto_routes,
         "directDistanceKm": round(direct_distance_km, 2),
         "feasible": final_candidates[0].get("feasible", True),
@@ -429,6 +432,7 @@ def route_option(
     total_distance_km: float,
     total_drive_minutes: float,
     route_source: str,
+    *, neural: bool = False,
 ) -> dict[str, Any]:
     total_charging_minutes = sum(stop["chargingMinutes"] for stop in stops)
     waits = [stop["waitMinutes"] for stop in stops]
@@ -438,7 +442,7 @@ def route_option(
     total_cost = round(sum(costs), 2) if None not in costs else None
     detour = round(max(0, total_distance_km - direct_distance_km), 2)
     route_weights = weights(request.mode)
-    score = round(clamp(100 - total_distance_km * route_weights["distance"]
+    score = None if neural else round(clamp(100 - total_distance_km * route_weights["distance"]
                         - planned_minutes * route_weights["time"] - detour * route_weights["detour"], 1, 99), 1)
     ratios = [stop["forecast"]["availabilityRatio"] for stop in stops if stop["forecast"]]
     avg_availability = round(sum(ratios) / len(ratios), 2) if ratios else None
@@ -468,11 +472,11 @@ def route_option(
         "score": score,
         "routeSource": route_source,
         "explanation": {
-            "distanceScore": round(max(0, 100 - total_distance_km * route_weights["distance"]), 1),
-            "timeScore": round(max(0, 100 - planned_minutes * route_weights["time"]), 1),
-            "priceScore": round(max(0, 100 - total_cost * route_weights["price"]), 1) if total_cost is not None else None,
+            "distanceScore": None if neural else round(max(0, 100 - total_distance_km * route_weights["distance"]), 1),
+            "timeScore": None if neural else round(max(0, 100 - planned_minutes * route_weights["time"]), 1),
+            "priceScore": None if neural else round(max(0, 100 - total_cost * route_weights["price"]), 1) if total_cost is not None else None,
             "availabilityScore": avg_availability,
-            "detourScore": round(max(0, 100 - detour * route_weights["detour"]), 1),
+            "detourScore": None if neural else round(max(0, 100 - detour * route_weights["detour"]), 1),
             "summary": "Direct route within modeled reserve."
             if not stops else "Compatible charging stops within modeled reserve.",
         },
@@ -504,14 +508,14 @@ def estimated_hops(stations, destination, range_km):
 def recommend_route(
     request: TripRequest, stations: list[dict], forecast_resolver: Callable | None = None,
     *, evaluate_simulation: Callable | None = None, road_resolver: Callable | None = None,
-    reference_preview: dict | None = None,
+    reference_preview: dict | None = None, models: Any = None,
 ):
     """Explore alternate charger chains depth-first, validating each directed road leg."""
     origin, destination = request.origin.model_dump(), request.destination.model_dump()
     deadline = monotonic() + 26  # Leave room for the final provider call inside the gateway timeout.
     departure = parse_datetime(request.departureTime)
     demo = request.planningMode == "demo"
-    include_timeline = request.simulationInference is not None
+    include_timeline = request.simulationInference is not None or models is not None
     catalog = [s for s in stations if eligible(s, request.vehicle.connectorType, demo)]
     candidates = []
     roads = {}
@@ -524,7 +528,18 @@ def recommend_route(
     def road(a, b):
         key = (a["lat"], a["lng"], b["lat"], b["lng"])
         if key not in roads:
-            roads[key] = resolve_road(a, b, departure.hour)
+            leg = resolve_road(a, b, departure.hour)
+            if models is not None and leg is not None and leg["source"] in ROAD_PROVIDERS:
+                prediction = models.predict_leg(a, b, leg)
+                minutes, energy = prediction["durationMinutes"], prediction["energyKwh"]
+                if prediction.get("source") != "gnn_synthetic" or any(
+                    type(value) not in (int, float) or not math.isfinite(value) or value <= 0
+                    for value in (minutes, energy)
+                ):
+                    raise ValueError("GNN returned invalid road outcomes")
+                leg = dict(leg, durationMinutes=minutes, modelEnergyKwh=energy,
+                           energySource=prediction["source"], modelPrediction=prediction)
+            roads[key] = leg
         return roads[key]
 
     # A frozen preview can contain several legs. Only resolved edges may enter the search.
@@ -561,7 +576,7 @@ def recommend_route(
         targets.extend(item for _, _, item in choices)
         record_gap(point, destination, "coverage_gap", "No reachable compatible charger chain was verified from this point.")
         for target in targets:
-            if len(candidates) >= 4:
+            if models is None and len(candidates) >= 4:
                 return
             if len(roads) >= MAX_ROAD_CHECKS or expansions >= MAX_EXPANSIONS or monotonic() >= deadline:
                 limited = True
@@ -582,9 +597,13 @@ def recommend_route(
             # At a charging stop select energy for the actual departure-hour AC load.
             # Test the three possible power bands and keep the smallest sufficient charge.
             options = []
-            for power in ((.75, 1.25, 1.8) if request.simulateAcUsage else (0,)):
-                trial_energy = physics_energy(request, leg["distanceKm"], (hvac_kw + power) * minutes / 60)
-                needed = required_soc(request, energy_estimate(request, trial_energy))
+            for power in ((0,) if models is not None else (.75, 1.25, 1.8) if request.simulateAcUsage else (0,)):
+                if models is not None:
+                    trial_estimate = energy_estimate(request, leg["modelEnergyKwh"], source="gnn_synthetic")
+                else:
+                    trial_energy = physics_energy(request, leg["distanceKm"], (hvac_kw + power) * minutes / 60)
+                    trial_estimate = energy_estimate(request, trial_energy)
+                needed = required_soc(request, trial_estimate)
                 stop = charge_for_leg(request, station, arrival_soc, needed, forecast,
                                       departure + timedelta(minutes=elapsed)) if station else None
                 if station and stop is None:
@@ -592,8 +611,11 @@ def recommend_route(
                 leave = elapsed + ((stop["waitMinutes"] or 0) + stop["chargingMinutes"] if stop else 0)
                 hour = (departure + timedelta(minutes=leave)).hour
                 actual_power = (1.8 if 11 <= hour <= 17 else 1.25 if 8 <= hour <= 21 else .75) if request.simulateAcUsage else 0
-                consumption = physics_energy(request, leg["distanceKm"], (hvac_kw + actual_power) * minutes / 60)
-                estimate = energy_estimate(request, consumption)
+                if models is not None:
+                    estimate = trial_estimate
+                else:
+                    consumption = physics_energy(request, leg["distanceKm"], (hvac_kw + actual_power) * minutes / 60)
+                    estimate = energy_estimate(request, consumption)
                 soc = (stop["departureSoc"] if stop else arrival_soc) - required_soc(request, estimate)
                 if soc >= request.reserveSoc - SOC_EPSILON:
                     options.append((leave, stop, estimate, soc))
@@ -633,7 +655,10 @@ def recommend_route(
                 label = f"{len(next_stops)}-Stop Route" if next_stops else "Direct Route"
                 candidate = route_option(request, label, geometry, next_stops, direct["distanceKm"],
                                          sum(segment["distanceKm"] for segment in next_legs), sum(segment["durationMinutes"] for segment in next_legs),
-                                         next(iter(sources)) if len(sources) == 1 else "mixed")
+                                         next(iter(sources)) if len(sources) == 1 else "mixed", neural=models is not None)
+                if models is not None:
+                    candidate["roadProvenance"]["etaBasis"] = "gnn_synthetic"
+                    candidate["id"] += f"-candidate-{len(candidates) + 1}"
                 candidate.update(feasible=True, finalSoc=round(soc, 2), drivingEnergyKwh=sum(segment["energyKwh"] for segment in next_legs),
                                  minimumArrivalSoc=round(min([soc] + [s["arrivalSoc"] for s in next_stops]), 2))
                 candidate["roadLegs"] = []
@@ -644,6 +669,9 @@ def recommend_route(
                     if include_timeline:
                         road_leg.update(expectedDepartureAt=segment["expectedDepartureAt"],
                                         expectedArrivalAt=segment["expectedArrivalAt"])
+                    if models is not None:
+                        road_leg.update(start=segment["geometry"][0], end=segment["geometry"][-1],
+                                        modelPrediction=segment.get("modelPrediction"))
                     raw = segment.get("providerDriveMinutes")
                     road_leg["routeSource"] = segment["source"]
                     road_leg["provenance"] = {
@@ -653,6 +681,8 @@ def recommend_route(
                         raw if (segment["source"] in ROAD_PROVIDERS or segment["source"] == FROZEN_OSRM)
                         and type(raw) in (int, float) and math.isfinite(raw) and raw >= 0 else None
                     )
+                    if models is not None:
+                        road_leg["provenance"]["etaBasis"] = "gnn_synthetic"
                     candidate["roadLegs"].append(road_leg)
                 raw_minutes = [leg["providerDriveMinutes"] for leg in candidate["roadLegs"]]
                 if None not in raw_minutes:
@@ -662,6 +692,16 @@ def recommend_route(
                     return  # Extending this successful branch adds a redundant stop.
 
     explore(origin, None, request.startingSoc, 0, None, [], [])
+    if not candidates and models is not None:
+        # No deterministic preview can masquerade as a model recommendation.
+        return {
+            "bestRoute": None, "alternatives": [], "routes": [], "paretoRoutes": [],
+            "feasible": False, "reason": gap.get("detail", "No feasible model candidates"),
+            "blockingGap": dict(gap, searchLimitReached=limited),
+            "planningMode": request.planningMode, "routeSource": direct["source"],
+            "prediction": {"basis": "gnn_lstm", "status": "no_feasible_candidates",
+                           "syntheticLabels": True},
+        }
     if not candidates:
         if limited:
             gap["searchLimitReached"] = True
@@ -679,7 +719,20 @@ def recommend_route(
             request, candidates, route_deadline=deadline, route_option=route_option,
             direct_distance=direct["distanceKm"],
         )
-    result = build_success_response(request, finalize_routes(candidates, request), direct["distanceKm"], direct["source"])
+    if models is not None:
+        before = {route["id"] for route in candidates}
+        candidates, prediction = models.select_routes(candidates)
+        prediction = dict(prediction, basis="gnn_lstm", outcomeModel="GNN", selectorModel="LSTM",
+                          syntheticLabels=True)
+        for route in candidates:
+            route["prediction"] = prediction
+        if len(candidates) != len(before) or {route["id"] for route in candidates} != before:
+            raise ValueError("LSTM must return every feasible candidate exactly once")
+    result = build_success_response(request, finalize_routes(candidates, request, model_order=models is not None), direct["distanceKm"], direct["source"])
+    if models is not None:
+        result["optimization"]["strategy"] = "gnn-lstm"
+        result["candidateSearch"] = {"limitReached": limited, "roadChecks": len(roads),
+                                     "expansions": expansions, "returned": len(candidates)}
     if prediction is not None:
         result["prediction"] = prediction
     if not result["feasible"]:
