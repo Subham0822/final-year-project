@@ -8,7 +8,7 @@
 .vi-mode.vo-amber {background:#FEF3C7;border-color:#B45309;}
 .vi-mode p+p,.vi-status p {margin-top:6px;}
 .vi-status {border-left:3px solid #0F766E;}
-.vi-status strong {font:600 18px/26px "Space Grotesk",system-ui,sans-serif;}
+.vi-status strong {font:600 18px/26px "Bricolage Grotesque",system-ui,sans-serif;}
 .vi-status p {color:#4B5A58;}
 .vi-status.vi-infeasible {background:#FEE2E2;border-color:#B91C1C;color:#B91C1C;}
 .vi-infeasible p {color:#B91C1C;}
@@ -18,7 +18,7 @@
 .vi-card-heading p {color:#4B5A58;margin-top:6px;}
 .vi-values {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin:0;padding-block:20px;border-block:1px solid #DCE3DF;}
 .vi-values dt {color:#4B5A58;margin-bottom:8px;}
-.vi-values dd {font:600 24px/32px "Space Grotesk",system-ui,sans-serif;margin:0;overflow-wrap:anywhere;}
+.vi-values dd {font:600 24px/32px "Bricolage Grotesque",system-ui,sans-serif;margin:0;overflow-wrap:anywhere;}
 .vi-values>div:last-child dd {color:#0F766E;}
 .vi-explanation,.vi-missing {color:#4B5A58;}
 .vi-model-note {padding:16px;border:1px solid #DCE3DF;background:#F4F6F3;border-radius:8px;}

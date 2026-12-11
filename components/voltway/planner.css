@@ -1,10 +1,10 @@
 /* Approved Teal Ink shell and Trip Planner. Other pages retain their layouts. */
-.vp-shell { --ink:#0E1B1A; --teal:#0F766E; --muted:#4B5A58; --line:#DCE3DF; color:var(--ink); background:#F4F6F3; min-height:100vh; font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; font-size:14px; line-height:20px; font-variant-numeric:tabular-nums; }
+.vp-shell { --ink:#0E1B1A; --teal:#0F766E; --muted:#4B5A58; --line:#DCE3DF; color:var(--ink); background:#F4F6F3; min-height:100vh; font-family:"Source Sans 3",system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; font-size:14px; line-height:20px; font-variant-numeric:tabular-nums; }
 .vp-shell :focus-visible { outline:2px solid var(--teal); outline-offset:4px; }
 .vp-sidebar { position:fixed; inset:0 auto 0 0; width:240px; background:var(--ink); color:white; z-index:50; padding:32px 20px; }
 .vp-brand {display:flex;gap:12px;align-items:center;margin-bottom:44px;}
 .vp-brand>svg {color:#5EEAD4;flex-shrink:0;}
-.vp-brand h2,.vp-planner h2 {font:600 18px/26px "Space Grotesk",system-ui,sans-serif;margin:0;}
+.vp-brand h2,.vp-planner h2 {font:600 18px/26px "Bricolage Grotesque",system-ui,sans-serif;margin:0;}
 .vp-brand span {font-size:12px;line-height:16px;font-weight:500;color:#DCE3DF;}
 .vp-sidebar nav {display:grid;gap:8px;}
 .vp-sidebar nav a {display:flex;align-items:center;gap:12px;padding:13px 12px;border-radius:8px;color:#DCE3DF;}
@@ -15,21 +15,21 @@
 .vp-health {font-size:12px;line-height:16px;font-weight:500;color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:7px 10px;}
 .vp-planner {max-width:1320px;margin:auto;padding:32px 40px 56px;}
 .vp-page-heading {margin-bottom:28px;}
-.vp-planner h1 {font:700 32px/40px "Space Grotesk",system-ui,sans-serif;margin:0 0 8px;letter-spacing:-.02em;}
+.vp-planner h1 {font:700 32px/40px "Bricolage Grotesque",system-ui,sans-serif;margin:0 0 8px;letter-spacing:-.02em;}
 .vp-page-heading p {font-size:16px;line-height:24px;color:var(--muted);}
 .vp-planner-grid {display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:24px;align-items:start;}
 .vp-panel {border:1px solid var(--line);border-radius:12px;background:white;padding:24px;box-shadow:0 2px 4px #0e1b1a04;min-width:0;}
 .vp-form {display:grid;gap:24px;}
 .vp-fields {display:grid;gap:24px;min-width:0;border:0;margin:0;padding:0;}
 .vp-planner label {display:block;}
-.vp-planner input:not([type=range]):not([type=radio]) {display:block;width:100%;min-width:0;border:1px solid var(--line);border-radius:6px;padding:11px 12px;background:white;font:400 14px/20px Inter,system-ui,sans-serif;color:var(--ink);margin-top:8px;}
+.vp-planner input:not([type=range]):not([type=radio]) {display:block;width:100%;min-width:0;border:1px solid var(--line);border-radius:6px;padding:11px 12px;background:white;font:400 14px/20px "Source Sans 3",system-ui,sans-serif;color:var(--ink);margin-top:8px;}
 .vp-planner input::placeholder {color:var(--muted);opacity:1;}
 .vp-planner input:focus {border-color:var(--teal);}
 .vp-city-row {display:grid;grid-template-columns:minmax(0,1fr) 36px minmax(0,1fr);gap:10px;align-items:end;}
 .vp-swap {border:1px solid var(--line);border-radius:6px;height:42px;display:grid;place-items:center;margin-bottom:1px;cursor:pointer;background:white;}
 .vp-two-cols {display:grid;grid-template-columns:1fr 1fr;gap:20px;}
 .vp-two-cols>div,.vp-two-cols>label {min-width:0;}
-.vp-planner output {float:right;color:var(--teal);font:600 18px/26px "Space Grotesk",system-ui,sans-serif;}
+.vp-planner output {float:right;color:var(--teal);font:600 18px/26px "Bricolage Grotesque",system-ui,sans-serif;}
 .vp-range {position:relative;height:6px;background:var(--line);border-radius:6px;margin:26px 0 14px;}
 .vp-range-fill {position:absolute;inset:0 auto 0 0;width:var(--charge);background:var(--teal);border-radius:6px;}
 .vp-range input {position:absolute;inset:-8px 0;width:100%;height:22px;appearance:none;background:transparent;cursor:pointer;}
@@ -44,14 +44,14 @@
 .vp-vehicle-card.selected {border-color:var(--teal);box-shadow:inset 0 0 0 1px var(--teal);}
 .vp-vehicle-card input {accent-color:var(--teal);display:block;margin:0 0 10px;}
 .vp-vehicle-card span {display:block;}
-.vp-chip {display:inline-block!important;width:fit-content;border-radius:4px;background:#FEF3C7;color:#B45309;padding:2px 6px;font:500 12px/16px Inter,system-ui,sans-serif;vertical-align:middle;}
+.vp-chip {display:inline-block!important;width:fit-content;border-radius:4px;background:#FEF3C7;color:#B45309;padding:2px 6px;font:500 12px/16px "Source Sans 3",system-ui,sans-serif;vertical-align:middle;}
 .vp-vehicle-card .vp-chip {margin-top:10px;}
 .vp-settings {border:1px solid var(--line);border-radius:8px;}
 .vp-settings summary {cursor:pointer;padding:14px;}
 .vp-settings-body {padding:16px;border-top:1px solid var(--line);display:grid;gap:18px;}
 .vp-spec-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;}
 .vp-spec-grid .vp-chip {margin-top:8px;}
-.vp-primary,.vp-secondary {display:inline-flex;align-items:center;justify-content:center;gap:10px;border-radius:6px;padding:12px 16px;font:400 14px/20px Inter,system-ui,sans-serif;cursor:pointer;}
+.vp-primary,.vp-secondary {display:inline-flex;align-items:center;justify-content:center;gap:10px;border-radius:6px;padding:12px 16px;font:400 14px/20px "Source Sans 3",system-ui,sans-serif;cursor:pointer;}
 .vp-primary {background:var(--teal);color:white;border:1px solid var(--teal);flex:1;}
 .vp-primary:hover {background:var(--ink);}
 .vp-secondary {background:white;color:var(--ink);border:1px solid var(--line);}
@@ -79,4 +79,4 @@
 .vp-header {position:sticky;top:0;z-index:50;}
 .vp-simulation-label {display:inline-flex;align-items:center;padding:4px 10px;border:1px solid #B45309;border-radius:6px;background:#FEF3C7;color:#B45309;font-size:14px;font-weight:600;line-height:20px;}
 
-.vp-secondary-tools{padding:24px;font:400 12px/16px Inter,system-ui,sans-serif;color:#DCE3DF}.vp-secondary-tools a{color:#5EEAD4;text-decoration:underline;font-size:14px;line-height:20px}.vp-secondary-tools p{margin-top:6px}.vp-secondary-tools a:focus-visible{outline:3px solid #5EEAD4;outline-offset:3px}@media(max-width:767px){.vp-secondary-tools{padding:12px 20px}.vp-secondary-tools p{display:none}}
+.vp-secondary-tools{padding:24px;font:400 12px/16px "Source Sans 3",system-ui,sans-serif;color:#DCE3DF}.vp-secondary-tools a{color:#5EEAD4;text-decoration:underline;font-size:14px;line-height:20px}.vp-secondary-tools p{margin-top:6px}.vp-secondary-tools a:focus-visible{outline:3px solid #5EEAD4;outline-offset:3px}@media(max-width:767px){.vp-secondary-tools{padding:12px 20px}.vp-secondary-tools p{display:none}}

@@ -19,7 +19,7 @@ export function RouteBatteryChart({ route }: {
  {[0, 50, 100].map(v => <g key={v}><line x1="48" x2={width - 32} y1={y(v)} y2={y(v)} stroke="#DCE3DF"/><text x="4" y={y(v) + 4}>{v}%</text></g>)}
  {known(reserve) && <line x1="48" x2={width - 32} y1={y(reserve)} y2={y(reserve)} stroke="#4B5A58" strokeDasharray="5 5"/>}
  {points.map((p, i) => known(p.value) ? <g key={p.label}>
- {i > 0 && known(points[i - 1].value) && <line x1={x(i - 1)} y1={y(points[i - 1].value!)} x2={x(i)} y2={y(p.value)} stroke="#0F766E" strokeWidth="2"/>}
+ {i > 0 && known(points[i - 1].value) && <line className="vo-battery-segment" pathLength="1" x1={x(i - 1)} y1={y(points[i - 1].value!)} x2={x(i)} y2={y(p.value)} stroke="#0F766E" strokeWidth="2"/>}
  <circle cx={x(i)} cy={y(p.value)} r="4" fill="#0F766E"><title>{p.label}: {number(p.value)}%</title></circle>
  <text x={x(i)} y="216" textAnchor="middle">{i === 0 ? 'Start' : i === points.length - 1 ? 'End' : `${Math.ceil(i / 2)}${i % 2 ? 'A' : 'D'}`}</text>
  </g> : null)}
