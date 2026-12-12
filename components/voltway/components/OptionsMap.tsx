@@ -4,6 +4,8 @@ import L from 'leaflet';
 import type { Route } from '../types';
 import { indiaTime, number } from '../lib/resultPresentation';
 import { endpointLabels, mapLines } from '../lib/mapPresentation';
+import { useLocale } from '../context/LocaleContext';
+import { translateUiText } from '../lib/translations';
 const pointIcon = (label: string, endpoint = false) => L.divIcon({
     className: `vo-map-marker${endpoint ? ' vo-map-endpoint' : ''}`,
     html: `<span>${label}</span>`, iconSize: [32, 32], iconAnchor: [16, 16],
@@ -22,6 +24,8 @@ function Fit({ route }: { route: Route }) {
     return null;
 }
 export function OptionsMap({ route, routes }: { route: Route; routes: Route[] }) {
+    const { locale } = useLocale();
+    const tr = (text: string) => translateUiText(locale, text);
     const [tileError, setTileError] = useState(false);
     const [attempt, setAttempt] = useState(0);
     const start = route.path[0], end = route.path.at(-1);
@@ -37,13 +41,13 @@ export function OptionsMap({ route, routes }: { route: Route; routes: Route[] })
       </header>
       {tileError && <div role="status" className="vo-map-fallback"><p>Base map tiles could not load. Road and place details may be missing; returned route lines and stop popups remain available.</p><button onClick={() => { setTileError(false); setAttempt(a => a + 1); }}>Retry map tiles</button></div>}
       <div className="vo-map">
-        <MapContainer center={[start.lat, start.lng]} zoom={6} zoomControl={false} style={{ height: '100%', width: '100%' }} aria-label="Interactive route map">
+        <MapContainer center={[start.lat, start.lng]} zoom={6} zoomControl={false} style={{ height: '100%', width: '100%' }} aria-label={tr('Interactive route map')}>
           <ZoomControl position="bottomright"/>
           <TileLayer key={attempt} className="vo-map-tiles" url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' eventHandlers={{ tileerror: () => setTileError(true) }}/>
-          {mapLines(route, routes).map(line => <Polyline key={line.id} positions={line.path.map(p => [p.lat, p.lng])} pathOptions={line.style}><Tooltip sticky>{line.selected ? 'Selected route' : 'Alternative'}: {line.name}</Tooltip></Polyline>)}
-          <Marker position={[start.lat, start.lng]} icon={pointIcon('S', true)} title={`Start: ${labels.start}`} alt={`Start: ${labels.start}`} zIndexOffset={500}><Popup>Start: {labels.start}</Popup></Marker>
-          <Marker position={[end.lat, end.lng]} icon={pointIcon('E', true)} title={`End: ${labels.end}`} alt={`End: ${labels.end}`} zIndexOffset={500}><Popup>End: {labels.end}</Popup></Marker>
-          {route.chargingStops.map((s, i) => <Marker key={s.id} position={[s.location.lat, s.location.lng]} icon={pointIcon(String(i + 1))} title={`Stop ${i + 1}: ${s.name}`} alt={`Stop ${i + 1}: ${s.name}`}><Popup maxWidth={280}><div className="vo-stop-popup" role="region" aria-label={`Stop ${i + 1} details`} tabIndex={0}>
+          {mapLines(route, routes).map(line => <Polyline key={line.id} positions={line.path.map(p => [p.lat, p.lng])} pathOptions={line.style}><Tooltip sticky>{tr(line.selected ? 'Selected route' : 'Alternative')}: {tr(line.name)}</Tooltip></Polyline>)}
+          <Marker position={[start.lat, start.lng]} icon={pointIcon('S', true)} title={`${tr('Start')}: ${labels.start}`} alt={`${tr('Start')}: ${labels.start}`} zIndexOffset={500}><Popup>{tr('Start')}: {labels.start}</Popup></Marker>
+          <Marker position={[end.lat, end.lng]} icon={pointIcon('E', true)} title={`${tr('End')}: ${labels.end}`} alt={`${tr('End')}: ${labels.end}`} zIndexOffset={500}><Popup>{tr('End')}: {labels.end}</Popup></Marker>
+          {route.chargingStops.map((s, i) => <Marker key={s.id} position={[s.location.lat, s.location.lng]} icon={pointIcon(String(i + 1))} title={`${tr('Charging stop')} ${i + 1}: ${s.name}`} alt={`${tr('Charging stop')} ${i + 1}: ${s.name}`}><Popup maxWidth={280}><div className="vo-stop-popup" role="region" aria-label={tr(`Stop ${i + 1} details`)} tabIndex={0}>
             <p className="vo-caption">Charging stop {i + 1}</p><h3>{s.name}</h3>
             <dl><div><dt>Connectors</dt><dd>{s.connectorTypes?.join(', ') || s.connectorType || 'Unknown'}</dd></div>
               <div><dt>Listed peak power</dt><dd>{s.listedPowerKW == null ? 'Unknown' : number(s.listedPowerKW) + ' kW'}</dd></div>

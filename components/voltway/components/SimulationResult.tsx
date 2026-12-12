@@ -1,4 +1,5 @@
 import type { Route } from "../types";
+import { useLocale } from '../context/LocaleContext';
 
 const indiaDateTime = new Intl.DateTimeFormat("en-IN", {
   dateStyle: "medium",
@@ -56,6 +57,7 @@ export function FrozenRoadNotice({ route }: { route: Route }) {
 }
 
 export function SimulationResult({ route }: { route: Route }) {
+  const { locale } = useLocale();
   const { prediction, plan, frozenRoadScenario } = route;
   if (!prediction && !plan?.simulationInference && !frozenRoadScenario) return null;
 
@@ -64,7 +66,11 @@ export function SimulationResult({ route }: { route: Route }) {
     return <section className="space-y-1 rounded-lg border border-slate-200 p-3 text-xs">
       <h3 className="font-bold">GNN predictions · LSTM route selection</h3>
       <p>{assumptions
-        ? `Scenario inputs, not a weather forecast: ${assumptions.ambientC} °C, ${assumptions.rain ? "rain" : "no rain"}, ${assumptions.windKmh} km/h wind, ${assumptions.payloadKg} kg payload. Missing queue and rate inputs use ${assumptions.missingWaitMinutesPerStop} minutes per stop and ₹${assumptions.missingPriceInrPerKwh}/kWh; posted tariffs take priority.`
+        ? locale === 'hi'
+          ? `परिदृश्य इनपुट, मौसम पूर्वानुमान नहीं: ${assumptions.ambientC} °C, ${assumptions.rain ? 'बारिश' : 'बारिश नहीं'}, हवा ${assumptions.windKmh} किमी/घंटा, भार ${assumptions.payloadKg} किलो। कतार और दर की जानकारी न होने पर प्रति स्टॉप ${assumptions.missingWaitMinutesPerStop} मिनट और ₹${assumptions.missingPriceInrPerKwh}/kWh मानते हैं; प्रकाशित शुल्क को प्राथमिकता मिलती है।`
+          : locale === 'bn'
+          ? `পরিস্থিতির ইনপুট, আবহাওয়ার পূর্বাভাস নয়: ${assumptions.ambientC} °C, ${assumptions.rain ? 'বৃষ্টি' : 'বৃষ্টি নেই'}, বাতাস ${assumptions.windKmh} কিমি/ঘণ্টা, বোঝা ${assumptions.payloadKg} কেজি। সারি ও দামের তথ্য না থাকলে প্রতি স্টপে ${assumptions.missingWaitMinutesPerStop} মিনিট ও ₹${assumptions.missingPriceInrPerKwh}/kWh ধরা হয়; প্রকাশিত দাম অগ্রাধিকার পায়।`
+          : `Scenario inputs, not a weather forecast: ${assumptions.ambientC} °C, ${assumptions.rain ? "rain" : "no rain"}, ${assumptions.windKmh} km/h wind, ${assumptions.payloadKg} kg payload. Missing queue and rate inputs use ${assumptions.missingWaitMinutesPerStop} minutes per stop and ₹${assumptions.missingPriceInrPerKwh}/kWh; posted tariffs take priority.`
         : "Scenario input details are unavailable. Weather, queues and prices are not live observations."}</p>
       <p>Time and energy come from models trained on synthetic outcomes. Battery reserve and connector checks remain required. Predictions are not measured trip results.</p>
     </section>;

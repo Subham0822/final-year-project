@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, type CSSProperties } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, ArrowDown, MapPin, PlugZap, Flag } from 'lucide-react';
 import { useTrip } from '../context/TripContext';
@@ -31,7 +31,7 @@ export const RouteDetails = () => {
   if (error) return <div className="vp-options vd-page">{back}<h1>Route details unavailable</h1><p className="vp-error" role="alert">{error}</p><Link className="vp-primary" to="/">Return to Trip Planner</Link></div>;
   if (!route) return <div className="vp-options vd-page">{back}<h1>No route selected</h1><p>This route is no longer saved. Choose a route to see its charging plan.</p><Link className="vp-primary" to="/results">Choose a route</Link></div>;
 
-  return <div className="vp-options vd-page">
+  return <div className="vp-options vd-page vp-fade-content">
     {back}
     <div className="vd-heading"><div><h1>Your charging plan</h1><p>{route.plan?.origin.label || 'Starting location Unknown'} → {route.plan?.destination.label || 'Destination Unknown'}</p></div><span className="vd-count">{route.chargingStops.length} charging stop{route.chargingStops.length === 1 ? '' : 's'}</span></div>
     {route.feasible !== true && <div className={route.feasible === false ? 'vp-error' : 'vd-note'} role="status"><strong>{route.feasible === false ? 'This route is infeasible.' : 'Feasibility Unknown.'}</strong> {route.blockingGap?.detail || 'Review the plan before travelling.'}</div>}
@@ -40,7 +40,7 @@ export const RouteDetails = () => {
         <ol className="vd-timeline">
           <li className="vd-node"><span className="vd-marker"><MapPin size={16} aria-hidden="true"/></span><article className="vo-panel vd-endpoint"><p className="vo-caption">START</p><h3>{route.plan?.origin.label || 'Starting location Unknown'}</h3><dl className="vd-values"><Value label="Departure (IST)">{indiaTime(route.plan?.departureTime)}</Value><Value label="Starting charge (your input)">{charge(route.plan?.startingSoc)}</Value></dl></article></li>
           {route.chargingStops.map((stop, i) => {
-            return <li key={`${stop.id}:${i}`} className="vd-node vd-stop"><DrivingLeg route={route} index={i}/><span className="vd-marker vd-number">{i + 1}</span>
+            return <li key={`${stop.id}:${i}`} className="vd-node vd-stop vp-list-enter" style={{ '--vp-list-index': i } as CSSProperties}><DrivingLeg route={route} index={i}/><span className="vd-marker vd-number">{i + 1}</span>
               <article className="vo-panel"><div className="vd-stop-heading"><div><p className="vo-caption">CHARGING STOP {i + 1}</p><h3>{stop.name || 'Charger name Unknown'}</h3></div><PlugZap size={20} aria-hidden="true"/></div>
                 <p className={`vd-availability ${stop.availabilityState === 'simulated' ? 'vo-amber' : ''}`}>{stop.availabilityState === 'simulated' ? 'Availability simulated' : 'Availability unknown'}{stop.isSynthetic ? ' · Synthetic station' : ''}</p>
                 <div className="vd-charge"><dl className="vd-values"><Value label="Arrival charge">{charge(stop.arrivalSoc)}</Value><Value label="Departure charge">{charge(stop.departureSoc)}</Value></dl></div>

@@ -3,6 +3,7 @@
 @import "tailwindcss";
 @import "./planner.css";
 @import "./visual-system.css";
+@import "./reactbits-inspired.css";
 
 @theme {
   --font-sans: "Source Sans 3", ui-sans-serif, system-ui, sans-serif;

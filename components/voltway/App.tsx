@@ -11,8 +11,10 @@ import { Analysis } from './pages/Analysis';
 import { ServiceStatus } from './pages/ServiceStatus';
 
 import { OutcomeAnalytics } from './pages/OutcomeAnalytics';
+import { LocaleProvider, LanguageSelect } from './context/LocaleContext';
+import { Login } from './pages/Login';
 
-const Header = () => {
+const Header = ({ onSignOut }: { onSignOut: () => void }) => {
   const headerRef = React.useRef<HTMLElement>(null);
   React.useEffect(() => {
     const header=headerRef.current;
@@ -36,6 +38,7 @@ const Header = () => {
   return (
     <header ref={headerRef} className="vp-header">
       <span>{getPageTitle()}</span>
+      <div className="vp-header-actions"><LanguageSelect /><button type="button" className="vp-sign-out" onClick={onSignOut}>Sign out</button></div>
     </header>
   );
 };
@@ -78,19 +81,32 @@ const AnimatedRoutes = () => {
 };
 
 export default function App() {
+  const [entered, setEntered] = React.useState(() => {
+    try { return sessionStorage.getItem('voltpath-entered') === 'yes'; } catch { return false; }
+  });
+  const enter = () => {
+    try { sessionStorage.setItem('voltpath-entered', 'yes'); } catch { /* Session storage may be disabled. */ }
+    setEntered(true);
+  };
+  const signOut = () => {
+    try { sessionStorage.removeItem('voltpath-entered'); } catch { /* Storage may be disabled. */ }
+    setEntered(false);
+  };
   return (
-    <TripProvider>
-      <Router>
-        <div className="vp-shell">
-          <Sidebar />
-          <main className="vp-main">
-            <Header />
-            <div className="vp-content">
-              <AnimatedRoutes />
-            </div>
-          </main>
-        </div>
-      </Router>
-    </TripProvider>
+    <LocaleProvider>
+      {entered ? <TripProvider>
+        <Router>
+          <div className="vp-shell">
+            <Sidebar />
+            <main className="vp-main">
+              <Header onSignOut={signOut} />
+              <div className="vp-content">
+                <AnimatedRoutes />
+              </div>
+            </main>
+          </div>
+        </Router>
+      </TripProvider> : <Login onSuccess={enter} />}
+    </LocaleProvider>
   );
 }

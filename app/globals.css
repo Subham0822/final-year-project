@@ -8,6 +8,7 @@
 @import "../components/voltway/insights.css";
 @import "../components/voltway/motion.css";
 @import "../components/voltway/visual-system.css";
+@import "../components/voltway/reactbits-inspired.css";
 
 @theme {
   --font-sans: "Source Sans 3", ui-sans-serif, system-ui, sans-serif;

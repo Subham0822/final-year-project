@@ -94,6 +94,7 @@ export type RouteExplanation = {
   routeId: string | null;
   summary: string;
   source: 'gemini_route_comparison' | 'verified_local_comparison';
+  comparisons?: { route_rank: number; metric: string; relation: 'lower' | 'higher' | 'equal' }[];
 };
 
 export interface Vehicle {
