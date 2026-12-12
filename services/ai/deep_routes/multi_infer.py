@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 from functools import lru_cache
@@ -110,3 +111,31 @@ def recommend(corridor_id: str, *, hour: int, weekend: bool, rain: bool,
             "scope": "frozen_multi_corridor_research",
             "inputWeather": {"source": "departure-hour forecast or explicit input", "rain": rain,
                              "ambientC": ambient_c, "windKmh": wind_kmh}}
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Run the current GNN and LSTM on a frozen research corridor.")
+    parser.add_argument("--corridor", choices=sorted(load_corridors()), default="bengaluru-chennai")
+    parser.add_argument("--hour", type=int, default=9, help="Departure hour in India (0-23)")
+    parser.add_argument("--soc", type=float, default=80, help="Starting battery percentage")
+    parser.add_argument("--rain", action="store_true")
+    args = parser.parse_args()
+    if not 0 <= args.hour <= 23 or not 0 <= args.soc <= 100:
+        parser.error("--hour must be 0-23 and --soc must be 0-100")
+    result = recommend(args.corridor, hour=args.hour, weekend=False, rain=args.rain,
+                       ambient_c=30, wind_kmh=0, starting_soc=args.soc,
+                       time_weight=.5, wait_weight=.2, cost_weight=.3)
+    print(f"Models: {result['model']}")
+    print(f"Research sample: {args.corridor}; {len(result['routes'])} feasible plans")
+    if result["bestRoute"] is None:
+        print(result["reason"])
+        return
+    best = result["bestRoute"]
+    print(f"Selected: {best['label']}")
+    print(f"Distance: {best['distanceKm']} km | drive: {best['predictedDriveMinutes']} min | "
+          f"energy: {best['predictedEnergyKwh']} kWh | charging stops: {len(best['chargingStops'])}")
+    print("These are predictions from models trained on synthetic outcomes, not a measured trip.")
+
+
+if __name__ == "__main__":
+    main()
