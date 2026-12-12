@@ -356,3 +356,29 @@ def test_real_adapter_with_charging_uses_deep_runtime_and_visible_defaults(monke
     assert result["assumptions"]["modelPlanningDefaults"] == {
         "assumedWaitMinutesPerStop": 10, "assumedPriceInrPerKwh": 20}
     assert isinstance(route["selectorScore"], float)
+
+
+def test_oversized_direct_provider_leg_does_not_block_valid_charger_path(monkeypatch):
+    from services.platform.tests.test_ev_offline_regression import _station
+    from services.ai.deep_routes.planner import planner_models
+
+    origin = {"lat": 12.9, "lng": 77.6}
+    destination = {"lat": 15.9, "lng": 77.6}
+    station = _station("middle-charger", lat=14.4, lng=77.6)
+    station["sourcePortCount"] = 2
+
+    def provider(start, end, hour):
+        direct = start == origin and end == destination
+        return dict(source="osrm", distanceKm=2001 if direct else 150,
+                    durationMinutes=3100 if direct else 130,
+                    providerDriveMinutes=3100 if direct else 130,
+                    geometry=[start, end])
+
+    monkeypatch.setattr(service, "get_dataset_metadata", lambda: {"isSynthetic": False, "catalogSha256": "x"})
+    monkeypatch.setattr(service, "resolve_candidate_stations", lambda _: [station])
+    monkeypatch.setattr(routing, "route_segment", provider)
+    monkeypatch.setattr(service, "planner_models", planner_models)
+    result = service.route_recommend(trip(origin=origin, destination=destination, startingSoc=90))
+    assert result["feasible"]
+    assert result["bestRoute"]["stops"]
+    assert result["bestRoute"]["roadProvenance"]["etaBasis"] == "gnn_synthetic"

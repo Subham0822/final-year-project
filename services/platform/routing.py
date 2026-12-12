@@ -684,6 +684,17 @@ def recommend_route(
     if models is not None:
         roads, adjacency, limited = candidate_road_graph(
             origin, destination, catalog, resolve_road, departure.hour, deadline)
+        # Provider routes may exceed the trained model's per-edge input bounds.
+        # Such edges are unusable; they must not invalidate the entire graph.
+        for key, leg in roads.items():
+            if leg is None or leg["source"] not in ROAD_PROVIDERS:
+                continue
+            distance = leg.get("distanceKm")
+            minutes = leg.get("providerDriveMinutes")
+            if any(type(value) not in (int, float) or not math.isfinite(value)
+                   for value in (distance, minutes)) or not (0.001 <= distance <= 2000
+                   and 0.001 <= minutes <= 3000):
+                roads[key] = None
         keys = [key for key, leg in roads.items() if leg is not None and leg["source"] in ROAD_PROVIDERS]
         if keys:
             predictions = models.predict_roads([
@@ -763,7 +774,12 @@ def recommend_route(
             end = target["coordinates"] if target else destination
             leg = road(point, end)
             if leg is None:
-                record_gap(point, end, "frozen_road_unavailable", "No verified frozen road leg connects these waypoints.")
+                if models is not None:
+                    record_gap(point, end, "provider_road_unavailable",
+                               "No model-supported verified road leg connects these waypoints.")
+                else:
+                    record_gap(point, end, "frozen_road_unavailable",
+                               "No verified frozen road leg connects these waypoints.")
                 continue
             if leg["source"] in {"fallback", "heuristic"}:
                 record_gap(point, end, "provider_unavailable", "Road provider could not verify this leg.")

@@ -233,7 +233,7 @@ def route_recommend(payload: TripRequest):
                     if "assumedPriceInrPerKwh" in defaults and stop["costBasis"] == "user_assumption":
                         stop["costBasis"] = "planner_assumption"
         except (ImportError, OSError, RuntimeError, ValueError, KeyError, TypeError, IndexError) as exc:
-            logger.warning("GNN/LSTM planner unavailable: %s", type(exc).__name__)
+            logger.exception("GNN/LSTM planner failed")
             raise HTTPException(status_code=503, detail=(
                 "GNN/LSTM route models are unavailable or returned invalid predictions. "
                 "No route recommendation was produced. Please retry after the models are restored."
