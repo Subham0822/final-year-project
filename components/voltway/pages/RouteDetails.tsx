@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, ArrowDown, MapPin, PlugZap, Flag } from 'lucide-react';
 import { useTrip } from '../context/TripContext';
+import { OptionsMap } from '../components/OptionsMap';
 import { indiaTime, known, number } from '../lib/resultPresentation';
 import type { Route } from '../types';
 
@@ -20,8 +21,11 @@ function DrivingLeg({ route, index }: { route: Route; index: number }) {
 
 export const RouteDetails = () => {
   const { id } = useParams();
-  const { routes, isLoading, error } = useTrip();
+  const { routes, selectedRouteId, setSelectedRouteId, isLoading, error } = useTrip();
   const route = routes.find(r => r.id === id);
+  useEffect(() => {
+    if (route && selectedRouteId !== route.id) setSelectedRouteId(route.id);
+  }, [route, selectedRouteId, setSelectedRouteId]);
   const back = <Link to="/results" className="vd-back"><ArrowLeft size={16} aria-hidden="true"/>Route Options</Link>;
   if (isLoading) return <div className="vp-options vd-page" aria-busy="true">{back}<h1>Loading your route details</h1><p role="status">Preparing the stop-by-stop charging plan…</p><div className="vo-skeleton" aria-hidden="true"/></div>;
   if (error) return <div className="vp-options vd-page">{back}<h1>Route details unavailable</h1><p className="vp-error" role="alert">{error}</p><Link className="vp-primary" to="/">Return to Trip Planner</Link></div>;
@@ -48,7 +52,7 @@ export const RouteDetails = () => {
         </ol>
         {route.chargingStops.length === 0 && <p className="vd-note">{route.feasible === true ? 'No charging stops are required for this plan.' : 'No charging stops were returned. This does not establish that the journey can be completed.'}</p>}
       </section>
-      <aside className="vd-aside"><section className="vo-panel"><h2>Route information</h2><dl className="vd-reserve"><Value label="Reserve">{charge(route.plan?.reserveSoc)}</Value></dl></section><Link to="/results" className="vp-secondary">Choose another route</Link></aside>
+      <aside className="vd-aside"><OptionsMap route={route} routes={[route]}/><section className="vo-panel"><h2>Route information</h2><dl className="vd-reserve"><Value label="Reserve">{charge(route.plan?.reserveSoc)}</Value></dl></section><Link to="/results" className="vp-secondary">Choose another route</Link></aside>
     </div>
   </div>;
 };

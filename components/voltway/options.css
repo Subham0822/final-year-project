@@ -20,3 +20,7 @@
 .vo-map-panel{scroll-margin-top:calc(var(--vp-header-height,72px) + 160px);}
 
 .vo-stop-popup{max-height:320px;overflow-y:auto;overscroll-behavior:contain;padding-right:4px;}.vo-stop-popup:focus-visible{outline:2px solid #0F766E;outline-offset:2px;}@media(max-width:700px){.vo-stop-popup{max-height:260px;}}
+.vo-route-row{cursor:pointer;transition:border-color .18s ease,background-color .18s ease,transform .18s ease;}
+.vo-route-row:hover,.vo-route-row:focus-within{border-color:#0F766E;background:#eaf6f2;transform:translateY(-2px);}
+.vo-route-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;}
+@media(prefers-reduced-motion:reduce){.vo-route-row{transition:none;}.vo-route-row:hover,.vo-route-row:focus-within{transform:none;}}
