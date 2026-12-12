@@ -1,6 +1,8 @@
 'use client';
 
 import React from 'react';
+import { MotionConfig } from 'motion/react';
+import { LaunchDrive } from './components/LaunchDrive';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { TripProvider } from './context/TripContext';
 import { Sidebar } from './components/Sidebar';
@@ -93,7 +95,9 @@ export default function App() {
     setEntered(false);
   };
   return (
+    <MotionConfig reducedMotion="user">
     <LocaleProvider>
+      <LaunchDrive />
       {entered ? <TripProvider>
         <Router>
           <div className="vp-shell">
@@ -108,5 +112,6 @@ export default function App() {
         </Router>
       </TripProvider> : <Login onSuccess={enter} />}
     </LocaleProvider>
+    </MotionConfig>
   );
 }

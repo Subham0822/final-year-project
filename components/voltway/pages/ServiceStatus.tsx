@@ -98,7 +98,7 @@ export const ServiceStatus = () => {
   const isFullyReady = onlineCount === totalServices;
 
   return (
-    <div className="max-w-6xl mx-auto px-6 py-8 space-y-8">
+    <div className="vp-service-status max-w-6xl mx-auto px-6 py-8 space-y-8">
       {/* Header Banner */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
         <div className="space-y-1">

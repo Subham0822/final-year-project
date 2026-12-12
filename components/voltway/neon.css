@@ -1,0 +1,98 @@
+/* Midnight / ion: original CSS treatment inspired by React Bits Aurora and
+   Spotlight Card. No copied shader code, canvas, or new runtime dependency. */
+body {background:#080e20;}
+.vp-shell,.vp-login-page {
+  --ink:#e9f2ff; --muted:#adbed3; --line:#334760; --teal:#63e6de;
+  --vp-gradient:linear-gradient(110deg,#60e4dc,#8dbbff 65%,#b49aff);
+  color-scheme:dark; color:var(--ink);
+  background:radial-gradient(ellipse at 95% 0%,#52229a45,transparent 48%),
+    radial-gradient(ellipse at 12% 20%,#087f8940,transparent 48%),#080e20;
+}
+.vp-shell {isolation:isolate;position:relative;}
+.vp-shell::before,.vp-login-aurora {
+  content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:radial-gradient(ellipse at 68% 12%,#8049ed26,transparent 50%),radial-gradient(ellipse at 15% 80%,#00e6cf19,transparent 45%);
+  animation:none;
+}
+.vp-sidebar {background:linear-gradient(170deg,#0c2231,#0b1328 55%,#17132b);border-color:var(--line);}
+.vp-sidebar nav a.active {background:linear-gradient(110deg,#164c53,#302756);border-color:#63e6de70;color:#f1ffff;box-shadow:inset 3px 0 #63e6de,0 0 24px #24d5d012;}
+.vp-sidebar nav a:hover,.vp-sidebar nav a:focus-visible {background:#203349;}
+.vp-header {background:#0c152bef;border-color:var(--line);}
+.vp-header::after {display:none;}
+.vp-brand>svg,.vp-login-logo {color:var(--teal);}
+.vp-shell :is(.vp-panel,.vo-panel,.vo-map-panel),.vp-login-card {
+  background:linear-gradient(135deg,#12283a,#151b33 85%);border:1px solid var(--line);
+  box-shadow:0 16px 48px #00000025,inset 0 1px #ffffff06;
+}
+.vp-shell .vp-form,.vp-shell .vo-hero {border-top:2px solid #63e6de;}
+.vp-shell .vp-overview {background:linear-gradient(145deg,#103138,#20203c);border-color:#477279;}
+.vp-shell :is(.vp-overview dd,.vp-evidence-facts strong,.vo-duration>span),.vi-values>div:last-child dd {color:#82eee5;}
+.vp-shell :is(.vp-overview dl>div+div,.vo-metrics,.vo-explanation,.vo-battery,.vo-estimated,.vo-sources,.vd-listing,.vi-values,.vi-disclosure) {border-color:var(--line);}
+.vp-shell :is(.vd-page,.vi-page) {color:var(--ink);}
+.vp-shell :is(.vo-caption,.vo-card-heading>span,.vo-duration p,.vo-metric dt,.vo-route-row dt,.vo-explanation p,.vo-sources,.vo-map-key dt,.vd-heading p,.vd-drive,.vd-values dt,.vd-reserve dt,.vi-heading>div>p:not(.vo-caption),.vi-card-heading p,.vi-values dt,.vi-explanation,.vi-missing,.vi-model-note p,.vi-guard>p,.vi-disclosure>p,.vi-bottom p,.vi-status p) {color:var(--muted);}
+.vp-shell .vo-battery svg text {fill:var(--muted);}
+.vp-shell :is(.vo-map-key dd,.vo-tooltip) {color:var(--ink);}
+.vp-shell :is(.vo-metric:nth-child(2) dd,.vo-metric:nth-child(4) dd) {color:#ffd48c;}
+.vp-shell .vp-primary,.vp-login-page .vp-primary {background:var(--vp-gradient);color:#081b2a;border:1px solid #9ef6ef;font-weight:700;box-shadow:0 4px 24px #52e2dc1c;}
+.vp-shell .vp-primary:hover,.vp-login-page .vp-primary:hover {background:linear-gradient(110deg,#a1fff4,#c4b3ff);box-shadow:0 4px 28px #52e2dc35;}
+.vp-shell :is(.vp-secondary,.vp-swap,.vp-sign-out,.vp-language select,.vo-view-switch button,.vp-route-picker button),.vp-login-page .vp-language select {background:#14253c;color:var(--ink);border-color:#4b6580;}
+.vp-shell .vp-primary:disabled,.vp-shell button:disabled {background:#283950;color:#b4c4d5;border-color:#40536a;box-shadow:none;}
+.vp-shell .vp-planner input:not([type=range]):not([type=radio]),.vp-login-card input {background:#09182b;color:var(--ink);border-color:#526981;}
+.vp-shell .vp-vehicle-card {background:#102235;}
+.vp-shell .vp-vehicle-card.selected {background:linear-gradient(135deg,#123a40,#202b46);border-color:var(--teal);box-shadow:inset 0 0 0 1px var(--teal),0 0 24px #63e6de0b;}
+.vp-shell .vp-range-fill {background:linear-gradient(90deg,#63e6de,#ae97ff);}
+.vp-shell :is(.vo-mode,.vo-tooltip,.vo-chip>summary,.vo-map-key,.vd-charge,.vd-note,.vd-count,.vd-availability,.vi-mode,.vi-model-note,.vp-evidence-chip summary,.vp-evidence-chip p,.vp-evidence-empty,.vp-evidence-disclosure .vp-evidence-scroll) {background:#102338;color:var(--ink);border-color:var(--line);}
+.vp-shell :is(.vp-evidence-verdict,.vi-status:not(.vi-infeasible),.vi-page .vi-guard) {background:linear-gradient(115deg,#103039,#1c2340);border-color:#457f83;}
+.vp-shell .vo-hero>.vo-card-heading>span {background:#243552;color:#cbdfff;}
+.vp-shell :is(.vo-route-row:hover,.vo-route-row:focus-within) {background:#173145;border-color:var(--teal);}
+.vp-shell :is(.vp-route-picker button:hover,.vp-route-picker button[aria-pressed=true],.vo-view-switch button[aria-pressed=true]) {background:#174448;color:#bffff7;border-color:var(--teal);}
+.vp-shell :is(.vo-comparison th,.vo-comparison td) {border-color:var(--line);}
+.vp-shell :is(.vo-comparison thead th,.vo-comparison th:first-child,.vp-evidence thead th,.vp-evidence tbody th) {background:#152a40;}
+.vp-shell :is(.vp-chip,.vp-caution,.vo-amber,.vo-chip-amber>summary,.vi-caution,.vp-simulation-label,.vp-evidence-chip.is-simulated summary,.vi-mode.vo-amber,.vd-availability.vo-amber) {background:#382c19;color:#ffda8b;border-color:#9a793d;}
+.vp-shell :is(.vp-error,.vi-status.vi-infeasible,.vi-infeasible p) {background:#3d2130;color:#ffb9c3;border-color:#b86779;}
+.vp-shell .vp-options a:not(.vp-primary),.vp-shell .vi-heading .vo-caption,.vp-shell .vd-stop-heading svg {color:var(--teal);}
+.vp-shell .vd-marker {background:#15313d;color:var(--teal);border-color:#4d8b8b;}
+.vp-shell .vd-number {background:#63e6de;color:#081b2a;}
+.vp-shell .vi-range {background:linear-gradient(90deg,#215459,#69518e);}
+.vp-shell .vo-skeleton {background:linear-gradient(110deg,#14283d 25%,#28415b 45%,#14283d 65%);background-size:240% 100%;}
+/* Keep geographic tiles and their attribution in their original legible palette. */
+.vp-shell .vo-map {color:#0e1b1a;border-color:var(--line);}
+.vp-shell .vo-map a:not(.vp-primary) {color:#0f766e;}
+.vp-shell .vp-planner [role=listbox] {background:#102338;border-color:#526981;}
+.vp-shell .vp-planner [role=option]:is(:hover,[aria-selected=true],.bg-blue-50) {background:#204553;color:#c8fff6;}
+.vp-shell :focus-visible,.vp-login-page :focus-visible {outline:3px solid #8af5eb;outline-offset:3px;}
+.vp-login-page {font-family:"Source Sans 3",system-ui,sans-serif;}
+.vp-login-card {border-color:#456075;position:relative;}
+.vp-login-card::before {content:'';position:absolute;top:-1px;left:15%;right:15%;height:2px;background:linear-gradient(90deg,transparent,#63e6de,#b49aff,transparent);}
+.vp-login-icon {background:#193943;color:#83fff0;border:1px solid #3a636e;}
+.vp-login-card p {color:var(--muted);}
+.vp-login-card .vp-login-error {color:#ffb9c3;}
+.vp-login-language {color:var(--muted);}
+.vp-login-card {margin-block:42px;}
+/* Legacy utility-based service monitor shares the palette without changing data. */
+.vp-service-status :is(.bg-white,.bg-slate-50,.bg-slate-100) {background:#12263b;}
+.vp-service-status :is(.text-slate-900,.text-slate-800,.text-slate-700) {color:#e9f2ff;}
+.vp-service-status :is(.text-slate-600,.text-slate-500,.text-slate-400) {color:#adbed3;}
+.vp-service-status :is(.border-slate-100,.border-slate-200) {border-color:#334760;}
+/* Short, finite motion: ambient light settles within five seconds. */
+.vp-planner .vp-page-heading::before {display:none;}
+.vp-launch-drive {position:fixed;right:24px;bottom:22px;width:240px;height:68px;z-index:100;pointer-events:none;overflow:hidden;color:#8dfff2;contain:layout paint;animation:vp-drive-dismiss 2.6s ease both;}
+.vp-launch-road {position:absolute;left:0;right:0;bottom:12px;height:1px;background:linear-gradient(90deg,transparent,#63e6de,#b49aff,transparent);box-shadow:0 0 14px #63e6de;}
+.vp-launch-car {position:absolute;width:96px;height:44px;bottom:13px;left:calc(50% - 48px);filter:drop-shadow(0 0 6px #63e6de66);animation:vp-drive-in 2.4s cubic-bezier(.2,.7,.2,1) both;}
+@keyframes vp-drive-in {0%{transform:translateX(-145px);opacity:0}18%{opacity:1}55%,78%{transform:translateX(0);opacity:1}100%{transform:translateX(155px);opacity:0}}
+@keyframes vp-drive-dismiss {0%,90%{opacity:1}100%{opacity:0}}
+@keyframes vp-neon-arrive {from{opacity:.2;transform:translateY(-12px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:no-preference) {
+  .vp-shell::before,.vp-login-aurora {animation:vp-neon-arrive 4s ease-out both;}
+  .vp-login-card .vp-primary {transition:transform 160ms ease,box-shadow 160ms ease;}
+  .vp-login-card .vp-primary:hover {transform:translateY(-2px);}
+}
+@media(max-width:700px) {.vp-launch-drive{right:16px;bottom:12px;width:180px;}.vp-login-language{right:16px;top:18px;}}
+@media(prefers-reduced-motion:reduce) {
+  .vp-launch-drive {display:none;}
+  .vp-login-page *,.vp-login-page *::before,.vp-shell::before {animation:none!important;transition:none!important;}
+  .vp-shell :is(button,a,.vp-vehicle-card,.vo-route-row):is(:hover,:focus-visible,:focus-within) {transform:none!important;}
+}
+.vp-shell .vp-overview dl>div:last-child dd {color:#82eee5;}
+.vp-shell .vp-evidence .vp-panel:nth-of-type(2),.vp-shell .vi-page .vi-energy {background:linear-gradient(135deg,#162b40,#231e3c);}
+.vp-sidebar nav a.active:is(:hover,:focus-visible) {background:linear-gradient(110deg,#20545a,#413466);color:#f1ffff;}

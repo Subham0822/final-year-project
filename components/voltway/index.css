@@ -5,6 +5,8 @@
 @import "./visual-system.css";
 @import "./reactbits-inspired.css";
 
+@import "./neon.css";
+
 @theme {
   --font-sans: "Source Sans 3", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;

@@ -10,6 +10,8 @@
 @import "../components/voltway/visual-system.css";
 @import "../components/voltway/reactbits-inspired.css";
 
+@import "../components/voltway/neon.css";
+
 @theme {
   --font-sans: "Source Sans 3", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
